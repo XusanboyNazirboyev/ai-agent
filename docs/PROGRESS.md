@@ -2,6 +2,9 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-11-26 (feat/ui-words-menu)
+- **Console channel summary:** the company card excludes pending Telegram Business links using the same rule as workspace Channels and groups accounts by channel name. A read-only staging check found two active Telegram bots, one active Instagram account and one unfinished Telegram Business link in `tezda-test`. API and web typechecks, 570 web tests and 32 integration tests in each RLS mode passed locally.
+
 ## 2026-11-25 (feat/ui-words-menu)
 - **CI: the staging push no longer repeats the checks (owner 2026-11-25):** a new `prior` job asks the GitHub API for a successful push run of the same commit on another branch; when found, quality, e2e, security and images are skipped and the staging run only publishes and deploys; otherwise everything runs as before. `deploy-staging` gets an explicit condition so skipped upstream checks do not skip it. Bell trash button (`475b37a`, on staging).
 - **What’s new (owner 2026-11-25; owner chose: notes written in code, mark clears when the place is opened):** `apps/web/src/lib/app-updates.ts` lists release notes (id, date, page; text `whatsNew.<id>` in uz/ru/en). For 14 days each note is a bell item (“Yangilik”) and a red dot on its menu item, on “More” and on the AI agent tab; opening the page or the notification clears it (per operator, this browser). With every user-visible release add one entry. Local: web typecheck, lint, 568 unit tests, format. Not run locally: Playwright e2e (CI).

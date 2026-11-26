@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { platformApi } from '@/lib/api';
+import { channelName } from '@/lib/channel-names';
 import { formatDate, formatUsd } from '@/lib/money';
 import type { TenantDetail } from '@/lib/platform-types';
 import { TEAM_ROLES } from '@/lib/roles';
@@ -63,6 +64,13 @@ export function ConsoleTenant(): ReactNode {
 
   const detail = query.data;
   const tenant = detail.tenant;
+  const channelCounts = new Map<string, number>();
+  for (const { channelType } of detail.channels) {
+    channelCounts.set(channelType, (channelCounts.get(channelType) ?? 0) + 1);
+  }
+  const channelSummary = Array.from(channelCounts, ([type, count]) =>
+    count === 1 ? channelName(type) : `${channelName(type)} ×${count}`,
+  ).join(', ');
 
   return (
     <div className="flex flex-col gap-4" data-testid="tenant-detail">
@@ -97,10 +105,8 @@ export function ConsoleTenant(): ReactNode {
           <Field label={t('console.field.created')}>
             {formatDate(tenant.createdAt, locale)}
           </Field>
-          <Field label={t('console.field.channels')}>
-            {detail.channels.length > 0
-              ? detail.channels.map((channel) => channel.channelType).join(', ')
-              : '—'}
+          <Field label={t('console.field.channels')} testId="tenant-channels">
+            {channelSummary || '—'}
           </Field>
         </dl>
       </Card>

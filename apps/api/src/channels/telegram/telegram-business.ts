@@ -14,6 +14,13 @@ import {
 
 /** `external_account_id` of an owner's business account: `business:<telegram user id>`. */
 export const BUSINESS_ACCOUNT_PREFIX = 'business:';
+
+/** Consent exists, but Telegram has not completed the connection. */
+export const PENDING_BUSINESS_ACCOUNT_FILTER = {
+  externalAccountId: { startsWith: BUSINESS_ACCOUNT_PREFIX },
+  businessConnectionId: null,
+};
+
 /** Deep-link payload prefix: `/start biz<code>` (A-Z a-z 0-9 _ - only). */
 const LINK_PREFIX = 'biz';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

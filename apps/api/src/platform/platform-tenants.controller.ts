@@ -25,6 +25,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AppEnvironment } from '../config/environment.js';
 import { INITIAL_LOCALE_PACKS } from '../locales/locale-packs.js';
 import { DOMAIN_PACKS } from '../packs/registry.js';
+import { PENDING_BUSINESS_ACCOUNT_FILTER } from '../channels/telegram/telegram-business.js';
 import { TelegramManagement } from '../channels/telegram/telegram-management.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
@@ -301,7 +302,11 @@ export class PlatformTenantsController {
         },
       }),
       this.prisma.channelAccount.findMany({
-        where: { tenantId: id, channelType: { not: MANUAL_CHANNEL_TYPE } },
+        where: {
+          tenantId: id,
+          channelType: { not: MANUAL_CHANNEL_TYPE },
+          NOT: PENDING_BUSINESS_ACCOUNT_FILTER,
+        },
         select: { id: true, channelType: true, status: true },
         take: 50,
       }),

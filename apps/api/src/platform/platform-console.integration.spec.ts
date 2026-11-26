@@ -11,6 +11,7 @@ import {
   ownerClient,
 } from '../persistence/testing/test-clients.js';
 import { base32Decode, totpCode } from '../auth/totp.js';
+import { businessAccountKey } from '../channels/telegram/telegram-business.js';
 import { hashPassword } from '../webinbox/password.js';
 import { minorToDecimal } from './overview-math.js';
 
@@ -682,6 +683,61 @@ describe('tenant lifecycle from the console', () => {
     expect(
       (await call('GET', '/api/v1/subscription', { session: platform })).status,
     ).toBe(401);
+  });
+});
+
+describe('tenant channels in the console', () => {
+  it('excludes pending Telegram Business links until Telegram connects them', async () => {
+    const session = await platformLogin(OWNER_EMAIL);
+    const { id: tenantId } = await db.tenant.create({
+      data: {
+        slug: `channel-summary-${suffix}`,
+        name: 'Channel summary',
+        defaultLocale: 'en',
+        supportedLocales: ['en'],
+        timezone: 'UTC',
+        packKey: PACK,
+        packVersion: '1',
+      },
+    });
+    await db.channelAccount.createMany({
+      data: ['telegram', 'telegram', 'instagram'].map((channelType, index) => ({
+        tenantId,
+        channelType,
+        externalAccountId: `summary-${suffix}-${index}`,
+        status: 'ACTIVE',
+      })),
+    });
+    const pending = await db.channelAccount.create({
+      data: {
+        tenantId,
+        channelType: 'telegram',
+        externalAccountId: businessAccountKey(randomUUID()),
+        status: 'DISABLED',
+      },
+    });
+    const detail = async (): Promise<{ id: string; channelType: string }[]> => {
+      const response = await call(
+        'GET',
+        `/api/v1/platform/tenants/${tenantId}`,
+        {
+          session,
+        },
+      );
+      expect(response.status).toBe(200);
+      return response.body.channels as { id: string; channelType: string }[];
+    };
+    expect(
+      (await detail()).map((channel) => channel.channelType).sort(),
+    ).toEqual(['instagram', 'telegram', 'telegram']);
+
+    await db.channelAccount.update({
+      where: { id: pending.id },
+      data: { businessConnectionId: randomUUID() },
+    });
+    expect(await detail()).toContainEqual(
+      expect.objectContaining({ id: pending.id, status: 'DISABLED' }),
+    );
   });
 });
 

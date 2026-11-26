@@ -13,7 +13,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { MANUAL_CHANNEL_TYPE } from '../leads/manual-lead-rules.js';
-import { BUSINESS_ACCOUNT_PREFIX } from '../channels/telegram/telegram-business.js';
+import { PENDING_BUSINESS_ACCOUNT_FILTER } from '../channels/telegram/telegram-business.js';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { modeRefusalCode, type AgentModePolicy } from '../agent/agent-mode.js';
@@ -61,12 +61,7 @@ export class ChannelsController {
           tenantId,
           // ADR 061: the internal account of manual leads is no channel.
           channelType: { not: MANUAL_CHANNEL_TYPE },
-          // ADR 092: a Telegram Business link that Telegram never connected
-          // (e.g. no Premium) is no channel yet; it appears once it connects.
-          NOT: {
-            externalAccountId: { startsWith: BUSINESS_ACCOUNT_PREFIX },
-            businessConnectionId: null,
-          },
+          NOT: PENDING_BUSINESS_ACCOUNT_FILTER,
         },
         orderBy: { createdAt: 'asc' },
         take: 50,
