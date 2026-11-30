@@ -397,6 +397,37 @@ describe('connecting an Instagram professional account from the web API', () => 
     ).toBe(1);
   });
 
+  it('a disconnect whose token delete fails changes nothing (AUD-04)', async () => {
+    const s = setup();
+    const t = await tenant();
+    const connected = await s.controller.connect(t.request, {
+      accessToken: TOKEN,
+    });
+    await s.controller.enable(t.request, connected.id);
+    const owner = { tenantId: t.tenantId, channelAccountId: connected.id };
+    s.store.deleteAll = async (): Promise<void> => {
+      throw new Error('storage down');
+    };
+
+    await expect(
+      s.controller.disconnect(t.request, connected.id),
+    ).rejects.toThrow('storage down');
+
+    const row = await db.channelAccount.findUniqueOrThrow({
+      where: { id: connected.id },
+    });
+    expect(row.status).toBe('ACTIVE');
+    expect(await s.store.get(owner, 'instagram_access_token')).toBe(TOKEN);
+    expect(
+      await db.auditEvent.count({
+        where: {
+          tenantId: t.tenantId,
+          action: 'channel.instagram_disconnected',
+        },
+      }),
+    ).toBe(0);
+  });
+
   it('disconnects: switched off, the token deleted, the row and its conversations kept, Meta never called, and the same account can connect again', async () => {
     const s = setup();
     const t = await tenant();

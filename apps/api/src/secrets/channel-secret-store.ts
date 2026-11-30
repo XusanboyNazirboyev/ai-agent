@@ -50,10 +50,10 @@ export abstract class ChannelSecretStore {
     purpose: SecretPurpose,
     tx?: SecretWriter,
   ): Promise<void>;
-  abstract deleteAll(owner: {
-    tenantId: string;
-    channelAccountId: string;
-  }): Promise<void>;
+  abstract deleteAll(
+    owner: { tenantId: string; channelAccountId: string },
+    tx?: SecretWriter,
+  ): Promise<void>;
 }
 
 const aad = (
@@ -163,11 +163,11 @@ export class PrismaChannelSecretStore extends ChannelSecretStore {
     });
   }
 
-  async deleteAll(owner: {
-    tenantId: string;
-    channelAccountId: string;
-  }): Promise<void> {
-    await this.prisma.channelSecret.deleteMany({
+  async deleteAll(
+    owner: { tenantId: string; channelAccountId: string },
+    tx: SecretWriter = this.prisma,
+  ): Promise<void> {
+    await tx.channelSecret.deleteMany({
       where: {
         tenantId: owner.tenantId,
         channelAccountId: owner.channelAccountId,

@@ -245,8 +245,9 @@ export class InstagramConnectController {
     action: string,
     id: string,
     summary: Record<string, string | boolean | null> = {},
+    db: Pick<PrismaService, 'auditEvent'> = this.prisma,
   ): Promise<void> {
-    await this.prisma.auditEvent.create({
+    await db.auditEvent.create({
       data: {
         tenantId: who.tenantId,
         actorType: 'OPERATOR',
@@ -527,13 +528,19 @@ export class InstagramConnectController {
             ),
       );
     }
-    await this.prisma.channelAccount.updateMany({
-      where: { id, tenantId: who.tenantId },
-      data: { commentReplies: enabled, commentKeywords: keywords },
-    });
-    await this.audit(who, 'channel.instagram_comment_replies', id, {
-      enabled,
-      keywords: String(keywords.length),
+    // AUD-04: the change and its audit event commit together.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.channelAccount.updateMany({
+        where: { id, tenantId: who.tenantId },
+        data: { commentReplies: enabled, commentKeywords: keywords },
+      });
+      await this.audit(
+        who,
+        'channel.instagram_comment_replies',
+        id,
+        { enabled, keywords: String(keywords.length) },
+        tx,
+      );
     });
     return this.summary(who.tenantId, id);
   }
@@ -545,11 +552,13 @@ export class InstagramConnectController {
   ): Promise<ChannelAccountSummary> {
     const who = this.admit(request);
     await this.account(who.tenantId, id);
-    await this.prisma.channelAccount.updateMany({
-      where: { id, tenantId: who.tenantId },
-      data: { status: 'DISABLED', agentMode: 'OFF' },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.channelAccount.updateMany({
+        where: { id, tenantId: who.tenantId },
+        data: { status: 'DISABLED', agentMode: 'OFF' },
+      });
+      await this.audit(who, 'channel.instagram_disabled', id, {}, tx);
     });
-    await this.audit(who, 'channel.instagram_disabled', id);
     return this.summary(who.tenantId, id);
   }
 
@@ -571,14 +580,17 @@ export class InstagramConnectController {
   ): Promise<void> {
     const who = this.admit(request);
     await this.account(who.tenantId, id);
-    await this.prisma.channelAccount.updateMany({
-      where: { id, tenantId: who.tenantId },
-      data: { status: 'DISABLED', agentMode: 'OFF' },
+    // AUD-04: switched off, tokens deleted and audited in one transaction.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.channelAccount.updateMany({
+        where: { id, tenantId: who.tenantId },
+        data: { status: 'DISABLED', agentMode: 'OFF' },
+      });
+      await this.secrets.deleteAll(
+        { tenantId: who.tenantId, channelAccountId: id },
+        tx,
+      );
+      await this.audit(who, 'channel.instagram_disconnected', id, {}, tx);
     });
-    await this.secrets.deleteAll({
-      tenantId: who.tenantId,
-      channelAccountId: id,
-    });
-    await this.audit(who, 'channel.instagram_disconnected', id);
   }
 }
