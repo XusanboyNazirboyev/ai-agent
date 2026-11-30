@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   useEffect,
@@ -7,20 +7,20 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
-} from "react";
-import { useI18n } from "@/i18n";
+} from 'react';
+import { useI18n } from '@/i18n';
 import {
   DOCUMENT_ACCEPT,
   DOCUMENT_EXTENSIONS,
   DocumentImportError,
   readDocument,
-} from "@/lib/import-document";
-import { errorKey } from "@/lib/api";
-import { Button } from "./ui/button";
-import { fieldClass, textareaClass } from "./ui/fields";
-import { Icon } from "./ui/icons";
-import { LANGUAGE_OPTIONS } from "./faq-dialog";
-import { Select } from "./ui/select";
+} from '@/lib/import-document';
+import { errorKey } from '@/lib/api';
+import { Button } from './ui/button';
+import { fieldClass, textareaClass } from './ui/fields';
+import { Icon } from './ui/icons';
+import { LANGUAGE_OPTIONS } from './faq-dialog';
+import { Select } from './ui/select';
 
 export interface DocumentDraft {
   title: string;
@@ -31,10 +31,10 @@ export interface DocumentDraft {
 }
 
 const EMPTY: DocumentDraft = {
-  title: "",
-  text: "",
-  language: "",
-  topic: "",
+  title: '',
+  text: '',
+  language: '',
+  topic: '',
   regulated: false,
 };
 
@@ -54,7 +54,7 @@ export function DocumentDialog(props: {
   const [draft, setDraft] = useState<DocumentDraft>(EMPTY);
   const [consent, setConsent] = useState(false);
   const [fileProblem, setFileProblem] = useState<
-    DocumentImportError["code"] | null
+    DocumentImportError['code'] | null
   >(null);
   const [reading, setReading] = useState(false);
 
@@ -90,22 +90,22 @@ export function DocumentDialog(props: {
     try {
       const binary = DOCUMENT_EXTENSIONS.test(file.name);
       if (!binary && file.size > props.limits.text * 4)
-        throw new DocumentImportError("tooLarge");
+        throw new DocumentImportError('tooLarge');
       const text = binary
-        ? await readDocument(file, "text", props.limits.text)
-        : (await file.text()).replace(/^\uFEFF/u, "");
+        ? await readDocument(file, 'text', props.limits.text)
+        : (await file.text()).replace(/^\uFEFF/u, '');
       if (id !== selection.current || !ref.current?.open) return;
       setDraft((current) => ({
         ...current,
         text,
         title:
           current.title ||
-          file.name.replace(/\.[^.]+$/u, "").slice(0, props.limits.title),
+          file.name.replace(/\.[^.]+$/u, '').slice(0, props.limits.title),
       }));
     } catch (error) {
       if (id === selection.current && ref.current?.open)
         setFileProblem(
-          error instanceof DocumentImportError ? error.code : "unreadable",
+          error instanceof DocumentImportError ? error.code : 'unreadable',
         );
     } finally {
       if (id === selection.current) setReading(false);
@@ -142,10 +142,10 @@ export function DocumentDialog(props: {
     >
       <form onSubmit={submit} className="flex flex-col gap-4 p-5">
         <h2 id={titleId} className="text-lg font-semibold">
-          {t("documents.dialogTitle")}
+          {t('documents.dialogTitle')}
         </h2>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t("documents.file")}
+          {t('documents.file')}
           <input
             type="file"
             data-testid="document-file"
@@ -153,18 +153,18 @@ export function DocumentDialog(props: {
             disabled={reading || props.busy}
             onChange={(event) => {
               const file = event.target.files?.[0];
-              event.target.value = "";
+              event.target.value = '';
               void choose(file);
             }}
             className="w-full min-w-0 text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:text-sm file:font-medium file:text-fg"
           />
           <span className="text-xs font-normal text-muted">
-            {t("documents.fileHint")}
+            {t('documents.fileHint')}
           </span>
         </label>
         {reading ? (
           <p role="status" className="text-sm text-muted">
-            {t("documentImport.reading")}
+            {t('documentImport.reading')}
           </p>
         ) : null}
         {fileProblem ? (
@@ -177,7 +177,7 @@ export function DocumentDialog(props: {
           </p>
         ) : null}
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t("documents.docTitle")}
+          {t('documents.docTitle')}
           <input
             data-testid="document-title"
             required
@@ -188,16 +188,16 @@ export function DocumentDialog(props: {
             className={fieldClass}
           />
           <span className="text-xs font-normal text-muted">
-            {t("documents.replaceNote")}
+            {t('documents.replaceNote')}
           </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           <span className="flex items-center justify-between gap-2">
-            {t("documents.text")}
+            {t('documents.text')}
             <span
-              className={`text-xs ${tooLong ? "text-danger-fg" : "text-muted"}`}
+              className={`text-xs ${tooLong ? 'text-danger-fg' : 'text-muted'}`}
             >
-              {t("knowledge.counter", {
+              {t('knowledge.counter', {
                 used: draft.text.length,
                 max: props.limits.text,
               })}
@@ -217,18 +217,18 @@ export function DocumentDialog(props: {
           />
           {tooLong ? (
             <span className="text-xs font-normal text-danger-fg">
-              {t("documents.tooLong", { max: props.limits.text })}
+              {t('documents.tooLong', { max: props.limits.text })}
             </span>
           ) : null}
         </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            {t("knowledge.language")}
+            {t('knowledge.language')}
             <Select
               value={draft.language}
               onChange={(e) => setDraft({ ...draft, language: e.target.value })}
             >
-              <option value="">{t("knowledge.languageAny")}</option>
+              <option value="">{t('knowledge.languageAny')}</option>
               {LANGUAGE_OPTIONS.map(([id, key]) => (
                 <option key={id} value={id}>
                   {t(key)}
@@ -237,7 +237,7 @@ export function DocumentDialog(props: {
             </Select>
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            {t("documents.topic")}
+            {t('documents.topic')}
             <input
               maxLength={100}
               pattern="[\p{L}\p{N} _\-]*"
@@ -257,8 +257,8 @@ export function DocumentDialog(props: {
             className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
           <span className="flex flex-col gap-0.5">
-            <span className="font-medium">{t("knowledge.regulated")}</span>
-            <span className="text-muted">{t("knowledge.regulatedHint")}</span>
+            <span className="font-medium">{t('knowledge.regulated')}</span>
+            <span className="text-muted">{t('knowledge.regulatedHint')}</span>
           </span>
         </label>
         <label className="flex items-start gap-2.5 rounded-xl bg-surface-2 p-3 text-sm">
@@ -269,7 +269,7 @@ export function DocumentDialog(props: {
             onChange={(e) => setConsent(e.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
-          <span>{t("knowledge.consent")}</span>
+          <span>{t('knowledge.consent')}</span>
         </label>
         {props.error ? (
           <p
@@ -283,7 +283,7 @@ export function DocumentDialog(props: {
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={props.onCancel} data-testid="document-cancel">
-            {t("confirm.cancel")}
+            {t('confirm.cancel')}
           </Button>
           <Button
             type="submit"
@@ -292,7 +292,7 @@ export function DocumentDialog(props: {
             disabled={!ready}
             data-testid="document-save"
           >
-            {props.busy ? t("knowledge.saving") : t("knowledge.save")}
+            {props.busy ? t('knowledge.saving') : t('knowledge.save')}
           </Button>
         </div>
       </form>
