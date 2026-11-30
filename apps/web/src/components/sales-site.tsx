@@ -87,21 +87,27 @@ function PilotClients(): ReactNode {
                   aria-hidden={copy || undefined}
                   role="list"
                 >
-                  {row.map(({ name, logo }) => (
-                    <li key={name}>
-                      {/* The name is the label; the logo only shows the brand. */}
-                      <img
-                        src={logo}
-                        alt=""
-                        width={96}
-                        height={96}
-                        loading="lazy"
-                        decoding="async"
-                        className="site-client-logo"
-                      />
-                      <span>{name}</span>
-                    </li>
-                  ))}
+                  {/* Compact cards, the row twice so a copy spans the window; screen readers hear each name once. */}
+                  {[0, 1].flatMap((round) =>
+                    row.map(({ name, logo }) => (
+                      <li
+                        key={`${round}-${name}`}
+                        aria-hidden={(!copy && round > 0) || undefined}
+                      >
+                        {/* The name is the label; the logo only shows the brand. */}
+                        <img
+                          src={logo}
+                          alt=""
+                          width={96}
+                          height={96}
+                          loading="lazy"
+                          decoding="async"
+                          className="site-client-logo"
+                        />
+                        <span>{name}</span>
+                      </li>
+                    )),
+                  )}
                 </ul>
               ))}
             </div>

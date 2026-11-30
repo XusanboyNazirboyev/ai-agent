@@ -299,20 +299,22 @@ dialog::backdrop {
   display: flex;
   flex: none;
   gap: 0.875rem;
-  /* Equal copies cover the viewport at every point in the loop. */
+  /* Equal copies cover the viewport at every point in the loop; on a very
+     wide screen the spare room goes between the cards, not inside them. */
   min-inline-size: 100cqi;
+  justify-content: space-around;
   padding-inline-end: 0.875rem;
 }
 
 .site-marquee li {
   display: flex;
-  flex: 1 0 auto;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: clamp(0.625rem, 1.5vw, 1rem);
   min-inline-size: 10rem;
   min-block-size: clamp(3.25rem, 6vw, 5.5rem);
-  padding: 0.75rem clamp(1.125rem, 3vw, 2.5rem);
+  padding: 0.625rem clamp(0.75rem, 1.5vw, 1.25rem);
   border: 2px solid var(--surface);
   border-radius: clamp(1rem, 2.4vw, 2rem);
   background: color-mix(in srgb, var(--surface) 84%, var(--primary-soft));
