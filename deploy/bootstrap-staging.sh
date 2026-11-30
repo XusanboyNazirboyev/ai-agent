@@ -71,6 +71,17 @@ dc up -d --wait postgres redis 2>&1
 dc run --rm migrate 2>&1
 dc up -d --wait 2>&1
 
+# AUD-07: the running containers come from the commit being deployed (CI sets
+# the OCI revision label and tags images with its first 7 characters).
+for service in api web; do
+  revision="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(dc ps -q "$service")")"
+  echo "$service revision: $revision"
+  case "$revision" in
+    "$tag"*) ;;
+    *) echo "$service runs revision '$revision', expected tag $tag" >&2; exit 1 ;;
+  esac
+done
+
 # The disk holds about two releases: keep this tag and the one before it
 # (rollback); a migrate image is needed only while migrating. Every tag can be
 # pulled again from ghcr.io. (A full disk stopped a deploy on 2026-11-04.)
