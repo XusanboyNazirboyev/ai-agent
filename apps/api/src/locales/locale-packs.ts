@@ -43,8 +43,21 @@ export const UZ_LATN: LocalePack = {
   toneGuidance:
     "Use polite, formal Uzbek with the 'siz' form. Use the Latin alphabet with oʻ and gʻ; never switch to Cyrillic. Keep messages short and warm.",
   intentExamples: {
-    capabilities: ['nima qila olasiz?', 'kim bilan yozishyapman?'],
-    small_talk: ['qalaysiz?', 'ishlar yaxshimi?'],
+    // Owner test chat 2026-11-30: informal and misspelt forms were read as a search.
+    capabilities: [
+      'nima qila olasiz?',
+      'kim bilan yozishyapman?',
+      'vazifang nima?',
+      'vazifang nma',
+      'seni vazifang nima',
+      'nima ish qilasan?',
+    ],
+    small_talk: [
+      'qalaysiz?',
+      'ishlar yaxshimi?',
+      'bugungi sana?',
+      'soat necha bo‘ldi?',
+    ],
     catalog_overview: [
       "qanday yo'nalishlaringiz bor?",
       "ro'yxatini tashlab bering",
@@ -69,35 +82,35 @@ export const UZ_LATN: LocalePack = {
   templates: {
     greeting: 'Assalomu alaykum! Sizga qanday yordam bera olaman?',
     error:
-      "Kechirasiz, hozir so'rovingizga javob bera olmadim. Iltimos, birozdan so'ng qayta yozing yoki operator bilan bog'lanishni xohlasangiz, ayting.",
-    noResults: "Kechirasiz, so'rovingiz bo'yicha mos variant topilmadi.",
+      'Kechirasiz, hozir so‘rovingizga javob bera olmadim. Iltimos, birozdan so‘ng qayta yozing yoki operator bilan bog‘lanishni xohlasangiz, ayting.',
+    noResults: 'Kechirasiz, so‘rovingiz bo‘yicha mos variant topilmadi.',
     offerOperator: 'Xohlasangiz, savolingizni operatorga yetkazaman.',
     optionsIntro: 'Sizga mos variantlar:',
-    notUnderstood: "Kechirasiz, javobingizni to'liq tushunmadim.",
-    outOfScope: "Kechirasiz, bu bo'yicha yordam bera olmayman.",
+    notUnderstood: 'Kechirasiz, javobingizni to‘liq tushunmadim.',
+    outOfScope: 'Kechirasiz, bu bo‘yicha yordam bera olmayman.',
     languageSwitched:
-      "Albatta, endi o'zbek tilida yozaman. Sizga qanday yordam bera olaman?",
+      'Albatta, endi o‘zbek tilida yozaman. Sizga qanday yordam bera olaman?',
     languageMirror:
-      "Albatta! Qaysi tilda yozsangiz, o'sha tilda javob beraman. Sizga qanday yordam bera olaman?",
+      'Albatta! Qaysi tilda yozsangiz, o‘sha tilda javob beraman. Sizga qanday yordam bera olaman?',
     languagesSpoken:
-      "Men o'zbek (lotin va kirill yozuvida), rus va ingliz tillarida yozaman. Boshqa tillarda hozircha javob bera olmayman.",
+      'Men o‘zbek (lotin va kirill yozuvida), rus va ingliz tillarida yozaman. Boshqa tillarda hozircha javob bera olmayman.',
     catalogIntro: 'Hozir bizda bor variantlar:',
     catalogEmpty: 'Katalogda hozircha ko‘rsatadigan variant yo‘q.',
     catalogUnavailable: 'Hozir katalog ro‘yxatini ko‘rsatib bera olmayman.',
     languageClarification:
-      "Iltimos, o'zbek, rus yoki ingliz tilida yozing. / Пожалуйста, пишите на узбекском, русском или английском. / Please write in Uzbek, Russian or English.",
+      'Iltimos, o‘zbek, rus yoki ingliz tilida yozing. / Пожалуйста, пишите на узбекском, русском или английском. / Please write in Uzbek, Russian or English.',
     operatorDelayNotice:
-      "Xabaringiz jamoamizga yuborilgan, javob biroz kechikmoqda. Kutganingiz uchun uzr so'raymiz.",
+      'Xabaringiz jamoamizga yuborilgan, javob biroz kechikmoqda. Kutganingiz uchun uzr so‘raymiz.',
     phoneRequest:
-      "Xohlasangiz, jamoamiz siz bilan bog'lanishi uchun telefon raqamingizni yozib qoldiring.",
+      'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
     followUp:
-      "Assalomu alaykum! Savolingiz bo'yicha yordam kerak bo'lsa, yozing. Eslatmalarni to'xtatish uchun /stop deb yozing.",
-    optOutConfirmation: "Xo'p, endi eslatma yubormaymiz.",
+      'Assalomu alaykum! Savolingiz bo‘yicha yordam kerak bo‘lsa, yozing. Eslatmalarni to‘xtatish uchun /stop deb yozing.',
+    optOutConfirmation: 'Xo‘p, endi eslatma yubormaymiz.',
     smallTalk: 'Rahmat, yaxshi!',
     capabilities:
-      "Men avtomatik yordamchiman: savollaringizga javob beraman, mos variantni tanlashga yordam beraman va kerak bo'lsa xodim bilan bog'layman.",
+      'Men avtomatik yordamchiman: savollaringizga javob beraman, mos variantni tanlashga yordam beraman va kerak bo‘lsa xodim bilan bog‘layman.',
     frustration:
-      "Kechirasiz, tushunarsiz bo'ldi. Boshqacha qilib so'rayman; xohlasangiz, xodim bilan bog'lanishingiz mumkin, \"operator\" deb yozing.",
+      'Kechirasiz, tushunarsiz bo‘ldi. Boshqacha qilib so‘rayman; xohlasangiz, xodim bilan bog‘lanishingiz mumkin, "operator" deb yozing.',
     anythingElse: 'Yana nima bilan yordam bera olaman?',
     voiceNotUnderstood:
       'Ovozli xabaringizni tushuna olmadim. Iltimos, yozib yuboring.',
@@ -105,20 +118,20 @@ export const UZ_LATN: LocalePack = {
     videoUnavailable:
       'Videoni ocha olmadim. Undagi qaysi jihat sizni qiziqtirayotganini yozing.',
     commentPublicReply:
-      "Rahmat! Batafsil ma'lumotni sizga shaxsiy xabarda yubordik.",
+      'Rahmat! Batafsil ma’lumotni sizga shaxsiy xabarda yubordik.',
     aiDisclosure:
-      "Men avtomatlashtirilgan sun'iy intellekt yordamchisiman. Sizga mos variantni tanlash va dolzarb ma'lumotni tekshirishda yordam bera olaman; istalgan vaqtda xodim bilan bog'lanishni so'rashingiz mumkin.",
+      'Men avtomatlashtirilgan sun’iy intellekt yordamchisiman. Sizga mos variantni tanlash va dolzarb ma’lumotni tekshirishda yordam bera olaman; istalgan vaqtda xodim bilan bog‘lanishni so‘rashingiz mumkin.',
     handover: {
       CUSTOMER_REQUEST:
-        "Albatta. Xodim bilan bog'lanish haqidagi so'rovingiz saqlandi.",
+        'Albatta. Xodim bilan bog‘lanish haqidagi so‘rovingiz saqlandi.',
       COMPLAINT:
-        "Noqulaylik uchun uzr so'raymiz. Murojaatingiz jamoamiz uchun saqlandi.",
+        'Noqulaylik uchun uzr so‘raymiz. Murojaatingiz jamoamiz uchun saqlandi.',
       NEGOTIATION:
-        "Narx shartlari va to'lov masalalarini jamoamiz hal qiladi. So'rovingiz ular uchun saqlandi.",
+        'Narx shartlari va to‘lov masalalarini jamoamiz hal qiladi. So‘rovingiz ular uchun saqlandi.',
       AUTH_REQUIRED:
-        "Xavfsizlik uchun shaxsiy hisob ma'lumotlarini bu yerda muhokama qila olmayman. Savolingiz jamoamiz uchun saqlandi.",
+        'Xavfsizlik uchun shaxsiy hisob ma’lumotlarini bu yerda muhokama qila olmayman. Savolingiz jamoamiz uchun saqlandi.',
       NO_DATA:
-        "Hozircha bu ma'lumot menda yo'q. Savolingiz jamoamiz uchun saqlandi.",
+        'Hozircha bu ma’lumot menda yo‘q. Savolingiz jamoamiz uchun saqlandi.',
       GUARDRAIL:
         'Hozir bu savolga ishonchli javob bera olmayman. Savolingiz jamoamiz uchun saqlandi.',
       BUDGET_EXCEEDED:
@@ -126,37 +139,37 @@ export const UZ_LATN: LocalePack = {
       LLM_UNAVAILABLE:
         'Kechirasiz, texnik nosozlik sababli hozir javob bera olmayman. Xabaringiz jamoamiz uchun saqlandi.',
       CONNECTOR_UNAVAILABLE:
-        "Kechirasiz, hozir dolzarb ma'lumotni tekshira olmayman. Xabaringiz jamoamiz uchun saqlandi.",
+        'Kechirasiz, hozir dolzarb ma’lumotni tekshira olmayman. Xabaringiz jamoamiz uchun saqlandi.',
       TOOL_LOOP_LIMIT:
         'Tekshiruvni yakunlay olmadim. Xabaringiz jamoamiz uchun saqlandi.',
       LOW_LANG_CONFIDENCE:
-        "Kechirasiz, sizni to'g'ri tushunganimga ishonchim komil emas. Xabaringiz jamoamiz uchun saqlandi.",
+        'Kechirasiz, sizni to‘g‘ri tushunganimga ishonchim komil emas. Xabaringiz jamoamiz uchun saqlandi.',
       VOICE_UNREADABLE:
         'Ovozli xabarlaringizni tushuna olmadik. Murojaatingiz jamoamiz uchun saqlandi.',
       STUCK:
-        "Bir-birimizni to'g'ri tushunmayotgandek. Xabaringiz jamoamiz uchun saqlandi.",
+        'Bir-birimizni to‘g‘ri tushunmayotgandek. Xabaringiz jamoamiz uchun saqlandi.',
       HIGH_VALUE:
-        "Bu summani jamoamiz o'zi tasdiqlaydi. So'rovingiz ular uchun saqlandi.",
+        'Bu summani jamoamiz o‘zi tasdiqlaydi. So‘rovingiz ular uchun saqlandi.',
       LEGAL_UNVERIFIED:
-        "Bu masala bo'yicha tasdiqlangan ma'lumotim yo'q. Savolingiz jamoamiz uchun saqlandi.",
+        'Bu masala bo‘yicha tasdiqlangan ma’lumotim yo‘q. Savolingiz jamoamiz uchun saqlandi.',
       ACTION_FAILED:
-        "Kechirasiz, so'rovingizni hozir yakunlay olmadim. U jamoamiz uchun saqlandi.",
+        'Kechirasiz, so‘rovingizni hozir yakunlay olmadim. U jamoamiz uchun saqlandi.',
       ACTION_OUTCOME_UNKNOWN:
-        "So'rovingiz o'tganini tasdiqlay olmadim. U jamoamiz tekshirishi uchun saqlandi.",
+        'So‘rovingiz o‘tganini tasdiqlay olmadim. U jamoamiz tekshirishi uchun saqlandi.',
     },
     actions: {
       proposalIntro: 'Iltimos, tekshiring:',
       confirmPrompt:
         'Tasdiqlash uchun «{yes}», bekor qilish uchun «{no}» deb yozing.',
       received:
-        "Rahmat, so'rovingizni yuboryapman. Natijasini alohida xabar qilaman.",
-      declined: "Xo'p, so'rov yuborilmadi.",
-      succeeded: "So'rovingiz qabul qilindi va tizimda qayd etildi.",
+        'Rahmat, so‘rovingizni yuboryapman. Natijasini alohida xabar qilaman.',
+      declined: 'Xo‘p, so‘rov yuborilmadi.',
+      succeeded: 'So‘rovingiz qabul qilindi va tizimda qayd etildi.',
       succeededWithReference:
-        "So'rovingiz qabul qilindi va tizimda qayd etildi. Raqami: {reference}.",
+        'So‘rovingiz qabul qilindi va tizimda qayd etildi. Raqami: {reference}.',
       askName: 'Iltimos, ismingizni yozing.',
       expired:
-        "Bu so'rovning muddati o'tgan, hech narsa yuborilmadi. Davom ettirish uchun so'rovni qaytadan yozing.",
+        'Bu so‘rovning muddati o‘tgan, hech narsa yuborilmadi. Davom ettirish uchun so‘rovni qaytadan yozing.',
     },
     scheduling: {
       bookProposal:
@@ -164,33 +177,33 @@ export const UZ_LATN: LocalePack = {
       cancelProposal:
         'Qabulni bekor qilamizmi: {service}, {when}, mutaxassis: {staff}?',
       rescheduleProposal:
-        "Qabulni ko'chiramizmi: {service}, {previous} o'rniga {when}, mutaxassis: {staff}?",
+        'Qabulni ko‘chiramizmi: {service}, {previous} o‘rniga {when}, mutaxassis: {staff}?',
       booked: 'Qabul tasdiqlandi: {service}, {when}, mutaxassis: {staff}.',
       cancelled: 'Qabul bekor qilindi: {service}, {when}.',
       rescheduled:
-        "Qabul ko'chirildi: yangi vaqt {when}, mutaxassis: {staff}. Oldingi vaqt ({previous}) bo'shatildi.",
-      released: "Xo'p, qabul band qilinmadi, vaqt bo'shatildi.",
-      kept: "Xo'p, qabulingiz o'zgarishsiz qoladi.",
+        'Qabul ko‘chirildi: yangi vaqt {when}, mutaxassis: {staff}. Oldingi vaqt ({previous}) bo‘shatildi.',
+      released: 'Xo‘p, qabul band qilinmadi, vaqt bo‘shatildi.',
+      kept: 'Xo‘p, qabulingiz o‘zgarishsiz qoladi.',
       holdExpired:
-        "Siz uchun ushlab turilgan vaqt o'tib ketdi, shu sababli qabul band qilinmadi. Qaysi vaqt qulay ekanini yozing, yangi vaqtlarni qidiraman.",
+        'Siz uchun ushlab turilgan vaqt o‘tib ketdi, shu sababli qabul band qilinmadi. Qaysi vaqt qulay ekanini yozing, yangi vaqtlarni qidiraman.',
       notAvailableAnymore:
-        "Bu o'zgarishni endi bajarib bo'lmaydi: qabul holati o'zgargan. Nima kerakligini yozing, qaytadan tekshiraman.",
+        'Bu o‘zgarishni endi bajarib bo‘lmaydi: qabul holati o‘zgargan. Nima kerakligini yozing, qaytadan tekshiraman.',
     },
     labels: {
       price: 'narxi',
-      seats: "bo'sh o'rinlar",
+      seats: 'bo‘sh o‘rinlar',
       starts: 'boshlanishi',
       availability: 'holati',
       details: 'Batafsil',
     },
-    // uz-Latn consent text is the owner's wording (ADR 045).
+    // uz-Latn consent text is the owner’s wording (ADR 045).
     voice: {
       consentPrompt:
         'Sifatni oshirish va xavfsizlik maqsadida suhbat yozib olinadi.',
       oneMoment: 'Bir daqiqa, tekshiryapman.',
       transferNotice: 'Sizni operatorimizga ulayman, iltimos, kuting.',
       afterHoursCallback:
-        "Hozir ish vaqti emas. So'rovingizni qayd etdim, operatorimiz ish vaqtida sizga qo'ng'iroq qiladi.",
+        'Hozir ish vaqti emas. So‘rovingizni qayd etdim, operatorimiz ish vaqtida sizga qo‘ng‘iroq qiladi.',
     },
     availability: {
       AVAILABLE: 'joy bor',
@@ -295,8 +308,18 @@ export const UZ_CYRL: LocalePack = {
   toneGuidance:
     "Use polite, formal Uzbek with the 'сиз' form. Use the Uzbek Cyrillic alphabet (ў, қ, ғ, ҳ); never switch to Latin except for product names. Keep messages short and warm.",
   intentExamples: {
-    capabilities: ['нима қила оласиз?', 'ким билан ёзишяпман?'],
-    small_talk: ['қалайсиз?', 'ишлар яхшими?'],
+    capabilities: [
+      'нима қила оласиз?',
+      'ким билан ёзишяпман?',
+      'вазифанг нима?',
+      'нима иш қиласан?',
+    ],
+    small_talk: [
+      'қалайсиз?',
+      'ишлар яхшими?',
+      'бугунги сана?',
+      'соат неча бўлди?',
+    ],
     catalog_overview: [
       'қандай йўналишларингиз бор?',
       'рўйхатини ташлаб беринг',
@@ -523,8 +546,18 @@ export const RU: LocalePack = {
   toneGuidance:
     'Use polite Russian with «вы». Keep messages short, friendly and professional.',
   intentExamples: {
-    capabilities: ['что вы умеете?', 'с кем я переписываюсь?'],
-    small_talk: ['как жизнь?', 'что нового?'],
+    capabilities: [
+      'что вы умеете?',
+      'с кем я переписываюсь?',
+      'какая у тебя задача?',
+      'чем ты занимаешься?',
+    ],
+    small_talk: [
+      'как жизнь?',
+      'что нового?',
+      'какое сегодня число?',
+      'который час?',
+    ],
     catalog_overview: [
       'что у вас вообще есть?',
       'покажите весь список',
@@ -751,8 +784,18 @@ export const EN: LocalePack = {
   promptName: 'English',
   toneGuidance: 'Use polite, concise, friendly English.',
   intentExamples: {
-    capabilities: ['what do you offer?', 'who am I talking to?'],
-    small_talk: ["how's it going?", "what's up?"],
+    capabilities: [
+      'what do you offer?',
+      'who am I talking to?',
+      'what is your job?',
+      'what do you do?',
+    ],
+    small_talk: [
+      "how's it going?",
+      "what's up?",
+      "what's the date today?",
+      'what time is it?',
+    ],
     catalog_overview: [
       'what do you have?',
       'show me the full list',
