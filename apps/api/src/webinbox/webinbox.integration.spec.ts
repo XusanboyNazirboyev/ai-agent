@@ -1662,6 +1662,38 @@ describe('assistant mode', () => {
     });
   });
 
+  it('an activation whose follow-up write fails leaves the account disabled (AUD-04)', async () => {
+    const admin = await world('ADMIN');
+    const instagram = await db.channelAccount.create({
+      data: {
+        tenantId: admin.tenantId,
+        channelType: 'instagram',
+        externalAccountId: randomUUID(),
+        status: 'DISABLED',
+      },
+    });
+    // Free the channel slot the active Telegram account holds.
+    await db.channelAccount.update({
+      where: { id: admin.accountId },
+      data: { status: 'DISABLED' },
+    });
+    await expect(
+      runWithTenant(admin.tenantId, () =>
+        activateChannelAccount(
+          prisma,
+          admin.tenantId,
+          instagram.id,
+          undefined,
+          () => Promise.reject(new Error('audit down')),
+        ),
+      ),
+    ).rejects.toThrow('audit down');
+    const row = await db.channelAccount.findUniqueOrThrow({
+      where: { id: instagram.id },
+    });
+    expect(row.status).toBe('DISABLED');
+  });
+
   it('only an owner or admin may change it; the change is checked, scoped and audited', async () => {
     const op = await world('OPERATOR');
     const admin = await world('ADMIN');

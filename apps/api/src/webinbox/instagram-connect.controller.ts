@@ -479,11 +479,22 @@ export class InstagramConnectController {
             webhookFields(account.commentReplies),
           ),
     );
-    if (!(await activateChannelAccount(this.prisma, who.tenantId, id)))
-      throw refuse('CHANNEL_LIMIT');
-    await this.audit(who, 'channel.instagram_enabled', id, {
-      fields: webhookFields(account.commentReplies).join(','),
-    });
+    const activated = await activateChannelAccount(
+      this.prisma,
+      who.tenantId,
+      id,
+      undefined,
+      // AUD-04: the switch and its audit event commit together.
+      (tx) =>
+        this.audit(
+          who,
+          'channel.instagram_enabled',
+          id,
+          { fields: webhookFields(account.commentReplies).join(',') },
+          tx,
+        ),
+    );
+    if (!activated) throw refuse('CHANNEL_LIMIT');
     return this.summary(who.tenantId, id);
   }
 

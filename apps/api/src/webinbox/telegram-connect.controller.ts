@@ -36,6 +36,7 @@ import {
 } from '../channels/telegram/telegram-management.js';
 import type { ChannelAccount } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import { activateChannelAccount, channelSlotFree } from './channel-limit.js';
@@ -225,8 +226,9 @@ export class TelegramConnectController {
     action: string,
     id: string,
     summary: Record<string, string | boolean | null> = {},
+    db: Pick<PrismaService, 'auditEvent'> = this.prisma,
   ): Promise<void> {
-    await this.prisma.auditEvent.create({
+    await db.auditEvent.create({
       data: {
         tenantId: who.tenantId,
         actorType: 'OPERATOR',
@@ -355,12 +357,22 @@ export class TelegramConnectController {
         { dropPendingUpdates },
       ),
     );
-    if (!(await activateChannelAccount(this.prisma, who.tenantId, id)))
-      throw refuse('CHANNEL_LIMIT');
-    await this.audit(who, TELEGRAM_ENABLED_ACTION, id, {
-      dropPendingUpdates,
-      firstEnable,
-    });
+    const activated = await activateChannelAccount(
+      this.prisma,
+      who.tenantId,
+      id,
+      undefined,
+      // The switch and its audit event commit together.
+      (tx) =>
+        this.audit(
+          who,
+          TELEGRAM_ENABLED_ACTION,
+          id,
+          { dropPendingUpdates, firstEnable },
+          tx,
+        ),
+    );
+    if (!activated) throw refuse('CHANNEL_LIMIT');
     return this.summary(who.tenantId, id);
   }
 
@@ -372,7 +384,6 @@ export class TelegramConnectController {
     const who = this.admit(request);
     await this.account(who.tenantId, id);
     await this.stop(who, id);
-    await this.audit(who, 'channel.telegram_disabled', id);
     return this.summary(who.tenantId, id);
   }
 
@@ -414,15 +425,23 @@ export class TelegramConnectController {
     }
   }
 
-  private async switchOff(id: string): Promise<void> {
-    await this.prisma.channelAccount.update({
-      where: { id },
+  /** Switches the account and its assistant off; the caller's transaction also writes the audit event. */
+  private async switchOff(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+  ): Promise<void> {
+    await tx.channelAccount.updateMany({
+      where: { id, tenantId },
       data: { status: 'DISABLED', agentMode: 'OFF' },
     });
   }
 
   /** Removes the webhook (best effort) and switches the account and its assistant off. */
-  private async stop(who: { tenantId: string }, id: string): Promise<void> {
+  private async stop(
+    who: { tenantId: string; operatorId: string },
+    id: string,
+  ): Promise<void> {
     try {
       await this.removeWebhook(who, id);
     } catch {
@@ -433,7 +452,10 @@ export class TelegramConnectController {
         JSON.stringify({ event: 'telegram.webhook_not_removed', id }),
       );
     }
-    await this.switchOff(id);
+    await this.prisma.$transaction(async (tx) => {
+      await this.switchOff(tx, who.tenantId, id);
+      await this.audit(who, 'channel.telegram_disabled', id, {}, tx);
+    });
   }
 
   /**
@@ -454,11 +476,17 @@ export class TelegramConnectController {
     try {
       webhook = await this.removeWebhook(who, id);
     } catch (error) {
-      await this.switchOff(id);
       const reason =
         error instanceof TelegramManagementError ? error.code : 'ERROR';
-      await this.audit(who, 'channel.telegram_disconnect_pending', id, {
-        reason,
+      await this.prisma.$transaction(async (tx) => {
+        await this.switchOff(tx, who.tenantId, id);
+        await this.audit(
+          who,
+          'channel.telegram_disconnect_pending',
+          id,
+          { reason },
+          tx,
+        );
       });
       this.logger.warn(
         JSON.stringify({ event: 'telegram.disconnect_pending', id, reason }),
@@ -467,13 +495,22 @@ export class TelegramConnectController {
         throw refuse('WEBHOOK_NOT_REMOVED');
       throw error;
     }
-    await this.switchOff(id);
-    // The account row stays (its conversations belong to it); only its secrets go.
-    await this.secrets.deleteAll({
-      tenantId: who.tenantId,
-      channelAccountId: id,
+    // The account row stays (its conversations belong to it); only its secrets
+    // go, together with the switch-off and the audit event.
+    await this.prisma.$transaction(async (tx) => {
+      await this.switchOff(tx, who.tenantId, id);
+      await this.secrets.deleteAll(
+        { tenantId: who.tenantId, channelAccountId: id },
+        tx,
+      );
+      await this.audit(
+        who,
+        'channel.telegram_disconnected',
+        id,
+        { webhook },
+        tx,
+      );
     });
-    await this.audit(who, 'channel.telegram_disconnected', id, { webhook });
   }
 
   @Post(':id/test')

@@ -388,11 +388,17 @@ export class FacebookConnectController {
         });
         if (!saved) throw refuse('NOT_CONNECTED');
       },
+      // The switch and its audit event commit together.
+      (tx) =>
+        this.audit(
+          who,
+          'channel.facebook_enabled',
+          id,
+          { fields: WEBHOOK_FIELDS.join(',') },
+          tx,
+        ),
     );
     if (!activated) throw refuse('CHANNEL_LIMIT');
-    await this.audit(who, 'channel.facebook_enabled', id, {
-      fields: WEBHOOK_FIELDS.join(','),
-    });
     return this.summary(who.tenantId, id);
   }
 
@@ -404,11 +410,13 @@ export class FacebookConnectController {
   ): Promise<ChannelAccountSummary> {
     const who = this.admit(request);
     await this.account(who.tenantId, id);
-    await this.prisma.channelAccount.updateMany({
-      where: { id, tenantId: who.tenantId },
-      data: { status: 'DISABLED', agentMode: 'OFF' },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.channelAccount.updateMany({
+        where: { id, tenantId: who.tenantId },
+        data: { status: 'DISABLED', agentMode: 'OFF' },
+      });
+      await this.audit(who, 'channel.facebook_disabled', id, {}, tx);
     });
-    await this.audit(who, 'channel.facebook_disabled', id);
     return this.summary(who.tenantId, id);
   }
 

@@ -66,6 +66,8 @@ export async function activateChannelAccount(
   tenantId: string,
   accountId: string,
   verify?: (tx: Prisma.TransactionClient) => Promise<void>,
+  /** Runs in the same transaction after the switch, e.g. its audit event. */
+  activated?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<boolean> {
   return db.$transaction(async (tx) => {
     await lockChannelActivation(tx, tenantId);
@@ -75,6 +77,7 @@ export async function activateChannelAccount(
       where: { id: accountId, tenantId, status: 'DISABLED' },
       data: { status: 'ACTIVE', agentMode: 'OFF' },
     });
+    await activated?.(tx);
     return true;
   });
 }
