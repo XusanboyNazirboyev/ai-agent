@@ -681,6 +681,22 @@ export async function runAgentTurn(
         },
       );
     supersede = { kind: 'SUPERSEDE', proposalId: pending.id };
+  } else if (!fromComment) {
+    // Owner 2026-11-30: a plain "no" right after the operator offer is
+    // answered by code; the model read it as a new, unclear question.
+    const lastAgent = [...input.history]
+      .reverse()
+      .find((entry) => entry.role === 'agent');
+    if (
+      lastAgent !== undefined &&
+      locales
+        .all()
+        .some((pack) =>
+          lastAgent.text.includes(pack.templates.offerOperator),
+        ) &&
+      confirmationOf(input.customerText, locales.all()) === 'DECLINE'
+    )
+      return build(locale().templates.offerDeclined, 'ANSWERED');
   }
   const early = languageStop(
     decideBeforeModel(languageAssessment, spoken, languagePolicy),

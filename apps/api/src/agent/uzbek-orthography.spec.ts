@@ -37,6 +37,12 @@ describe('updated Latin <-> legacy Latin folding', () => {
     ['ÖZBEK TILI', "O'ZBEK TILI"],
     ["o'zbek shahar choy", "o'zbek shahar choy"],
     ['Salom', 'Salom'],
+    ['yòq', "yo'q"],
+    ['yóq', "yo'q"],
+    ['yôq', "yo'q"],
+    ['yǒq', "yo'q"],
+    ['yõq', "yo'q"],
+    ['YÓQ', "YO'Q"],
   ])('folds %j to %j', (input, expected) => {
     expect(updatedLatnToLegacy(input)).toBe(expected);
   });

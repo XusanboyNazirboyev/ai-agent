@@ -51,6 +51,8 @@ export interface LocaleTemplates {
   readonly error: string;
   readonly noResults: string;
   readonly offerOperator: string;
+  /** Answer to a plain "no" right after offerOperator: no handover, no promise. */
+  readonly offerDeclined: string;
   readonly optionsIntro: string;
   readonly notUnderstood: string;
   /**

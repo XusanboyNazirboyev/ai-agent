@@ -64,6 +64,12 @@ export function unifyApostrophes(value: string): string {
 const UPDATED_TO_LEGACY: Readonly<Record<string, readonly [string, string]>> = {
   ğ: ["g'", "G'"],
   ö: ["o'", "O'"],
+  // Owner 2026-11-30: phone keyboards offer these for o‘ ("yòq", "yóq").
+  ò: ["o'", "O'"],
+  ó: ["o'", "O'"],
+  ô: ["o'", "O'"],
+  ǒ: ["o'", "O'"],
+  õ: ["o'", "O'"],
   ş: ['sh', 'Sh'],
   ç: ['ch', 'Ch'],
 };
