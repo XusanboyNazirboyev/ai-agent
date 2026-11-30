@@ -3,6 +3,7 @@ import {
   newChat,
   requestBody,
   TEST_CHAT_HISTORY_LIMIT,
+  testChatStarters,
   toolLabelKeys,
   withReply,
   type TestChatReply,
@@ -18,6 +19,29 @@ const reply = (over: Partial<TestChatReply> = {}): TestChatReply => ({
   toolsUsed: ['search_catalog', 'get_quote'],
   askedSlot: null,
   ...over,
+});
+
+describe('test chat starters', () => {
+  it.each([
+    ['travel', 'travel.family'],
+    ['education', 'education.course'],
+    ['furniture', 'furniture.custom'],
+  ])('offers relevant questions for %s', (key, sample) => {
+    expect(testChatStarters(key)).toEqual(
+      expect.arrayContaining([sample, 'person']),
+    );
+    expect(testChatStarters(key)).not.toContain('offer');
+  });
+
+  it('keeps generic questions for unconfigured and other packs', () => {
+    expect(testChatStarters(undefined)).toEqual([
+      'hello',
+      'offer',
+      'price',
+      'person',
+    ]);
+    expect(testChatStarters('toString')).toEqual(testChatStarters(undefined));
+  });
 });
 
 describe('test chat state', () => {

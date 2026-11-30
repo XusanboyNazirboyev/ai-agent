@@ -6,10 +6,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { ApiError, platformApi } from '@/lib/api';
+import { useAppUpdates } from '@/lib/app-updates';
 import type { PlatformAdmin, PlatformMe } from '@/lib/platform-types';
 import { canWritePlatform } from '@/lib/roles';
+import { NotificationBell, ThemeToggle, UserMenu } from '../header-controls';
 import { LocaleSwitcher } from '../locale-switcher';
-import { Avatar } from '../ui/avatar';
 import { Badge } from '../ui/badge';
 import { BrandMark } from '../ui/brand';
 import { Button } from '../ui/button';
@@ -72,6 +73,7 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
     queryFn: () => platformApi<PlatformMe>('/api/v1/platform/auth/me'),
     retry: false,
   });
+  const updates = useAppUpdates(me.data?.admin?.id, pathname, 'console');
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.status === 401)
       router.replace('/login');
@@ -131,7 +133,7 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
         >
           {t('console.skip')}
         </a>
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 sm:px-6">
+        <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
           <Link
             href="/console"
             className="flex min-w-0 items-center gap-2 rounded-lg"
@@ -140,38 +142,33 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
             <span className="text-lg font-extrabold tracking-tight text-brand italic">
               {t('app.brand')}
             </span>
-            <Badge tone="accent">{t('console.badge')}</Badge>
+            <Badge tone="accent" className="max-sm:sr-only">
+              {t('console.badge')}
+            </Badge>
           </Link>
-          <div className="flex shrink-0 items-center gap-1.5 text-sm sm:gap-2">
-            <LocaleSwitcher />
-            <span className="hidden items-center gap-2 rounded-lg border border-line px-2 py-1 sm:flex">
-              <Avatar name={admin.displayName} size="sm" />
-              <span
-                data-testid="console-admin"
-                className="sr-only text-sm lg:not-sr-only"
-              >
-                {t('header.signedInAs', {
-                  name: admin.displayName,
-                  role: t(`platformRole.${admin.role}`),
-                })}
-              </span>
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon="logout"
-              data-testid="console-logout"
-              onClick={() => void logout()}
-            >
-              <span className="sr-only sm:not-sr-only">
-                {t('header.logout')}
-              </span>
-            </Button>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 text-sm sm:gap-2">
+            <NotificationBell
+              items={updates.items}
+              desktopNotifications={false}
+              onOpen={(item, href) => {
+                if (item.updateId) updates.markSeen(item.updateId);
+                router.push(href);
+              }}
+              onMarkAllRead={updates.markAllSeen}
+              onClear={updates.clearAll}
+            />
+            <ThemeToggle showOnMobile />
+            <LocaleSwitcher compact />
+            <UserMenu
+              name={admin.displayName}
+              roleLabel={t(`platformRole.${admin.role}`)}
+              onLogout={() => void logout()}
+            />
           </div>
         </header>
         <nav
           aria-label={t('console.navLabel')}
-          className="shrink-0 overflow-x-auto border-b border-line bg-surface px-2 py-2 sm:px-6"
+          className="shrink-0 overflow-x-auto border-b border-line bg-surface px-2 py-1.5 sm:px-4"
         >
           <ul className="flex w-max min-w-full gap-1">
             {nav.map((item) => (
@@ -179,7 +176,7 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
                 <Link
                   href={item.href}
                   aria-current={section === item.key ? 'page' : undefined}
-                  className={`flex min-h-10 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors ${
+                  className={`flex min-h-10 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium sm:min-h-9 transition-colors ${
                     section === item.key
                       ? 'bg-primary-soft text-primary-fg'
                       : 'text-muted hover:bg-surface-2 hover:text-fg'
@@ -203,8 +200,8 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
           </p>
         )}
         <main id="console-main" className="flex min-w-0 flex-1 flex-col">
-          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 p-3 sm:p-6">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-3 p-3 sm:p-4">
+            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             {children}
           </div>
         </main>

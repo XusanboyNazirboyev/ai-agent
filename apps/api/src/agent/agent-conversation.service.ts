@@ -76,6 +76,7 @@ export interface TurnRequest {
   readonly turnKey: string;
   /** The customer text being answered (one or more merged messages). */
   readonly text: string;
+  readonly attachment?: AgentTurnInput['attachment'];
   /**
    * The text contains a speech-to-text transcript (ADR 042): digits in it
    * are not taken as a phone number while `VOICE_DIGITS_POLICY` is `typed`.
@@ -549,6 +550,7 @@ export class AgentConversationService implements OnModuleInit {
       ...(action ? { action } : {}),
       ...(voice ? { voice } : {}),
       ...(origin ? { origin } : {}),
+      ...(request.attachment ? { attachment: request.attachment } : {}),
       progress: {
         priorTurns: selectEpisode(
           priorTurns,

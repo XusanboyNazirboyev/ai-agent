@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MockConnector } from '../connectors/mock/mock-connector.js';
 import {
   modelRequestedLocale,
   NO_RESULTS_MARK,
@@ -54,6 +55,61 @@ describe('"what do you have?" (ADR 073)', () => {
       input: { conversationLocale: 'uz-Latn' },
     });
     expect(result.reply.startsWith(uz.templates.catalogIntro)).toBe(false);
+  });
+
+  it.each(['katalogda nima bor o‘zi?', 'qanaqa hizmatlar bor'])(
+    'lists the catalog for %s even when extraction repeats the previous item',
+    async (text) => {
+      const { result } = await runTurn({
+        provider: new ScriptedLlmProvider([
+          extraction({ subject: 'katalog' }, 'capabilities'),
+        ]),
+        text,
+        input: {
+          conversationLocale: 'uz-Latn',
+          slots: { subject: { value: 'stul', source: 'customer' } },
+        },
+      });
+      expect(result.outcome).toBe('ANSWERED');
+      expect(result.reply).toContain('IELTS');
+      expect(result.reply).toContain(uz.templates.catalogIntro);
+      expect(result.slots.subject?.value).toBe('stul');
+      expect(result.tools.map(({ name }) => name)).toEqual(['search_catalog']);
+    },
+  );
+
+  it('answers an empty catalog overview without re-searching the previous item', async () => {
+    const connector = new MockConnector(
+      { tenantId: 'tenant-eval', connectorKey: 'mock' },
+      { sourceSystem: 'empty-catalog', items: [] },
+    );
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'catalog_overview')]),
+      connector,
+      text: 'katalogda nima bor o‘zi',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'stul', source: 'customer' } },
+      },
+    });
+    expect(result.reply).toContain(
+      'Katalogda hozircha ko‘rsatadigan variant yo‘q.',
+    );
+    expect(result.handover).toBeUndefined();
+    expect(result.tools.map(({ name }) => name)).toEqual(['search_catalog']);
+  });
+
+  it('does not call a missing catalog empty', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'search')]),
+      connector: null,
+      text: 'katalogda nima bor',
+      input: { conversationLocale: 'uz-Latn' },
+    });
+    expect(result.reply).toContain(
+      'Hozir katalog ro‘yxatini ko‘rsatib bera olmayman.',
+    );
+    expect(result.tools).toEqual([]);
   });
 });
 

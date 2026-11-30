@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 /** A pending signup is valid for 30 minutes (ADR 080). */
 export const SIGNUP_TTL_MS = 30 * 60 * 1000;
-/** The free trial is 3 days, no card (ADR 080 decision 2). */
-export const TRIAL_DAYS = 3;
+/** The self-serve trial starts at Telegram confirmation (ADR 080 decision 2). */
+export const TRIAL_DAYS = 7;
 
 export function signupExpiry(now: Date): Date {
   return new Date(now.getTime() + SIGNUP_TTL_MS);

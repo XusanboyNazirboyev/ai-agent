@@ -14,9 +14,9 @@ import {
   type PublicPlans,
 } from '@/lib/public-site';
 import { SITE_CLIENTS } from '@/lib/site-clients';
+import { ThemeToggle } from './header-controls';
 import { LegalLinks } from './legal-page';
 import { LocaleSwitcher } from './locale-switcher';
-import { SiteChatDemo } from './site-chat-demo';
 import { SiteContactForm } from './site-contact-form';
 import { BrandLogo } from './ui/brand';
 import { Button } from './ui/button';
@@ -30,7 +30,22 @@ const CARD =
   'flex min-w-0 flex-col gap-3 rounded-2xl border border-line p-6 sm:p-7';
 const CONTAINER = 'mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-12';
 const HEADING = 'text-3xl font-semibold tracking-tight sm:text-5xl';
-const FEATURE_ICONS = ['globe', 'chart', 'users', 'clock'] as const;
+const SECTORS = [
+  'travel',
+  'education',
+  'appliances',
+  'auto',
+  'property',
+  'services',
+  'furniture',
+  'construction',
+  'wholesale',
+  'rental',
+  'logistics',
+  'parts',
+] as const;
+
+const IMAGE_SUFFIX = { 'uz-Latn': '', en: '-en', ru: '-ru' } as const;
 
 /** A signed-in person goes to the app; a visitor stays on the sales page. */
 function useSessionRedirect(): void {
@@ -43,6 +58,60 @@ function useSessionRedirect(): void {
   useEffect(() => {
     if (me.isSuccess) router.replace('/today');
   }, [me.isSuccess, router]);
+}
+
+function PilotClients(): ReactNode {
+  const { t } = useI18n();
+  const [paused, setPaused] = useState(false);
+  const middle = Math.ceil(SITE_CLIENTS.length / 2);
+  const rows = [SITE_CLIENTS.slice(0, middle), SITE_CLIENTS.slice(middle)];
+
+  return (
+    <section
+      aria-labelledby="site-clients"
+      data-testid="site-clients"
+      className="flex min-w-0 flex-col gap-5"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2 id="site-clients" className={HEADING}>
+            {t('site.clients.title')}
+          </h2>
+          <p className="text-base text-muted">{t('site.clients.intro')}</p>
+        </div>
+        <Button
+          aria-controls="site-client-rows"
+          className="motion-reduce:hidden"
+          onClick={() => setPaused((current) => !current)}
+        >
+          {t(paused ? 'site.clients.resume' : 'site.clients.pause')}
+        </Button>
+      </div>
+      <div
+        id="site-client-rows"
+        className="site-client-rows"
+        data-paused={paused}
+      >
+        {rows.map((row, index) => (
+          <div key={index} className="site-client-window">
+            <div className="site-marquee" data-testid="site-client-track">
+              {[false, true].map((copy) => (
+                <ul
+                  key={String(copy)}
+                  aria-hidden={copy || undefined}
+                  role="list"
+                >
+                  {row.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export function SalesSite(): ReactNode {
@@ -63,19 +132,22 @@ export function SalesSite(): ReactNode {
   );
   const video = safeContactUrl(plans.data?.videoUrl, undefined);
   const steps = [1, 2, 3];
-  const results = [1, 2, 3, 4];
+  const imageSuffix = IMAGE_SUFFIX[locale];
   return (
     <div className="min-h-dvh bg-surface text-fg">
       <header className="border-b border-line">
         <div
-          className={`${CONTAINER} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 pt-3 lg:grid-cols-[1fr_auto_1fr] lg:py-4`}
+          className={`${CONTAINER} grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 pt-3 sm:gap-x-3 lg:grid-cols-[1fr_auto_1fr] lg:py-4`}
         >
           <Link
             href="/"
             aria-label={t('app.brand')}
             className="justify-self-start rounded-lg"
           >
-            <BrandLogo name={t('app.brand')} />
+            <BrandLogo
+              name={t('app.brand')}
+              className="max-sm:gap-1 max-sm:[&>span]:text-xl max-sm:[&>svg]:w-8"
+            />
           </Link>
           <nav
             aria-label={t('site.nav')}
@@ -100,7 +172,8 @@ export function SalesSite(): ReactNode {
               {t('site.nav.faq')}
             </a>
           </nav>
-          <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-2 lg:col-start-3">
+          <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-1 sm:gap-2 lg:col-start-3">
+            <ThemeToggle showOnMobile />
             <LocaleSwitcher compact />
             <Link
               href="/login"
@@ -112,22 +185,22 @@ export function SalesSite(): ReactNode {
         </div>
       </header>
       <main>
-        <section className="bg-[#0b142b] bg-[radial-gradient(ellipse_at_86%_18%,#203f82_0%,transparent_58%)] text-white">
+        <section className="border-b border-line bg-canvas">
           <div
-            className={`${CONTAINER} grid items-center gap-9 py-12 sm:gap-12 sm:py-20 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] lg:py-24`}
+            className={`${CONTAINER} grid items-center gap-9 py-12 sm:gap-12 sm:py-20 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)] lg:py-20`}
           >
             <div className="flex flex-col items-start gap-5 sm:gap-7">
-              <p className="flex items-center gap-2 text-sm font-semibold text-blue-200">
+              <p className="flex items-center gap-2 text-sm font-semibold text-brand">
                 <Icon name="bolt" className="h-4 w-4" />
                 {t('site.hero.eyebrow')}
               </p>
-              <h1 className="text-[clamp(2.375rem,5vw,4.625rem)] leading-[1.05] font-semibold tracking-[-0.045em] text-balance">
+              <h1 className="text-[clamp(2.25rem,4vw,4rem)] leading-[1.08] font-semibold tracking-[-0.045em] text-balance">
                 {t('site.hero.title')}{' '}
-                <span className="block text-blue-200">
+                <span className="block text-brand">
                   {t('site.hero.accent')}
                 </span>
               </h1>
-              <p className="max-w-lg text-base leading-relaxed text-slate-200 sm:text-lg">
+              <p className="max-w-lg text-base leading-relaxed text-fg/85 sm:text-lg">
                 {t('site.hero.subtitle')}
               </p>
               <div className="flex w-full flex-wrap gap-3 max-sm:[&>*]:w-full">
@@ -140,32 +213,37 @@ export function SalesSite(): ReactNode {
                   <Icon name="chevronRight" className="h-4 w-4 shrink-0" />
                 </Link>
                 <a
-                  href="#contact"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/35 px-5 py-2.5 text-center font-semibold text-white transition-colors hover:bg-white/10"
+                  href="#workflow"
+                  className={CTA_SECONDARY}
+                  data-testid="site-workflow-link"
                 >
-                  {t('site.contact.cta')}
+                  {t('site.workflow.cta')}
                 </a>
               </div>
-              <p className="text-sm text-slate-200">{t('site.hero.note')}</p>
+              <p className="text-sm text-muted">{t('site.hero.note')}</p>
             </div>
-            <div className="min-w-0 rounded-[1.875rem] border border-white/20 bg-white/10 p-2.5 text-fg shadow-2xl sm:p-3">
-              {video ? (
-                <video
-                  data-testid="site-video"
-                  src={video}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  controls
-                  preload="metadata"
-                  aria-label={t('site.demo.video')}
-                  className="aspect-[9/16] max-h-[32rem] w-full rounded-3xl bg-[#0b142b] object-contain"
+            <figure className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
+              <div className="border-b border-line px-4 py-3 text-sm font-semibold">
+                {t('site.preview.leadsTitle')}
+              </div>
+              <a
+                href={`/product/tezda-leads${imageSuffix}.webp`}
+                className="block cursor-zoom-in"
+              >
+                <img
+                  src={`/product/tezda-leads${imageSuffix}.webp`}
+                  width={1140}
+                  height={600}
+                  alt={t('site.preview.leadsAlt')}
+                  data-testid="site-leads-preview"
+                  fetchPriority="high"
+                  className="h-auto w-full"
                 />
-              ) : (
-                <SiteChatDemo />
-              )}
-            </div>
+              </a>
+              <figcaption className="border-t border-line px-4 py-2.5 text-sm text-muted">
+                {t('site.preview.caption')}
+              </figcaption>
+            </figure>
           </div>
         </section>
 
@@ -173,104 +251,82 @@ export function SalesSite(): ReactNode {
           className={`${CONTAINER} flex flex-col gap-16 py-16 sm:gap-24 sm:py-24`}
         >
           <section
-            id="product"
-            aria-labelledby="site-features"
-            className="grid scroll-mt-6 gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14"
+            id="workflow"
+            aria-labelledby="site-workflow"
+            className="grid scroll-mt-6 gap-6 rounded-2xl border border-line bg-canvas p-5 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center"
           >
-            <h2
-              id="site-features"
-              className={`${HEADING} max-w-[14ch] text-balance`}
-            >
-              {t('site.features.title')}
-            </h2>
-            <ul className="grid overflow-hidden rounded-3xl border border-line bg-canvas sm:grid-cols-2">
-              {FEATURE_ICONS.map((icon, index) => (
-                <li
-                  key={icon}
-                  className="flex min-w-0 flex-col items-start gap-3 border-line p-6 not-last:border-b sm:p-8 sm:even:border-l sm:nth-[3]:border-b-0"
-                >
-                  <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary-fg">
-                    <Icon name={icon} className="size-5" />
-                  </span>
-                  <h3 className="text-lg font-semibold">
-                    {t(`site.feature${index + 1}.title`)}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-muted">
-                    {t(`site.feature${index + 1}.body`)}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-4">
+              <h2 id="site-workflow" className={HEADING}>
+                {t('site.workflow.title')}
+              </h2>
+              <p className="border-l-2 border-primary pl-4 text-lg font-semibold">
+                {t('site.workflow.question')}
+              </p>
+              <p className="text-base leading-relaxed text-muted">
+                {t('site.workflow.body')}
+              </p>
+              <a
+                href="#contact"
+                className="inline-flex min-h-11 items-center self-start font-semibold text-brand underline underline-offset-4"
+              >
+                {t('site.contact.cta')}
+              </a>
+            </div>
+            <figure className="overflow-hidden self-start rounded-xl border border-line bg-surface">
+              <a
+                href={`/product/tezda-handoff${imageSuffix}.webp`}
+                className="block cursor-zoom-in"
+              >
+                <img
+                  src={`/product/tezda-handoff${imageSuffix}.webp`}
+                  width={854}
+                  height={locale === 'ru' ? 232 : 208}
+                  alt={t('site.preview.handoffAlt')}
+                  data-testid="site-handoff-preview"
+                  loading="lazy"
+                  className="h-auto w-full"
+                />
+              </a>
+              <figcaption className="border-t border-line px-3 py-2 text-sm text-muted">
+                {t('site.preview.handoffCaption')}
+              </figcaption>
+            </figure>
           </section>
+
+          {SITE_CLIENTS.length > 0 ? <PilotClients /> : null}
 
           <section
-            aria-labelledby="site-results"
-            className="flex flex-col gap-7 border-y border-line py-10 sm:py-12"
+            id="product"
+            aria-labelledby="site-audience"
+            className="flex scroll-mt-6 flex-col gap-7 rounded-2xl border border-line bg-canvas p-5 sm:p-9"
           >
-            <div className="flex flex-col gap-2">
-              <h2
-                id="site-results"
-                className="text-2xl font-semibold tracking-tight sm:text-3xl"
-              >
-                {t('site.results.title')}
-              </h2>
-              <p className="text-sm text-muted">{t('site.results.subtitle')}</p>
-            </div>
-            <ul
-              data-testid="site-results"
-              className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {results.map((n) => (
-                <li
-                  key={n}
-                  className="flex min-w-0 flex-col gap-2 border-l border-line pl-4"
-                >
-                  <p className="text-4xl font-semibold tracking-tight text-brand">
-                    {t(`site.result${n}.value`)}
-                  </p>
+            <h2 id="site-audience" className={HEADING}>
+              {t('site.audience.title')}
+            </h2>
+            <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {SECTORS.map((sector) => (
+                <li key={sector} className="min-w-0 border-t border-line pt-4">
                   <h3 className="font-semibold">
-                    {t(`site.result${n}.title`)}
+                    {t(`site.audience.${sector}.title`)}
                   </h3>
-                  <p className="text-sm text-muted">
-                    {t(`site.result${n}.body`)}
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    {t(`site.audience.${sector}.body`)}
                   </p>
                 </li>
               ))}
             </ul>
+            {video ? (
+              <video
+                data-testid="site-video"
+                src={video}
+                playsInline
+                controls
+                preload="none"
+                aria-label={t('site.demo.video')}
+                className="max-h-[28rem] w-full rounded-xl bg-canvas object-contain"
+              />
+            ) : null}
           </section>
-
-          {SITE_CLIENTS.length > 0 ? (
-            <section
-              aria-labelledby="site-clients"
-              data-testid="site-clients"
-              className="flex flex-col gap-5"
-            >
-              <h2
-                id="site-clients"
-                className="text-2xl font-semibold tracking-tight sm:text-3xl"
-              >
-                {t('site.clients.title')}
-              </h2>
-              <div className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]">
-                <ul className="site-marquee flex w-max items-center gap-10 py-2">
-                  {[...SITE_CLIENTS, ...SITE_CLIENTS].map((client, i) => (
-                    <li
-                      key={`${client.name}-${i}`}
-                      aria-hidden={i >= SITE_CLIENTS.length || undefined}
-                      className="flex h-14 shrink-0 items-center"
-                    >
-                      <img
-                        src={client.logo}
-                        alt={client.name}
-                        loading="lazy"
-                        className="max-h-12 w-auto opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0"
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          ) : null}
 
           <section aria-labelledby="site-steps" className="flex flex-col gap-7">
             <h2 id="site-steps" className={HEADING}>
@@ -309,6 +365,9 @@ export function SalesSite(): ReactNode {
                 {t('site.plans.title')}
               </h2>
               <p className="text-base text-muted">{t('site.plans.subtitle')}</p>
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">
+                {t('site.plans.explanation')}
+              </p>
             </div>
             {plans.isPending ? (
               <p role="status" className="text-sm text-muted">
@@ -416,7 +475,15 @@ export function SalesSite(): ReactNode {
               {t('site.faq.title')}
             </h2>
             <div className="divide-y divide-line border-y border-line">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
+              {[7, 8, 4, 6].map((n) => (
+                <div key={n} className="flex flex-col gap-2 py-4">
+                  <h3 className="font-semibold">{t(`site.faq${n}.q`)}</h3>
+                  <p className="text-sm leading-relaxed text-muted">
+                    {t(`site.faq${n}.a`)}
+                  </p>
+                </div>
+              ))}
+              {[1, 2, 3, 5].map((n) => (
                 <details key={n} className="group">
                   <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 font-semibold [&::-webkit-details-marker]:hidden">
                     {t(`site.faq${n}.q`)}
@@ -436,13 +503,13 @@ export function SalesSite(): ReactNode {
           <section
             id="contact"
             aria-labelledby="site-contact-title"
-            className="grid scroll-mt-6 items-center gap-7 rounded-[2rem] bg-[#0b142b] px-5 py-8 text-white sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-14"
+            className="grid scroll-mt-6 items-center gap-7 rounded-[2rem] border border-line bg-primary-soft px-5 py-8 sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-14"
           >
             <div className="flex flex-col gap-4">
               <h2 id="site-contact-title" className={`${HEADING} text-balance`}>
                 {t('site.contact.title')}
               </h2>
-              <p className="max-w-md text-base leading-relaxed text-slate-200">
+              <p className="max-w-md text-base leading-relaxed text-fg">
                 {t('site.contact.body')}
               </p>
             </div>
@@ -480,6 +547,16 @@ export function SalesSite(): ReactNode {
         >
           <BrandLogo name={t('app.brand')} />
           <LegalLinks />
+          {contact ? (
+            <a
+              href={contact}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+            >
+              {t('site.contact.telegramCta')}
+            </a>
+          ) : null}
           <Link
             href="/login"
             className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"

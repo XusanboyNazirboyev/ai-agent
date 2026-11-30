@@ -4,8 +4,11 @@ import type { Role } from './types';
 export type NavKey =
   'agent' | 'today' | 'inbox' | 'crm' | 'channels' | 'billing' | 'settings';
 
+export const NAV_GROUPS = ['workspace', 'manage'] as const;
+
 export interface NavItem {
   key: NavKey;
+  group: (typeof NAV_GROUPS)[number];
   icon: IconName;
   /** Roles that may open this item. Items useful even read-only stay; only
    * a "not allowed" item is hidden from the rail and the "More" page. */
@@ -21,23 +24,27 @@ export const NAV: NavItem[] = [
   // Owner 2026-11-23: the AI agent is its own section, first in the menu.
   {
     key: 'agent',
+    group: 'workspace',
     icon: 'bot',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
     alsoUnder: ['/knowledge', '/settings/bot', '/settings/catalog'],
   },
   {
     key: 'today',
+    group: 'workspace',
     icon: 'sun',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
   },
   {
     key: 'inbox',
+    group: 'workspace',
     icon: 'inbox',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
   },
   // Owner 2026-11-24: leads, tasks, calls and the CRM report in one place.
   {
     key: 'crm',
+    group: 'workspace',
     icon: 'target',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
     href: '/leads',
@@ -46,6 +53,7 @@ export const NAV: NavItem[] = [
   // Owner 2026-11-24: Telegram and Instagram in their own section.
   {
     key: 'channels',
+    group: 'manage',
     icon: 'link',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
     href: '/channels/telegram',
@@ -54,12 +62,14 @@ export const NAV: NavItem[] = [
   // Owner 2026-11-23: the plan, its period and the prices in plain sight.
   {
     key: 'billing',
+    group: 'manage',
     icon: 'card',
     roles: ['OWNER', 'ADMIN'],
     alsoUnder: ['/settings/subscription'],
   },
   {
     key: 'settings',
+    group: 'manage',
     icon: 'sliders',
     roles: ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'],
   },

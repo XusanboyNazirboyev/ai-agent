@@ -223,6 +223,11 @@ describe('self-serve signup (ADR 080)', () => {
         'real-estate',
         'services',
         'furniture',
+        'construction-materials',
+        'wholesale',
+        'event-rental',
+        'logistics',
+        'auto-parts',
         'general',
       ]),
     );
@@ -241,6 +246,11 @@ describe('self-serve signup (ADR 080)', () => {
     'real-estate',
     'services',
     'furniture',
+    'construction-materials',
+    'wholesale',
+    'event-rental',
+    'logistics',
+    'auto-parts',
   ])(
     'persists the selected %s domain pack and version on confirmation',
     async (packKey) => {
@@ -261,7 +271,7 @@ describe('self-serve signup (ADR 080)', () => {
     },
   );
 
-  it('creates tenant, owner and 3-day trial once, then signs in once', async () => {
+  it('creates tenant, owner and 7-day trial once, then signs in once', async () => {
     const s = await start();
     const user = newUser();
     const phone = newPhone();
@@ -297,7 +307,7 @@ describe('self-serve signup (ADR 080)', () => {
       ((subs[0]?.currentPeriodEnd.getTime() ?? 0) -
         (subs[0]?.currentPeriodStart.getTime() ?? 0)) /
       86_400_000;
-    expect(Math.round(days)).toBe(3);
+    expect(days).toBe(7);
     expect(
       await db.platformAuditEvent.count({
         where: { tenantId: tenant.id, action: 'tenant.self_signup' },

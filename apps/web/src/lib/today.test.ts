@@ -26,7 +26,7 @@ describe('assistantLight', () => {
     );
   });
   it('ignores a switched-off account, whatever its mode', () => {
-    expect(assistantLight([account('DISABLED', 'LIVE', 'LIVE')])).toBe('off');
+    expect(assistantLight([account('DISABLED', 'LIVE', 'LIVE')])).toBe('none');
   });
   it('takes the best state of several accounts', () => {
     expect(

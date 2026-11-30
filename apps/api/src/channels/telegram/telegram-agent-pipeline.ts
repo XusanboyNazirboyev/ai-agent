@@ -1,4 +1,5 @@
 import { buildCarousel } from '../instagram/instagram-carousel.js';
+import { InstagramVideoContext } from '../instagram/instagram-video-context.js';
 import { botOnDuty, botScheduleOf } from '../../agent/bot-schedule.js';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -24,7 +25,7 @@ import { HandoverService } from '../../handover/handover.service.js';
 import { LeadService } from '../../leads/lead.service.js';
 import { ActionService } from '../../actions/action.service.js';
 import { phoneFromCustomerText } from '../../leads/phone.js';
-import { selectInboundBatch } from './inbound-batch.js';
+import { selectInboundBatch, type InboundBatch } from './inbound-batch.js';
 import { startTyping } from './typing-indicator.js';
 import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
 import { enrichLogContext } from '../../observability/log-context.js';
@@ -55,6 +56,7 @@ interface Claim {
   readonly text: string;
   /** The text contains a voice-note transcript (ADR 042). */
   readonly fromSpeech: boolean;
+  readonly instagramMessages?: InboundBatch['messages'];
 }
 
 type ClaimResult =
@@ -120,6 +122,7 @@ export class TelegramAgentPipeline {
     @Optional() leads?: LeadService,
     @Optional() private readonly actions?: ActionService,
     @Optional() private readonly bot?: TelegramBotApi,
+    @Optional() private readonly video?: InstagramVideoContext,
   ) {
     this.handoverService = handovers ?? new HandoverService(prisma);
     this.leadService = leads ?? new LeadService(prisma);
@@ -267,12 +270,22 @@ export class TelegramAgentPipeline {
           ? await this.typing(event.tenantId, input.conversationId)
           : undefined;
       try {
+        const attachment =
+          claim.instagramMessages &&
+          (await this.video?.forTurn({
+            tenantId: event.tenantId,
+            conversationId: input.conversationId,
+            channelAccountId: claim.channelAccountId,
+            firstSequence: claim.firstSequence,
+            messages: claim.instagramMessages,
+          }));
         computed = await this.agent.compute({
           tenantId: event.tenantId,
           conversationId: input.conversationId,
           turnKey: claim.turnId,
           text: claim.text,
           fromSpeech: claim.fromSpeech,
+          ...(attachment ? { attachment } : {}),
           beforeSequence: claim.firstSequence,
           readOnly: claim.mode !== 'LIVE',
         });
@@ -579,6 +592,9 @@ export class TelegramAgentPipeline {
           idempotencyKey,
           text: batch.text,
           fromSpeech: batch.fromSpeech,
+          ...(event.type === 'instagram.inbound'
+            ? { instagramMessages: batch.messages }
+            : {}),
         },
       };
     });

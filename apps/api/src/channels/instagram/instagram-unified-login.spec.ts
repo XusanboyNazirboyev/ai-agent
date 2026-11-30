@@ -184,6 +184,24 @@ describe('Unified login: code exchange and account discovery', () => {
 });
 
 describe('Unified login: Graph calls on graph.facebook.com', () => {
+  it('reads a video URL using a scoped token and ignores non-video media', async () => {
+    const mediaUrl = 'https://scontent.cdninstagram.com/test.mp4';
+    const { request, calls } = fakeFetch([
+      { status: 200, body: { media_type: 'VIDEO', media_url: mediaUrl } },
+      { status: 200, body: { media_type: 'IMAGE', media_url: mediaUrl } },
+    ]);
+    const graph = new InstagramGraphClient(request);
+    await expect(graph.unifiedVideoUrl(TOKEN, IG)).resolves.toBe(mediaUrl);
+    await expect(graph.unifiedVideoUrl(TOKEN, IG)).resolves.toBeUndefined();
+    expect(calls[0]?.url.toString()).toBe(
+      `${FACEBOOK_GRAPH_BASE_URL}/${IG}?fields=media_type%2Cmedia_url`,
+    );
+    expect(calls[0]?.init).toMatchObject({
+      headers: { authorization: `Bearer ${TOKEN}` },
+      redirect: 'error',
+    });
+  });
+
   it('subscribes the account with form data and requires success: true', async () => {
     const { request, calls } = fakeFetch([
       { status: 200, body: { success: true } },

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
@@ -12,7 +13,7 @@ import { InstagramConnectDialog } from './instagram-connect-dialog';
 import { TelegramBusinessDialog } from './telegram-business-dialog';
 import { TelegramConnectDialog } from './telegram-connect-dialog';
 import { Badge, type Tone } from './ui/badge';
-import { Button } from './ui/button';
+import { Button, buttonClass } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { Icon, type IconName } from './ui/icons';
 import { SkeletonRows } from './ui/skeleton';
@@ -32,8 +33,9 @@ const CHANNELS: {
   { key: 'webchat', name: 'Web chat', icon: 'globe', available: false },
 ];
 
-const MODE_TONE: Record<ChannelAccount['agentMode'], Tone> = {
+const MODE_TONE: Record<ChannelAccount['effectiveMode'], Tone> = {
   OFF: 'neutral',
+  HOLD: 'warning',
   SHADOW: 'warning',
   LIVE: 'success',
 };
@@ -112,9 +114,7 @@ function TestResult(props: { result: TelegramTest }): ReactNode {
 }
 
 /**
- * One connected account: status, credentials and the actions on it. Instagram
- * accounts have only enable and disable (their own API paths); test, operator
- * group, token replacement and disconnect are Telegram-only for now.
+ * One connected account: status, credentials and channel-specific actions.
  */
 function AccountCard(props: {
   account: ChannelAccount;
@@ -136,11 +136,27 @@ function AccountCard(props: {
   const dropPending = dropChoice ?? !account.everEnabled;
   const manageable = props.canManage && account.credentialSource === 'ui';
   // Instagram and Messenger (Meta) accounts share the connect API shape.
-  const instagram =
+  const meta =
     account.channelType === 'instagram' || account.channelType === 'facebook';
-  const base = instagram
+  const base = meta
     ? `/api/v1/channels/${account.channelType}/${account.id}`
     : `/api/v1/channels/${account.id}`;
+  const disconnectTitle =
+    account.channelType === 'facebook'
+      ? 'disconnect.facebookTitle'
+      : meta
+        ? 'disconnect.instagramTitle'
+        : 'disconnect.title';
+  const disconnectBody =
+    account.channelType === 'facebook'
+      ? 'disconnect.facebookBody'
+      : meta
+        ? 'disconnect.instagramBody'
+        : 'disconnect.body';
+  const disconnectToast =
+    account.channelType === 'facebook'
+      ? 'toast.facebookDisconnected'
+      : 'toast.channelDisconnected';
 
   const act = useMutation({
     mutationFn: (input: {
@@ -163,7 +179,7 @@ function AccountCard(props: {
               ? 'toast.channelEnabled'
               : input.path === '/disable'
                 ? 'toast.channelDisabled'
-                : 'toast.channelDisconnected',
+                : disconnectToast,
           ),
         );
         props.onChanged();
@@ -172,6 +188,7 @@ function AccountCard(props: {
     onSettled: () => setDisconnecting(false),
   });
   const enabled = account.status === 'ACTIVE';
+  const mode = enabled ? account.effectiveMode : 'OFF';
 
   return (
     <li
@@ -181,7 +198,7 @@ function AccountCard(props: {
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-fg">
-            <Icon name={instagram ? 'message' : 'send'} className="h-5 w-5" />
+            <Icon name={meta ? 'message' : 'send'} className="h-5 w-5" />
           </span>
           <span className="flex min-w-0 flex-col">
             {/* The bot's own name, from Telegram: plain text. */}
@@ -194,17 +211,35 @@ function AccountCard(props: {
           </span>
         </span>
         <Badge tone={enabled ? 'success' : 'neutral'} dot>
-          {t(`channelStatus.${account.status}`)}
+          {enabled
+            ? t('channels.accountConnected')
+            : t('channelStatus.DISABLED')}
         </Badge>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Badge tone={MODE_TONE[account.agentMode]}>
-          {t(`agentMode.${account.agentMode}`)}
-        </Badge>
+        <span data-testid="channel-assistant-mode" data-mode={mode}>
+          <Badge tone={MODE_TONE[mode]}>
+            {t(
+              mode === 'HOLD' ? 'channels.assistantHeld' : `agentMode.${mode}`,
+            )}
+          </Badge>
+        </span>
         {account.isTestAccount ? (
           <Badge tone="accent">{t('channels.test')}</Badge>
         ) : null}
       </div>
+      {enabled && props.canManage && mode !== 'LIVE' ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {mode === 'OFF' ? (
+            <p className="text-sm text-muted">
+              {t('channels.assistantOffHint')}
+            </p>
+          ) : null}
+          <Link href="/agent" className={buttonClass('secondary', 'sm')}>
+            {t('today.assistant.manage')}
+          </Link>
+        </div>
+      ) : null}
       {account.business ? (
         <p
           data-testid="business-managed"
@@ -215,7 +250,7 @@ function AccountCard(props: {
       ) : (
         <div className="flex flex-col gap-1.5 border-t border-line pt-3">
           <Check on={account.credentialsConfigured}>
-            {instagram
+            {meta
               ? account.credentialsConfigured
                 ? t('channels.tokenOn')
                 : t('channels.tokenOff')
@@ -223,7 +258,7 @@ function AccountCard(props: {
                 ? t('channels.credentialsOn')
                 : t('channels.credentialsOff')}
           </Check>
-          {instagram ? null : (
+          {meta ? null : (
             <Check on={account.operatorGroupConfigured}>
               {account.operatorGroupConfigured
                 ? t('channels.groupOn')
@@ -270,7 +305,7 @@ function AccountCard(props: {
             >
               {t('channels.disable')}
             </Button>
-          ) : instagram ? (
+          ) : meta ? (
             <Button
               size="sm"
               variant="primary"
@@ -318,18 +353,7 @@ function AccountCard(props: {
               </label>
             </>
           )}
-          {account.channelType === 'instagram' ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="trash"
-              data-testid="account-disconnect"
-              onClick={() => setDisconnecting(true)}
-            >
-              {t('channels.disconnect')}
-            </Button>
-          ) : null}
-          {instagram ? null : (
+          {meta ? null : (
             <>
               <Button
                 size="sm"
@@ -356,31 +380,24 @@ function AccountCard(props: {
               >
                 {t('channels.replaceToken')}
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                icon="trash"
-                data-testid="account-disconnect"
-                onClick={() => setDisconnecting(true)}
-              >
-                {t('channels.disconnect')}
-              </Button>
             </>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="trash"
+            data-testid="account-disconnect"
+            disabled={act.isPending}
+            onClick={() => setDisconnecting(true)}
+          >
+            {t('channels.disconnect')}
+          </Button>
         </div>
       ) : null}
       <ConfirmDialog
         open={disconnecting}
-        title={
-          account.channelType === 'instagram'
-            ? t('disconnect.instagramTitle')
-            : t('disconnect.title')
-        }
-        body={
-          account.channelType === 'instagram'
-            ? t('disconnect.instagramBody')
-            : t('disconnect.body')
-        }
+        title={t(disconnectTitle)}
+        body={t(disconnectBody)}
         confirmLabel={t('channels.disconnect')}
         cancelLabel={t('confirm.cancel')}
         tone="danger"
@@ -432,13 +449,13 @@ export function ChannelsPage(props: {
     queryFn: () => api<ChannelList>('/api/v1/channels'),
   });
   const items = query.data?.items ?? [];
-  // A disconnected Instagram account (off, no token) only keeps its
-  // conversations; it is not shown as a channel. Connecting it again brings it back.
+  // Disconnected Meta accounts keep their history and reappear on reconnect.
   const shown = items.filter(
     (account) =>
       (!props.only || account.channelType === props.only) &&
       !(
-        account.channelType === 'instagram' &&
+        (account.channelType === 'instagram' ||
+          account.channelType === 'facebook') &&
         account.status === 'DISABLED' &&
         !account.credentialsConfigured
       ),

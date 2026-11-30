@@ -16,7 +16,7 @@ Newer Meta apps only offer **Instagram API with Unified login**. The App Dashboa
    - subscribe the `messages` field.
 4. **Settings → Basic:** the **App ID** and the **App Secret** are the values for the variables below.
 5. On the client's Instagram account: **Settings → Messages and story replies → Message controls → Connected Tools → Allow access to messages** must be on. Messaging calls fail while it is off.
-6. Before real customers: App Review and the app's Live mode (ADR 031; not part of this setup).
+6. Before connecting customers with no Meta app role, follow the [public Meta onboarding review steps](META_APP_REVIEW.md). Obtain Advanced Access and switch the Instagram Unified Login app to Live mode.
 
 ## 2. Server environment (`.env.production` on the host)
 
@@ -62,5 +62,30 @@ The fallback for development, **paste a token**, accepts only an Instagram User 
 **Not verified with a real Meta account yet:**
 - the send endpoint above (no Unified login page states it);
 - whether webhook `entry.id` equals the `assigned_instagram_accounts` id;
-- the token's lifetime in this configuration;
-- token refresh. The Business Integration System User token API needs `business_management`; not implemented.
+
+## 5. Token lifetime
+
+On 2026-11-26, Meta's read-only token debugger reported that the active
+`tezda-test` Unified Login token was valid, had no expiration
+(`expires_at: 0`), and did not have `business_management`. This result
+describes that connection. Token lifetime for new connections comes from the
+selected Meta login configuration.
+
+Tezda has no automatic token refresh. An expiring Unified Login token
+requires the client's business ID and the `business_management` permission
+to use the Business Integration System User token management API. A client
+can reconnect if authorization is revoked.
+
+Official references checked 2026-11-26: [Unified Login authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication.md),
+[token debugger](https://developers.facebook.com/docs/graph-api/reference/debug_token),
+and [Business Integration System User token management](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business#bisu-token-api).
+
+## 6. Video analysis
+
+Video analysis is opt-in. For a dedicated test connection, set
+`INSTAGRAM_VIDEO_ANALYSIS_ENABLED=true` and include its channel account UUID
+in `INSTAGRAM_VIDEO_ANALYSIS_ACCOUNT_IDS` (comma-separated). Configure the
+paid `GEMINI_API_KEY` and include `gemini` in `LLM_TRUSTED_PROVIDERS`.
+Only the listed Instagram connections can send video bytes to Gemini.
+See [ADR 099](adr/099-instagram-video-analysis.md) for caps, data handling
+and the live acceptance steps.

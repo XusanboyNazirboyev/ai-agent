@@ -150,7 +150,7 @@ async function world(
       undefined,
       privileged,
     ),
-    // Agent OFF: the Phase 2 echo path.
+    // No assistant registered: keep accepting the conversation without replying.
     processor: tenantScoped(
       new TelegramProcessor(prisma, sender, undefined, ...optional, gate),
     ),
@@ -201,10 +201,14 @@ const outbound = (w: World): Promise<number> =>
   db.message.count({ where: { tenantId: w.tenantId, direction: 'OUTBOUND' } });
 
 describe('inbound processing under ADR 047 access rules', () => {
-  it('an active tenant without billing answers as before (echo and agent)', async () => {
+  it('an active tenant without billing receives messages and can run the assistant when enabled', async () => {
     const w = await world();
     await w.processor.process(await receive(w, 'salom'));
-    expect(await outbound(w)).toBe(1);
+    expect(await outbound(w)).toBe(0);
+    await db.channelAccount.update({
+      where: { id: w.accountId },
+      data: { agentMode: 'LIVE' },
+    });
     await w.agentProcessor.process(await receive(w, 'yana'));
     expect(w.run).toHaveBeenCalledTimes(1);
   });

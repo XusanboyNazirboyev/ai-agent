@@ -2,7 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { VoiceReplyService } from '../voice/voice-reply.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../persistence/prisma.service.js';
-import { jsonString, selectInboundBatch } from '../telegram/inbound-batch.js';
+import { jsonString } from '../telegram/inbound-batch.js';
 import {
   HandoverNotificationService,
   isHandoverEvent,
@@ -34,7 +34,6 @@ import {
 } from '../instagram/instagram-sender.js';
 import { splitInstagramText } from '../instagram/instagram-text.js';
 import { readCarousel } from '../instagram/instagram-carousel.js';
-import { isBusinessAccountKey } from '../telegram/telegram-business.js';
 import {
   COMMENT_PUBLIC_REPLY_EVENT,
   InstagramCommentReplyService,
@@ -201,9 +200,15 @@ export class InboundProcessor {
         conversationId,
         access,
       ));
+    // The webhook closes messages received in OFF mode before they can be
+    // batched by a worker that sees a later mode change.
+    const agent =
+      jsonString(event.payload, 'agentModeAtIntake') === 'OFF'
+        ? undefined
+        : this.agent;
     // ADR 042: voice notes become text (or FAILED) before anyone reads them;
     // the customer sees "typing…" meanwhile when the bot will answer.
-    const typing = await this.agent
+    const typing = await agent
       ?.typingIfAnswering(event.tenantId, conversationId)
       .catch(() => undefined);
     try {
@@ -212,46 +217,23 @@ export class InboundProcessor {
       typing?.();
     }
     if (await this.held(event, inboundEventId, conversationId, access)) return;
-    if (this.agent) {
-      const mode = await this.agent.modeFor(event.tenantId, conversationId);
+    if (agent) {
+      const mode = await agent.modeFor(event.tenantId, conversationId);
       if (mode !== 'OFF') {
-        return this.agent.run(event, {
+        return agent.run(event, {
           inboundEventId,
           conversationId,
           requestedMode: mode,
         });
       }
     }
-    if (await this.isBusinessConversation(event.tenantId, conversationId)) {
-      // ADR 092: OFF on the owner's own account sends nothing (no echo).
-      await this.prisma.inboundEvent.updateMany({
-        where: {
-          id: inboundEventId,
-          tenantId: event.tenantId,
-          status: 'RECEIVED',
-        },
-        data: { status: 'PROCESSED', processedAt: new Date() },
-      });
-      return;
-    }
-    await this.processEcho(event, inboundEventId, conversationId);
-  }
-
-  private async isBusinessConversation(
-    tenantId: string,
-    conversationId: string,
-  ): Promise<boolean> {
-    const row = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, tenantId },
-      select: { channelAccount: { select: { externalAccountId: true } } },
-    });
-    return isBusinessAccountKey(row?.channelAccount.externalAccountId ?? '');
+    await this.finishInbound(event.tenantId, inboundEventId);
   }
 
   /**
    * Instagram DM batches run through the same agent pipeline as Telegram
    * (modes, effective-mode degradation, handover, idempotent commit). With
-   * the assistant OFF nothing is sent: the Phase 2 echo is Telegram-only.
+   * the assistant OFF the Inbox keeps the message without an automatic reply.
    */
   private async processInstagramInbound(
     event: TelegramQueueEvent,
@@ -286,10 +268,17 @@ export class InboundProcessor {
         });
       }
     }
+    await this.finishInbound(event.tenantId, inboundEventId);
+  }
+
+  private async finishInbound(
+    tenantId: string,
+    inboundEventId: string,
+  ): Promise<void> {
     await this.prisma.inboundEvent.updateMany({
       where: {
         id: inboundEventId,
-        tenantId: event.tenantId,
+        tenantId,
         status: 'RECEIVED',
       },
       data: { status: 'PROCESSED', processedAt: new Date() },
@@ -334,89 +323,6 @@ export class InboundProcessor {
         }),
       );
     }
-  }
-
-  /** Phase 2 behavior (agent mode OFF): one echo per debounced batch. */
-  private async processEcho(
-    event: TelegramQueueEvent,
-    inboundEventId: string,
-    conversationId: string,
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`agentcore:${event.tenantId}:${conversationId}`}, 0))) AS lock_result`;
-      const initial = await tx.inboundEvent.findFirst({
-        where: {
-          id: inboundEventId,
-          tenantId: event.tenantId,
-          status: 'RECEIVED',
-        },
-        select: { channelAccountId: true },
-      });
-      if (!initial) return;
-
-      const batch = await selectInboundBatch(
-        tx,
-        event.tenantId,
-        initial.channelAccountId,
-        conversationId,
-      );
-      if (!batch) return;
-
-      const batchTime = new Date();
-      await tx.inboundEvent.updateMany({
-        where: {
-          id: { in: [...batch.eventIds] },
-          tenantId: event.tenantId,
-          status: 'RECEIVED',
-        },
-        data: { status: 'PROCESSED', processedAt: batchTime },
-      });
-
-      const conversation = await tx.conversation.findFirst({
-        where: { tenantId: event.tenantId, id: conversationId },
-        select: {
-          id: true,
-          state: true,
-          channelAccountId: true,
-          providerChatId: true,
-        },
-      });
-      if (!conversation || conversation.state !== 'BOT_ACTIVE') return;
-      // A voice note that was not transcribed has no text to echo (ADR 042).
-      if (batch.text.trim() === '') return;
-
-      const latest = await tx.message.findFirst({
-        where: { tenantId: event.tenantId, conversationId },
-        orderBy: { sequence: 'desc' },
-        select: { sequence: true },
-      });
-      const reply = await tx.message.create({
-        data: {
-          tenantId: event.tenantId,
-          conversationId,
-          channelAccountId: conversation.channelAccountId,
-          authorType: 'BOT',
-          direction: 'OUTBOUND',
-          type: 'TEXT',
-          text: batch.text,
-          sequence: (latest?.sequence ?? 0) + 1,
-          providerChatId: conversation.providerChatId,
-          deliveryState: 'PENDING',
-          sendIdempotencyKey: `telegram-reply:${conversationId}:${batch.lastProviderMessageId}`,
-        },
-        select: { id: true },
-      });
-      await tx.outboxEvent.create({
-        data: {
-          tenantId: event.tenantId,
-          type: 'telegram.send',
-          aggregateType: 'message',
-          aggregateId: reply.id,
-          idempotencyKey: `telegram.send:${reply.id}`,
-          payload: { messageId: reply.id } satisfies Prisma.InputJsonObject,
-        },
-      });
-    });
   }
 
   /**
@@ -684,6 +590,7 @@ export class InboundProcessor {
         channelAccountId: true,
         deliveryState: true,
         authorType: true,
+        sendIdempotencyKey: true,
         channelAccount: { select: { channelType: true } },
         conversation: { select: { lastInboundAt: true } },
         richContent: true,
@@ -697,6 +604,20 @@ export class InboundProcessor {
       return;
     }
     if (message.deliveryState === 'UNKNOWN') return;
+    // Retries queued by the retired Telegram echo may survive a release.
+    if (
+      message.authorType === 'BOT' &&
+      message.channelAccount.channelType === 'telegram' &&
+      message.sendIdempotencyKey?.startsWith('telegram-reply:')
+    ) {
+      await this.failMessage(
+        event.tenantId,
+        message.id,
+        'telegram_echo_disabled',
+        'PENDING',
+      );
+      return;
+    }
     // One send queue for every channel: the account decides the transport, so
     // a reply to an Instagram customer can never reach the Telegram sender.
     const meta = message.channelAccount.channelType;

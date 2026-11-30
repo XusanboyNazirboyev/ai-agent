@@ -5,6 +5,8 @@ import { HandoverModule } from '../../handover/handover.module.js';
 import { LeadsModule } from '../../leads/leads.module.js';
 import { ActionsModule } from '../../actions/actions.module.js';
 import { InstagramModule } from '../instagram/instagram.module.js';
+import { InstagramVideoAnalyzer } from '../instagram/instagram-video-analyzer.js';
+import { InstagramVideoContext } from '../instagram/instagram-video-context.js';
 import { PersistenceModule } from '../../persistence/persistence.module.js';
 import { TelegramCredentialsModule } from './telegram-credentials.js';
 import { TelegramAgentPipeline } from './telegram-agent-pipeline.js';
@@ -39,6 +41,8 @@ import { TelegramBusinessService } from './telegram-business.service.js';
     VoiceMediaStore,
     TelegramQueueRuntime,
     VoiceTranscriptionService,
+    InstagramVideoAnalyzer,
+    InstagramVideoContext,
     TelegramBusinessService,
   ],
   exports: [TelegramBusinessService],

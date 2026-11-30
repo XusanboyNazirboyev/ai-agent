@@ -6,6 +6,20 @@
 export const TEST_CHAT_HISTORY_LIMIT = 30;
 export const TEST_CHAT_MAX_TEXT = 1_000;
 
+const DEFAULT_STARTERS = ['hello', 'offer', 'price', 'person'];
+const PACK_STARTERS = new Map([
+  ['travel', ['travel.deal', 'travel.family']],
+  ['education', ['education.course', 'education.schedule']],
+  ['furniture', ['furniture.stock', 'furniture.custom']],
+]);
+
+export function testChatStarters(
+  packKey: string | undefined,
+): readonly string[] {
+  const pack = PACK_STARTERS.get(packKey ?? '');
+  return pack ? ['hello', ...pack, 'person'] : DEFAULT_STARTERS;
+}
+
 export interface TestChatReply {
   reply: string;
   outcome: string;

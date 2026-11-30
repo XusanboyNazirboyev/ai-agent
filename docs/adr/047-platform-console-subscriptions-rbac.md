@@ -167,3 +167,13 @@ The broader `platform-console.spec.ts` run passed five tests; its customer lifec
 reached the audit check and failed because the newest event was `payment.recorded`,
 not the asserted `tenant.updated` (line 248). Plan selection/customer creation passed.
 That audit-order assertion was not changed. No live staging verification or release.
+
+## Amendment (2026-11-26): shared header controls
+
+The console uses the shared bell, theme toggle, compact language switcher and
+account menu. Theme and language remain browser preferences. The account menu
+receives the localized platform role and signs out through platform auth.
+
+The console bell shows platform release notes. Scope notes by destination and
+store their read and dismissed state separately for each platform account.
+Tenant inbox events and desktop-alert controls belong to the tenant workspace.

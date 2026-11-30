@@ -34,6 +34,7 @@ export interface InboundBatch {
     readonly sequence: number;
     /** `TRANSCRIBED` for a voice note whose text is a speech transcript. */
     readonly voiceStatus: string | null;
+    readonly richContent?: Prisma.JsonValue;
   }>;
   /** True when any message of the batch is a speech transcript (ADR 042). */
   readonly fromSpeech: boolean;
@@ -134,7 +135,13 @@ export async function selectInboundBatch(
       tenantId,
       direction: 'INBOUND',
     },
-    select: { id: true, text: true, sequence: true, voiceStatus: true },
+    select: {
+      id: true,
+      text: true,
+      sequence: true,
+      voiceStatus: true,
+      richContent: true,
+    },
   });
   const messageById = new Map(messages.map((message) => [message.id, message]));
   const orderedMessages = batch

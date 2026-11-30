@@ -1,4 +1,5 @@
 import { isStoryReply } from '../channels/instagram/instagram-story.js';
+import { readInstagramVideo } from '../channels/instagram/instagram-video.js';
 import { Injectable } from '@nestjs/common';
 import { MANUAL_CHANNEL_TYPE } from '../leads/manual-lead-rules.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -632,6 +633,9 @@ export class InboxReadService {
       messages: messages.map(({ richContent, ...message }) => ({
         ...message,
         storyReply: isStoryReply(richContent),
+        ...(message.type === 'TEXT' && readInstagramVideo(richContent)
+          ? { videoAttachment: true }
+          : {}),
       })),
       notes,
       shownOffers,

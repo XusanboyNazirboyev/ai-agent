@@ -374,6 +374,11 @@ describe('Instagram comments (ADR 043): intake', () => {
       direction: 'INBOUND',
       text: 'Narxi qancha?',
       providerChatId: COMMENTER_ID,
+      richContent: {
+        kind: 'instagram_video',
+        state: 'pending',
+        source: { mediaId: normalized.events[0].mediaId },
+      },
     });
     const conversation = await db.conversation.findFirstOrThrow({
       where: { tenantId: f.tenantId },

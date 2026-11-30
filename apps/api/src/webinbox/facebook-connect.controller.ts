@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
+  HttpCode,
   HttpException,
   NotFoundException,
   Optional,
@@ -32,7 +34,11 @@ import type { ChannelAccount } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
-import { activateChannelAccount, channelSlotFree } from './channel-limit.js';
+import {
+  activateChannelAccount,
+  channelSlotFree,
+  lockChannelActivation,
+} from './channel-limit.js';
 import {
   ChannelSecretStore,
   SecretsNotConfiguredError,
@@ -61,6 +67,7 @@ const CompleteBody = z.object({
 /** Webhook field for Messenger messages (subscribed per Page at enable). */
 // ADR 088: Messenger sends echoes only on their own field.
 const WEBHOOK_FIELDS = ['messages', 'message_echoes'] as const;
+const PAGE_TOKEN_PURPOSE = 'facebook_page_access_token';
 
 const REFUSAL = {
   INVALID_BODY: { status: 400, i18nKey: 'errors.invalidBody' },
@@ -112,7 +119,7 @@ function refuse(code: keyof typeof REFUSAL): HttpException {
  * audited without any secret. `oauth/start` → Facebook Login for Business →
  * the web callback page → `oauth/complete`, which stores the Page access
  * token encrypted (`facebook_page_access_token`). A new Page starts DISABLED
- * with the assistant OFF; enable subscribes it to `messages`.
+ * with the assistant OFF; enable subscribes it to message and echo events.
  */
 @Controller('api/v1/channels/facebook')
 @UseGuards(SessionGuard)
@@ -203,8 +210,9 @@ export class FacebookConnectController {
     action: string,
     id: string,
     summary: Record<string, string | boolean | null> = {},
+    db: Pick<PrismaClient, 'auditEvent'> = this.prisma,
   ): Promise<void> {
-    await this.prisma.auditEvent.create({
+    await db.auditEvent.create({
       data: {
         tenantId: who.tenantId,
         actorType: 'OPERATOR',
@@ -301,30 +309,30 @@ export class FacebookConnectController {
     if (existing && existing.tenantId !== who.tenantId)
       throw refuse('ALREADY_CONNECTED');
     const id = await this.prisma.$transaction(async (tx) => {
-      if (existing) {
-        await tx.channelAccount.update({
-          where: { id: existing.id },
-          data: { displayName: page.name },
-        });
-        return existing.id;
-      }
-      const row = await tx.channelAccount.create({
-        data: {
-          tenantId: who.tenantId,
-          channelType: 'facebook',
-          externalAccountId: page.pageId,
-          displayName: page.name,
-          status: 'DISABLED',
-        },
-        select: { id: true },
-      });
+      const row = existing
+        ? await tx.channelAccount.update({
+            where: { id: existing.id, tenantId: who.tenantId },
+            data: { displayName: page.name },
+            select: { id: true },
+          })
+        : await tx.channelAccount.create({
+            data: {
+              tenantId: who.tenantId,
+              channelType: 'facebook',
+              externalAccountId: page.pageId,
+              displayName: page.name,
+              status: 'DISABLED',
+            },
+            select: { id: true },
+          });
+      await this.secrets.put(
+        { tenantId: who.tenantId, channelAccountId: row.id },
+        PAGE_TOKEN_PURPOSE,
+        page.pageToken,
+        tx,
+      );
       return row.id;
     });
-    await this.secrets.put(
-      { tenantId: who.tenantId, channelAccountId: id },
-      'facebook_page_access_token',
-      page.pageToken,
-    );
     await this.audit(
       who,
       existing ? 'channel.facebook_reconnected' : 'channel.facebook_connected',
@@ -334,7 +342,7 @@ export class FacebookConnectController {
     return this.summary(who.tenantId, id);
   }
 
-  /** Subscribes the Page to `messages`, then activates it. */
+  /** Subscribes the Page to Messenger events, then activates it. */
   @Post(':id/enable')
   async enable(
     @Req() request: InboxRequest,
@@ -342,6 +350,7 @@ export class FacebookConnectController {
   ): Promise<ChannelAccountSummary> {
     const who = this.admit(request);
     const account = await this.account(who.tenantId, id);
+    const owner = { tenantId: who.tenantId, channelAccountId: id };
     // Checked again under a lock when activating; this one avoids a Meta
     // call that would be refused anyway.
     if (!(await channelSlotFree(this.prisma, who.tenantId, id)))
@@ -353,10 +362,7 @@ export class FacebookConnectController {
       throw refuse('WEBHOOK_NOT_CONFIGURED');
     let token: string | undefined;
     try {
-      token = await this.secrets.get(
-        { tenantId: who.tenantId, channelAccountId: id },
-        'facebook_page_access_token',
-      );
+      token = await this.secrets.get(owner, PAGE_TOKEN_PURPOSE);
     } catch (error) {
       if (error instanceof SecretsNotConfiguredError)
         throw refuse('SECRETS_NOT_CONFIGURED');
@@ -371,8 +377,19 @@ export class FacebookConnectController {
         WEBHOOK_FIELDS,
       ),
     );
-    if (!(await activateChannelAccount(this.prisma, who.tenantId, id)))
-      throw refuse('CHANNEL_LIMIT');
+    const activated = await activateChannelAccount(
+      this.prisma,
+      who.tenantId,
+      id,
+      async (tx) => {
+        // A disconnect can finish while the Meta subscription is in flight.
+        const saved = await tx.channelSecret.count({
+          where: { ...owner, purpose: PAGE_TOKEN_PURPOSE },
+        });
+        if (!saved) throw refuse('NOT_CONNECTED');
+      },
+    );
+    if (!activated) throw refuse('CHANNEL_LIMIT');
     await this.audit(who, 'channel.facebook_enabled', id, {
       fields: WEBHOOK_FIELDS.join(','),
     });
@@ -393,5 +410,29 @@ export class FacebookConnectController {
     });
     await this.audit(who, 'channel.facebook_disabled', id);
     return this.summary(who.tenantId, id);
+  }
+
+  /** Removes the local token and keeps the Page account for inbox history. */
+  @Delete(':id')
+  @HttpCode(204)
+  async disconnect(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<void> {
+    const who = this.admit(request);
+    await this.account(who.tenantId, id);
+    await this.prisma.$transaction(async (tx) => {
+      await lockChannelActivation(tx, who.tenantId);
+      await tx.channelAccount.updateMany({
+        where: { id, tenantId: who.tenantId },
+        data: { status: 'DISABLED', agentMode: 'OFF' },
+      });
+      await this.secrets.delete(
+        { tenantId: who.tenantId, channelAccountId: id },
+        PAGE_TOKEN_PURPOSE,
+        tx,
+      );
+      await this.audit(who, 'channel.facebook_disconnected', id, {}, tx);
+    });
   }
 }

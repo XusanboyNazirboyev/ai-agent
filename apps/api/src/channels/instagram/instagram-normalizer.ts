@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  isInstagramMediaUrl,
+  type InstagramVideoSource,
+} from './instagram-video.js';
 
 /**
  * Instagram messaging webhook -> channel-neutral events. Field names come from
@@ -62,7 +66,10 @@ const messagingItem = z
               .object({
                 type: z.string().max(50).optional(),
                 payload: z
-                  .object({ url: z.unknown().optional() })
+                  .object({
+                    url: z.unknown().optional(),
+                    ig_post_media_id: z.unknown().optional(),
+                  })
                   .passthrough()
                   .optional(),
               })
@@ -136,6 +143,7 @@ export type NormalizedInstagramText = {
   readonly customerId: string;
   readonly text: string;
   readonly receivedAt: Date;
+  readonly video?: InstagramVideoSource;
   /** ADR 090: the message answers one of our stories. */
   readonly story?: { readonly id?: string; readonly url?: string };
 };
@@ -243,6 +251,50 @@ function audioUrlOf(
   return undefined;
 }
 
+/**
+ * Video, shared Instagram posts, and Reels expose payload.url in the
+ * Meta webhook (checked 2026-11-26).
+ * https://developers.facebook.com/documentation/instagram-platform/webhooks/examples
+ * The Instagram reference also documents the shared post's media identifier.
+ * https://developers.facebook.com/docs/graph-api/webhooks/reference/instagram/#messages
+ */
+function videoOf(
+  attachments:
+    | ReadonlyArray<{
+        type?: string | undefined;
+        payload?: { url?: unknown; ig_post_media_id?: unknown } | undefined;
+      }>
+    | undefined,
+): InstagramVideoSource | undefined {
+  let first: InstagramVideoSource | undefined;
+  let firstMediaId: string | undefined;
+  for (const attachment of attachments ?? []) {
+    if (
+      !['video', 'ig_post', 'ig_reel', 'reel', 'share'].includes(
+        attachment.type ?? '',
+      )
+    )
+      continue;
+    const mediaId = attachment.payload?.ig_post_media_id;
+    if (
+      attachment.type === 'ig_post' &&
+      typeof mediaId === 'string' &&
+      /^\d{1,100}$/u.test(mediaId)
+    )
+      firstMediaId ??= mediaId;
+    const url = attachment.payload?.url;
+    if (
+      typeof url !== 'string' ||
+      url.length === 0 ||
+      url.length > MAX_MEDIA_URL_CHARS
+    )
+      continue;
+    if (isInstagramMediaUrl(url)) return { url };
+    first ??= { url };
+  }
+  return firstMediaId ? { mediaId: firstMediaId } : first;
+}
+
 /** ADR 088: an echo, or ignored when it names no customer. */
 export function echoOf(
   accountId: string,
@@ -298,27 +350,31 @@ export function normalizeInstagramWebhook(
           events.push(echoOf(e.id, m.recipient.id, message, receivedAt));
         } else if (message.is_deleted) {
           events.push({ kind: 'ignored', reason: 'deleted' });
-        } else if (!message.text || message.text.trim() === '') {
-          const url = audioUrlOf(message.attachments);
-          if (url)
-            events.push({
-              kind: 'voice',
-              messageId: message.mid,
-              accountId: e.id,
-              customerId: m.sender.id,
-              url,
-              receivedAt,
-            });
-          else events.push({ kind: 'ignored', reason: 'no_text' });
         } else {
+          const video = videoOf(message.attachments);
+          if (!video && !message.text?.trim()) {
+            const url = audioUrlOf(message.attachments);
+            if (url)
+              events.push({
+                kind: 'voice',
+                messageId: message.mid,
+                accountId: e.id,
+                customerId: m.sender.id,
+                url,
+                receivedAt,
+              });
+            else events.push({ kind: 'ignored', reason: 'no_text' });
+            continue;
+          }
           const story = message.reply_to?.story;
           events.push({
             kind: 'text',
             messageId: message.mid,
             accountId: e.id,
             customerId: m.sender.id,
-            text: message.text,
+            text: message.text ?? '',
             receivedAt,
+            ...(video ? { video } : {}),
             ...(story
               ? {
                   story: {

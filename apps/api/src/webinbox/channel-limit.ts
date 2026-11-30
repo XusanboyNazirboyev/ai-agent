@@ -48,23 +48,32 @@ export async function channelSlotFree(
   return active < maxChannelAccounts;
 }
 
+export async function lockChannelActivation(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`agentcore:channels:${tenantId}`}, 0))) AS lock_result`;
+}
+
 /**
  * Sets the account ACTIVE if the plan allows it. The check and the update
  * run under a per-tenant lock, so two accounts enabled at the same moment
  * cannot both take the last slot. Returns false (nothing changed) when the
- * limit is reached.
+ * limit is reached. A previously disabled account starts with the assistant off.
  */
 export async function activateChannelAccount(
   db: TransactionDb,
   tenantId: string,
   accountId: string,
+  verify?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<boolean> {
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`agentcore:channels:${tenantId}`}, 0))) AS lock_result`;
+    await lockChannelActivation(tx, tenantId);
+    await verify?.(tx);
     if (!(await channelSlotFree(tx, tenantId, accountId))) return false;
     await tx.channelAccount.updateMany({
-      where: { id: accountId, tenantId },
-      data: { status: 'ACTIVE' },
+      where: { id: accountId, tenantId, status: 'DISABLED' },
+      data: { status: 'ACTIVE', agentMode: 'OFF' },
     });
     return true;
   });

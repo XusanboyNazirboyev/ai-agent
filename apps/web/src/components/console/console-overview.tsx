@@ -67,17 +67,17 @@ function Tile(props: {
 }): ReactNode {
   const content = (
     <>
-      <span className="text-base text-muted">{props.label}</span>
-      <span className="min-w-0 text-3xl font-semibold sm:text-4xl tracking-tight">
+      <span className="text-sm text-muted">{props.label}</span>
+      <span className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">
         {props.children}
       </span>
       {props.hint ? (
-        <span className="text-base text-muted">{props.hint}</span>
+        <span className="text-sm text-muted">{props.hint}</span>
       ) : null}
     </>
   );
   const className =
-    'flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6';
+    'flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4';
   return props.href ? (
     <Link
       href={props.href}
@@ -129,10 +129,10 @@ function BarChart(props: {
   return (
     <figure
       data-testid={props.testId}
-      className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4"
     >
-      <figcaption className="text-lg font-semibold">{props.label}</figcaption>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
+      <figcaption className="text-base font-semibold">{props.label}</figcaption>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
         {props.series.map((s) => (
           <li key={s.id} className="flex items-center gap-1.5">
             <span
@@ -147,7 +147,7 @@ function BarChart(props: {
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={props.label}
-        className="h-auto w-full"
+        className="h-auto max-h-44 w-full"
       >
         <line
           x1={PAD.left}
@@ -190,29 +190,31 @@ function BarChart(props: {
           );
         })}
       </svg>
-      <table className="sr-only">
-        <caption>{props.label}</caption>
-        <thead>
-          <tr>
-            <th scope="col" />
-            {props.series.map((s) => (
-              <th key={s.id} scope="col">
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {props.months.map((month, index) => (
-            <tr key={month.month}>
-              <th scope="row">{month.month}</th>
+      <div className="sr-only">
+        <table>
+          <caption>{props.label}</caption>
+          <thead>
+            <tr>
+              <th scope="col" />
               {props.series.map((s) => (
-                <td key={s.id}>{props.format(s.values[index] ?? 0)}</td>
+                <th key={s.id} scope="col">
+                  {s.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {props.months.map((month, index) => (
+              <tr key={month.month}>
+                <th scope="row">{month.month}</th>
+                {props.series.map((s) => (
+                  <td key={s.id}>{props.format(s.values[index] ?? 0)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
@@ -232,7 +234,7 @@ export function ConsoleOverview(): ReactNode {
   const thisMonth = data?.months[data.months.length - 1];
 
   return (
-    <div className="flex flex-col gap-8" data-testid="overview">
+    <div className="flex flex-col gap-5" data-testid="overview">
       <QueryState
         pending={query.isPending}
         error={query.error}
@@ -245,7 +247,7 @@ export function ConsoleOverview(): ReactNode {
           <>
             <div
               aria-label={t('console.overview.kpis')}
-              className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4"
+              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
             >
               <Tile
                 testId="kpi-companies"
@@ -303,7 +305,7 @@ export function ConsoleOverview(): ReactNode {
               </Tile>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2">
               <BarChart
                 testId="chart-companies"
                 label={t('console.overview.chart.companies')}
@@ -366,12 +368,12 @@ export function ConsoleOverview(): ReactNode {
 
             <section
               aria-labelledby="overview-states"
-              className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+              className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4"
             >
-              <h2 id="overview-states" className="text-lg font-semibold">
+              <h2 id="overview-states" className="text-base font-semibold">
                 {t('console.overview.states.title')}
               </h2>
-              <p className="text-base text-muted">
+              <p className="text-sm text-muted">
                 {t('console.overview.states.hint')}
               </p>
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -380,12 +382,12 @@ export function ConsoleOverview(): ReactNode {
                     <Link
                       href={`/console?subscription=${state}`}
                       data-testid={`state-${state}`}
-                      className="flex min-h-20 flex-col rounded-xl border border-line px-5 py-4 hover:bg-surface-2"
+                      className="flex min-h-16 flex-col rounded-lg border border-line px-3 py-2.5 hover:bg-surface-2"
                     >
-                      <span className="text-base text-muted">
+                      <span className="text-sm text-muted">
                         {stateLabel(t, state)}
                       </span>
-                      <span className="text-3xl font-semibold">
+                      <span className="text-2xl font-semibold">
                         {data.companies.bySubscription[state]}
                       </span>
                     </Link>
@@ -394,17 +396,17 @@ export function ConsoleOverview(): ReactNode {
               </ul>
             </section>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2">
               <section
                 aria-labelledby="overview-usage"
-                className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+                className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4"
               >
-                <h2 id="overview-usage" className="text-lg font-semibold">
+                <h2 id="overview-usage" className="text-base font-semibold">
                   {t('console.overview.usage.title')}
                 </h2>
-                <dl className="grid grid-cols-3 gap-4 text-base">
+                <dl className="grid grid-cols-2 gap-3 break-words min-[480px]:grid-cols-3">
                   <div className="flex min-w-0 flex-col">
-                    <dt className="text-base text-muted">
+                    <dt className="text-sm text-muted">
                       {t('console.overview.usage.conversations')}
                     </dt>
                     <dd className="text-2xl font-semibold">
@@ -412,7 +414,7 @@ export function ConsoleOverview(): ReactNode {
                     </dd>
                   </div>
                   <div className="flex min-w-0 flex-col">
-                    <dt className="text-base text-muted">
+                    <dt className="text-sm text-muted">
                       {t('console.overview.usage.inbound')}
                     </dt>
                     <dd className="text-2xl font-semibold">
@@ -420,7 +422,7 @@ export function ConsoleOverview(): ReactNode {
                     </dd>
                   </div>
                   <div className="flex min-w-0 flex-col">
-                    <dt className="text-base text-muted">
+                    <dt className="text-sm text-muted">
                       {t('console.overview.usage.llmCost')}
                     </dt>
                     <dd className="text-2xl font-semibold">
@@ -428,7 +430,7 @@ export function ConsoleOverview(): ReactNode {
                     </dd>
                   </div>
                 </dl>
-                <p className="text-base text-muted">
+                <p className="text-sm text-muted">
                   {t('console.overview.usage.active', {
                     count: thisMonth?.activeCompanies ?? 0,
                   })}
@@ -437,13 +439,13 @@ export function ConsoleOverview(): ReactNode {
 
               <section
                 aria-labelledby="overview-recent"
-                className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+                className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4"
               >
-                <h2 id="overview-recent" className="text-lg font-semibold">
+                <h2 id="overview-recent" className="text-base font-semibold">
                   {t('console.overview.recent.title')}
                 </h2>
                 {data.recent.length === 0 ? (
-                  <p className="text-base text-muted">
+                  <p className="text-sm text-muted">
                     {t('console.overview.recent.empty')}
                   </p>
                 ) : (

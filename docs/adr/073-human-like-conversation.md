@@ -54,3 +54,18 @@ A1 (model-worded replies with fallback) and A2 (asked, not pasted questions) fir
 
 ## Not decided here
 Tenant-level persona (the assistant's name, emoji use) as tenant settings; voice.
+
+## Amendment (2026-11-25): unavailable catalog overviews
+
+Whole-message matches to the localized catalog examples take precedence over
+the extraction label and discard any newly proposed search slots. The
+existing item remains in conversation state for a later item-specific turn.
+Questions about what services are listed are catalog overviews. A successful
+empty overview uses localized empty-catalog copy. An unavailable catalog or
+one whose titles cannot be shown safely uses a separate notice. Neither
+explicit overview falls through to a search for the previous item. Catalog
+lists still render only guarded tool-backed titles.
+
+## 2026-11-28 amendment — stop repeated tool rounds
+
+When every call in a price reply round repeats an already processed request and the existing verified-quote helper can render one live quote, finish with that draft. The same display and high-value checks still apply. Other rounds retain the existing tool budget and handover behavior. Tests reproduce the former handover and verify the fixed price follow-up on three separate spreadsheet catalogs for travel, education and furniture.

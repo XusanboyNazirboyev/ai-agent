@@ -35,11 +35,15 @@ test('an admin chats with the real assistant and nothing is saved anywhere', asy
     f.a.operators.admin.email,
   );
   try {
+    await page.setViewportSize({ width: 320, height: 800 });
     await page.getByLabel(/^(Language|Язык|Til)$/u).selectOption('en');
     await page.goto('/agent');
     // The assistant page offers it.
     await page.getByTestId('bot-try').click();
     await page.waitForURL(/\/agent\/test/u);
+    await expect(page.getByTestId('agent-tab-test')).toBeInViewport({
+      ratio: 0.99,
+    });
     const before = await conversationIds(page);
 
     await expect(page.getByTestId('test-chat-starter-hello')).toBeVisible();

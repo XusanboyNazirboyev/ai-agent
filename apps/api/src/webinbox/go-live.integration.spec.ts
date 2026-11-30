@@ -68,6 +68,7 @@ async function world(options: { testAccount?: boolean } = {}) {
       channelType: 'telegram',
       externalAccountId: `bot-${id}`,
       displayName: 'Bot',
+      status: 'ACTIVE',
       isTestAccount: options.testAccount ?? false,
     },
   });

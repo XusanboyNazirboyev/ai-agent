@@ -84,6 +84,8 @@ export interface LocaleTemplates {
    * what there is, or when a search found nothing and other items exist.
    */
   readonly catalogIntro: string;
+  readonly catalogEmpty: string;
+  readonly catalogUnavailable: string;
   /**
    * Sent once when no operator has picked up a handover within the SLA and
    * the operators were reached. It must not promise a time or a reply.
@@ -116,6 +118,9 @@ export interface LocaleTemplates {
   readonly anythingElse: string;
   /** ADR 042: a voice note could not be understood; asks to type. */
   readonly voiceNotUnderstood: string;
+  /** A video arrived without a question. */
+  readonly videoAskQuestion: string;
+  readonly videoUnavailable: string;
   /**
    * ADR 043: the public reply under a comment after the private answer was
    * sent. Visible to everyone: no facts, prices or personal data.

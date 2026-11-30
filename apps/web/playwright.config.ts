@@ -40,11 +40,11 @@ const SECRETS_KEY =
 
 /** The fake api.telegram.org of the e2e (started by e2e/channels-connect.spec.ts). */
 export const FAKE_TELEGRAM_PORT = 4020;
-/** The fake graph.instagram.com of the e2e (started by e2e/instagram-connect.spec.ts). */
+/** Fake Meta Graph API used by the channel e2e specs. */
 export const FAKE_INSTAGRAM_PORT = 4021;
 /** The fake Bitrix24 portal of the e2e (started by e2e/crm-connect.spec.ts). */
 export const FAKE_BITRIX24_PORT = 4022;
-/** The fake instagram.com / api.instagram.com of Business Login (e2e/instagram-oauth.spec.ts). */
+/** Fake Meta consent dialog used by the Business Login e2e specs. */
 export const FAKE_INSTAGRAM_OAUTH_PORT = 4023;
 
 /** The fake docs.google.com of the e2e (started by e2e/catalog-sheet-link.spec.ts). */
@@ -55,9 +55,14 @@ export const E2E_ENV = {
   // The fixtures seed their own leads; the one-time backfill would add more.
   LEAD_BACKFILL_ENABLED: 'false',
   PUBLIC_BASE_URL: 'https://e2e.example.test',
-  // ADR 092: the Telegram Business link names the platform bot; without its
-  // token signup stays off, as before.
+  // Run signup against the test-only loopback Telegram provider.
   PLATFORM_TELEGRAM_BOT_USERNAME: 'tezda_e2e_bot',
+  PLATFORM_TELEGRAM_BOT_TOKEN:
+    process.env.E2E_PLATFORM_BOT_TOKEN ??
+    (process.env.E2E_PLATFORM_BOT_TOKEN = `fake:${randomBytes(16).toString('hex')}`),
+  PLATFORM_TELEGRAM_WEBHOOK_SECRET:
+    process.env.E2E_PLATFORM_WEBHOOK_SECRET ??
+    (process.env.E2E_PLATFORM_WEBHOOK_SECRET = randomBytes(24).toString('hex')),
   // The sales page shows its contact form only when requests reach a chat.
   SALES_INQUIRY_CHAT_ID: '1000',
   TELEGRAM_API_BASE_URL: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}`,
@@ -67,6 +72,8 @@ export const E2E_ENV = {
   INSTAGRAM_VERIFY_TOKEN: randomBytes(16).toString('hex'),
   INSTAGRAM_APP_ID: '1234567890',
   INSTAGRAM_LOGIN_CONFIG_ID: '9876543210',
+  FACEBOOK_LOGIN_CONFIG_ID: '4567890123',
+  FACEBOOK_OAUTH_REDIRECT_URI: `http://127.0.0.1:${WEB_PORT}/channels/facebook/callback`,
   INSTAGRAM_OAUTH_REDIRECT_URI: `http://127.0.0.1:${WEB_PORT}/channels/instagram/callback`,
   INSTAGRAM_OAUTH_BASE_URL: `http://127.0.0.1:${FAKE_INSTAGRAM_OAUTH_PORT}`,
   BITRIX24_TEST_BASE_URL: `http://127.0.0.1:${FAKE_BITRIX24_PORT}`,

@@ -16,6 +16,8 @@ export type LlmPurpose =
   | 'embed'
   /** Speech-to-text of a voice note (metered on the same ledger, REV-03). */
   | 'transcribe'
+  /** Context extracted from a customer-shared media attachment. */
+  | 'analyze_media'
   /** Text-to-speech of a voice-call reply (ADR 045, same ledger). */
   | 'speak';
 

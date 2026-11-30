@@ -28,8 +28,8 @@ export function assistantLight(
     Pick<ChannelAccount, 'status' | 'agentMode' | 'effectiveMode'>
   >,
 ): AssistantLight {
-  if (accounts.length === 0) return 'none';
   const active = accounts.filter((account) => account.status === 'ACTIVE');
+  if (active.length === 0) return 'none';
   if (active.some((account) => account.effectiveMode === 'LIVE')) return 'live';
   if (active.some((account) => account.effectiveMode === 'SHADOW'))
     return 'drafts';
@@ -61,7 +61,7 @@ export function setupItems(
     {
       key: 'channel',
       done: checklist.channelConnected,
-      href: '/channels/telegram',
+      href: '/channels',
     },
     { key: 'content', done: checklist.hasContent, href: '/agent/prices' },
     {

@@ -17,6 +17,7 @@ export interface AppUpdate {
 }
 
 export const APP_UPDATES: readonly AppUpdate[] = [
+  { id: 'consoleHeader', date: '2026-11-26', href: '/console/overview' },
   { id: 'documentImport', date: '2026-11-25', href: '/agent/knowledge' },
   { id: 'knowledgeGaps', date: '2026-11-24', href: '/agent/knowledge' },
   { id: 'botSchedule', date: '2026-11-24', href: '/agent/rules' },
@@ -97,6 +98,7 @@ function useStoredIds(
 export function useAppUpdates(
   operatorId: string | undefined,
   pathname: string,
+  scope: 'tenant' | 'console' = 'tenant',
 ): {
   items: FeedItem[];
   freshNav: NavKey[];
@@ -108,13 +110,23 @@ export function useAppUpdates(
   clearAll: () => void;
 } {
   // undefined until storage is read, so nothing flashes as new on load.
+  const storageId =
+    operatorId && (scope === 'console' ? `console_${operatorId}` : operatorId);
   const [seen, addSeen] = useStoredIds(
-    operatorId ? `ac_updates_seen_${operatorId}` : null,
+    storageId ? `ac_updates_seen_${storageId}` : null,
   );
   const [cleared, addCleared] = useStoredIds(
-    operatorId ? `ac_updates_cleared_${operatorId}` : null,
+    storageId ? `ac_updates_cleared_${storageId}` : null,
   );
-  const fresh = useMemo(() => freshUpdates(new Date()), []);
+  const fresh = useMemo(
+    () =>
+      freshUpdates(new Date()).filter(
+        ({ href }) =>
+          (href === '/console' || href.startsWith('/console/')) ===
+          (scope === 'console'),
+      ),
+    [scope],
+  );
   const loaded = seen !== undefined;
   // Opening the place that changed is reading the news.
   useEffect(() => {

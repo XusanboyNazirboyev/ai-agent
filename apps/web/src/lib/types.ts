@@ -127,7 +127,7 @@ export interface TenantAccess {
 
 export interface Me {
   operator: { id: string; displayName: string; role: Role } | null;
-  tenant: { timezone: string; defaultLocale: string } | null;
+  tenant: { timezone: string; defaultLocale: string; packKey?: string } | null;
   /** Absent on an API older than ADR 047. */
   access?: TenantAccess;
   /** ADR 080: OWNER/ADMIN only; null without a plan limit. */
@@ -289,6 +289,7 @@ export interface ConversationView {
     voiceStatus?: 'PENDING' | 'TRANSCRIBED' | 'FAILED' | null;
     /** ADR 090: a reply to one of the business's Instagram stories. */
     storyReply?: boolean;
+    videoAttachment?: boolean;
     deliveryState: 'PENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
     createdAt: string;
   }[];
@@ -324,7 +325,10 @@ export type AgentMode = 'OFF' | 'SHADOW' | 'LIVE';
 /** What the server really does; HOLD: no model call and nothing is sent. */
 export type EffectiveMode = AgentMode | 'HOLD';
 export type ModeRefusal =
-  'UNTRUSTED_PROVIDER' | 'NO_OPERATOR_NOTIFIER' | 'UNTRUSTED_REAL_DATA';
+  | 'UNTRUSTED_PROVIDER'
+  | 'NO_OPERATOR_NOTIFIER'
+  | 'UNTRUSTED_REAL_DATA'
+  | 'CHANNEL_INACTIVE';
 
 export interface FaqItem {
   id: string;

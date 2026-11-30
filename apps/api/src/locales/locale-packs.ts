@@ -43,15 +43,17 @@ export const UZ_LATN: LocalePack = {
   toneGuidance:
     "Use polite, formal Uzbek with the 'siz' form. Use the Latin alphabet with oʻ and gʻ; never switch to Cyrillic. Keep messages short and warm.",
   intentExamples: {
-    capabilities: [
-      'nima qila olasiz?',
-      'qanaqa xizmatlar bor?',
-      'kim bilan yozishyapman?',
-    ],
+    capabilities: ['nima qila olasiz?', 'kim bilan yozishyapman?'],
     small_talk: ['qalaysiz?', 'ishlar yaxshimi?'],
     catalog_overview: [
       "qanday yo'nalishlaringiz bor?",
       "ro'yxatini tashlab bering",
+      'qanaqa kurslar bor?',
+      'qanaqa xizmatlar bor?',
+      'qanaqa hizmatlar bor?',
+      'qanday xizmatlar bor?',
+      'katalogda nima bor?',
+      'katalogda nima bor o‘zi?',
     ],
     language_question: [
       'qaysi tillarda gaplashasiz?',
@@ -80,6 +82,8 @@ export const UZ_LATN: LocalePack = {
     languagesSpoken:
       "Men o'zbek (lotin va kirill yozuvida), rus va ingliz tillarida yozaman. Boshqa tillarda hozircha javob bera olmayman.",
     catalogIntro: 'Hozir bizda bor variantlar:',
+    catalogEmpty: 'Katalogda hozircha ko‘rsatadigan variant yo‘q.',
+    catalogUnavailable: 'Hozir katalog ro‘yxatini ko‘rsatib bera olmayman.',
     languageClarification:
       "Iltimos, o'zbek, rus yoki ingliz tilida yozing. / Пожалуйста, пишите на узбекском, русском или английском. / Please write in Uzbek, Russian or English.",
     operatorDelayNotice:
@@ -97,6 +101,9 @@ export const UZ_LATN: LocalePack = {
     anythingElse: 'Yana nima bilan yordam bera olaman?',
     voiceNotUnderstood:
       'Ovozli xabaringizni tushuna olmadim. Iltimos, yozib yuboring.',
+    videoAskQuestion: 'Videoni oldim. U haqida nimani bilmoqchisiz?',
+    videoUnavailable:
+      'Videoni ocha olmadim. Undagi qaysi jihat sizni qiziqtirayotganini yozing.',
     commentPublicReply:
       "Rahmat! Batafsil ma'lumotni sizga shaxsiy xabarda yubordik.",
     aiDisclosure:
@@ -288,15 +295,13 @@ export const UZ_CYRL: LocalePack = {
   toneGuidance:
     "Use polite, formal Uzbek with the 'сиз' form. Use the Uzbek Cyrillic alphabet (ў, қ, ғ, ҳ); never switch to Latin except for product names. Keep messages short and warm.",
   intentExamples: {
-    capabilities: [
-      'нима қила оласиз?',
-      'қанақа хизматлар бор?',
-      'ким билан ёзишяпман?',
-    ],
+    capabilities: ['нима қила оласиз?', 'ким билан ёзишяпман?'],
     small_talk: ['қалайсиз?', 'ишлар яхшими?'],
     catalog_overview: [
       'қандай йўналишларингиз бор?',
       'рўйхатини ташлаб беринг',
+      'қанақа хизматлар бор?',
+      'каталогда нима бор?',
     ],
     language_question: [
       'қайси тилларда гаплашасиз?',
@@ -325,6 +330,8 @@ export const UZ_CYRL: LocalePack = {
     languagesSpoken:
       'Мен ўзбек (лотин ва кирилл ёзувида), рус ва инглиз тилларида ёзаман. Бошқа тилларда ҳозирча жавоб бера олмайман.',
     catalogIntro: 'Ҳозир бизда бор вариантлар:',
+    catalogEmpty: 'Каталогда ҳозирча кўрсатадиган вариант йўқ.',
+    catalogUnavailable: 'Ҳозир каталог рўйхатини кўрсатиб бера олмайман.',
     languageClarification:
       'Илтимос, ўзбек, рус ёки инглиз тилида ёзинг. / Пожалуйста, пишите на узбекском, русском или английском. / Please write in Uzbek, Russian or English.',
     operatorDelayNotice:
@@ -342,6 +349,9 @@ export const UZ_CYRL: LocalePack = {
     anythingElse: 'Яна нима билан ёрдам бера оламан?',
     voiceNotUnderstood:
       'Овозли хабарингизни тушуна олмадим. Илтимос, ёзиб юборинг.',
+    videoAskQuestion: 'Видеони олдим. У ҳақида нимани билмоқчисиз?',
+    videoUnavailable:
+      'Видеони оча олмадим. Ундаги қайси жиҳат сизни қизиқтираётганини ёзинг.',
     commentPublicReply:
       'Раҳмат! Батафсил маълумотни сизга шахсий хабарда юбордик.',
     aiDisclosure:
@@ -513,13 +523,13 @@ export const RU: LocalePack = {
   toneGuidance:
     'Use polite Russian with «вы». Keep messages short, friendly and professional.',
   intentExamples: {
-    capabilities: [
-      'что вы умеете?',
-      'какие у вас услуги?',
-      'с кем я переписываюсь?',
-    ],
+    capabilities: ['что вы умеете?', 'с кем я переписываюсь?'],
     small_talk: ['как жизнь?', 'что нового?'],
-    catalog_overview: ['что у вас вообще есть?', 'покажите весь список'],
+    catalog_overview: [
+      'что у вас вообще есть?',
+      'покажите весь список',
+      'какие у вас услуги?',
+    ],
     language_question: [
       'на каких языках вы общаетесь?',
       'можно писать по-английски?',
@@ -547,6 +557,8 @@ export const RU: LocalePack = {
     languagesSpoken:
       'Я пишу на узбекском (латиница и кириллица), русском и английском. На других языках пока не отвечаю.',
     catalogIntro: 'Сейчас у нас есть:',
+    catalogEmpty: 'В каталоге пока нет позиций, которые я могу показать.',
+    catalogUnavailable: 'Сейчас я не могу показать каталог.',
     languageClarification:
       "Пожалуйста, пишите на узбекском, русском или английском. / Iltimos, o'zbek, rus yoki ingliz tilida yozing. / Please write in Uzbek, Russian or English.",
     operatorDelayNotice:
@@ -564,6 +576,9 @@ export const RU: LocalePack = {
     anythingElse: 'Чем ещё могу помочь?',
     voiceNotUnderstood:
       'Не получилось разобрать голосовое сообщение. Пожалуйста, напишите текстом.',
+    videoAskQuestion: 'Я получил видео. Что вы хотите о нём узнать?',
+    videoUnavailable:
+      'Не получилось открыть видео. Напишите, что именно в нём вас интересует.',
     commentPublicReply:
       'Спасибо! Подробности отправили вам в личные сообщения.',
     aiDisclosure:
@@ -738,7 +753,11 @@ export const EN: LocalePack = {
   intentExamples: {
     capabilities: ['what do you offer?', 'who am I talking to?'],
     small_talk: ["how's it going?", "what's up?"],
-    catalog_overview: ['what do you have?', 'show me the full list'],
+    catalog_overview: [
+      'what do you have?',
+      'show me the full list',
+      'what services do you offer?',
+    ],
     language_question: [
       'what languages do you speak?',
       'can I write in Spanish?',
@@ -766,6 +785,8 @@ export const EN: LocalePack = {
     languagesSpoken:
       "I write in Uzbek (Latin and Cyrillic), Russian and English. I can't reply in other languages yet.",
     catalogIntro: 'Here is what we have now:',
+    catalogEmpty: 'There are no catalog items to show right now.',
+    catalogUnavailable: 'I can’t show the catalog right now.',
     languageClarification:
       "Please write in Uzbek, Russian or English. / Iltimos, o'zbek, rus yoki ingliz tilida yozing. / Пожалуйста, пишите на узбекском, русском или английском.",
     operatorDelayNotice:
@@ -783,6 +804,10 @@ export const EN: LocalePack = {
     anythingElse: 'What else can I help you with?',
     voiceNotUnderstood:
       "I couldn't understand your voice message. Please type it instead.",
+    videoAskQuestion:
+      'I received the video. What would you like to know about it?',
+    videoUnavailable:
+      'I couldn’t open the video. Please describe the part you’re asking about.',
     commentPublicReply:
       'Thank you! We have sent you the details in a private message.',
     aiDisclosure:

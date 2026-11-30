@@ -15,19 +15,31 @@ import {
 import type { AssistantLight, TodaySummary } from '@/lib/today';
 import { Button, buttonClass } from './ui/button';
 
-const STORAGE_KEY = 'ac_setup_guide';
+export function SetupChannelLinks(): ReactNode {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link href="/channels/telegram" className={buttonClass('secondary')}>
+        {t('channels.tab.telegram')}
+      </Link>
+      <Link href="/channels/instagram" className={buttonClass('secondary')}>
+        {t('channels.tab.instagram')}
+      </Link>
+    </div>
+  );
+}
 
-function readLocal(): GuideLocal {
+function readLocal(key: string): GuideLocal {
   try {
-    return parseGuideLocal(localStorage.getItem(STORAGE_KEY));
+    return parseGuideLocal(localStorage.getItem(key));
   } catch {
     return EMPTY_GUIDE_LOCAL;
   }
 }
 
-function writeLocal(value: GuideLocal): void {
+function writeLocal(key: string, value: GuideLocal): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* storage blocked: the choice lasts for this page view */
   }
@@ -35,21 +47,22 @@ function writeLocal(value: GuideLocal): void {
 
 /**
  * Guided setup for a new owner (ADR 080): one step per card, plain words.
- * Done states are the server's (`GET /api/v1/today`); only "skipped" and the
- * "templates opened" mark live on this device.
+ * Done states come from the server. Skips belong to the signed-in operator.
  */
 export function SetupGuide(props: {
+  operatorId: string;
   checklist: NonNullable<TodaySummary['checklist']>;
   light: AssistantLight;
   welcome: boolean;
 }): ReactNode {
   const { t } = useI18n();
+  const storageKey = `ac_setup_guide:${props.operatorId}`;
   const [local, setLocal] = useState<GuideLocal>(EMPTY_GUIDE_LOCAL);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    setLocal(readLocal());
+    setLocal(readLocal(storageKey));
     setReady(true);
-  }, []);
+  }, [storageKey]);
   const steps = guideSteps(props.checklist, props.light, local);
   const step = currentStep(steps);
   if (
@@ -65,7 +78,7 @@ export function SetupGuide(props: {
 
   function update(next: GuideLocal): void {
     setLocal(next);
-    writeLocal(next);
+    writeLocal(storageKey, next);
   }
   function skip(key: GuideKey): void {
     update({ ...local, skipped: [...new Set([...local.skipped, key])] });
@@ -95,26 +108,32 @@ export function SetupGuide(props: {
           <p className="text-sm text-muted">
             {t(`signup.guide.${step.key}.body`)}
           </p>
-          {step.key === 'channel' ? (
-            <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
-              <li>{t('signup.guide.channel.s1')}</li>
-              <li>{t('signup.guide.channel.s2')}</li>
-              <li>{t('signup.guide.channel.s3')}</li>
-            </ol>
-          ) : null}
           <div className="flex flex-wrap gap-2">
-            <Link
-              href={step.href}
-              data-testid="setup-guide-do"
-              onClick={() =>
-                step.key === 'business'
-                  ? update({ ...local, businessDone: true })
-                  : undefined
-              }
-              className={buttonClass('primary', 'md')}
-            >
-              {t('today.setup.go')}
-            </Link>
+            {step.key === 'channel' ? (
+              <SetupChannelLinks />
+            ) : step.key === 'content' ? (
+              <>
+                <Link href={step.href} className={buttonClass('primary')}>
+                  {t('signup.guide.content.catalog')}
+                </Link>
+                <Link
+                  href="/agent/knowledge"
+                  className={buttonClass('secondary')}
+                >
+                  {t('signup.guide.content.knowledge')}
+                </Link>
+              </>
+            ) : (
+              <Link
+                href={step.href}
+                data-testid="setup-guide-do"
+                className={buttonClass('primary')}
+              >
+                {step.key === 'assistant'
+                  ? t('today.assistant.manage')
+                  : t('signup.guide.test.open')}
+              </Link>
+            )}
             <Button
               variant="secondary"
               data-testid="setup-guide-skip"

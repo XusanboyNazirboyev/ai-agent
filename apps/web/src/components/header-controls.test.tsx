@@ -37,8 +37,15 @@ describe('header controls (owner 2026-11-23)', () => {
 
   it('keeps sign-out in the account menu, which Escape closes', () => {
     const onLogout = vi.fn();
-    render(<UserMenu name="Xusanboy" role="OWNER" onLogout={onLogout} />);
+    render(
+      <UserMenu
+        name="Xusanboy"
+        roleLabel="Platform owner"
+        onLogout={onLogout}
+      />,
+    );
     expect(screen.queryByTestId('logout')).toBeNull();
+    expect(screen.getByTestId('user-menu')).toHaveTextContent('Platform owner');
     fireEvent.click(screen.getByTestId('user-menu'));
     expect(screen.getByTestId('user-menu')).toHaveAttribute(
       'aria-expanded',

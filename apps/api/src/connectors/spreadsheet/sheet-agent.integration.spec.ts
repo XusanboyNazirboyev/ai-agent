@@ -6,8 +6,15 @@ import { resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { extraction, runTurn } from '../../agent/testing/agent-harness.js';
 import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
+import { AUTO_PARTS_PACK } from '../../packs/auto-parts/auto-parts.pack.js';
+import { CONSTRUCTION_MATERIALS_PACK } from '../../packs/construction-materials/construction-materials.pack.js';
+import { EDUCATION_PACK } from '../../packs/education/education.pack.js';
+import { EVENT_RENTAL_PACK } from '../../packs/event-rental/event-rental.pack.js';
 import { FURNITURE_PACK } from '../../packs/furniture/furniture.pack.js';
+import { LOGISTICS_PACK } from '../../packs/logistics/logistics.pack.js';
+import { DOMAIN_PACKS } from '../../packs/registry.js';
 import { TRAVEL_PACK } from '../../packs/travel/travel.pack.js';
+import { WHOLESALE_PACK } from '../../packs/wholesale/wholesale.pack.js';
 import type { PrismaService } from '../../persistence/prisma.service.js';
 import { runWithTenant } from '../../persistence/tenant-context.js';
 import {
@@ -47,7 +54,7 @@ const UPLOADED = new Date('2026-03-01T08:00:00Z');
 
 async function tenantWithList(
   packKey = 'travel',
-  csv = SAMPLE,
+  csv: string | null = SAMPLE,
   options: MapOptions = {},
 ): Promise<string> {
   const t = await db.tenant.create({
@@ -61,6 +68,7 @@ async function tenantWithList(
       packVersion: '1',
     },
   });
+  if (csv === null) return t.id;
   const sheet = parseSheet(csv);
   const mapping = suggestMapping(sheet.header);
   await store.replace(t.id, {
@@ -138,6 +146,457 @@ async function priceTurnIn(options: PriceTurn) {
 const toolLog = (run: Awaited<ReturnType<typeof priceTurn>>): string[] =>
   run.result.tools.map((t) => `${t.origin}:${t.name}:${t.status}`);
 const plain = (text: string): string => text.replace(/\s/gu, ' ');
+
+const PACK_CATALOG_SAMPLES: Readonly<
+  Record<string, readonly [title: string, price: string, russianTitle: string]>
+> = {
+  education: ['General English Course', '120', 'Курс английского языка'],
+  travel: ['Samarkand Day Tour', '90', 'Экскурсия по Самарканду'],
+  'home-appliances': ['Silver Refrigerator', '265', 'Серебристый холодильник'],
+  'auto-sales': ['City Hatchback', '7300', 'Городской хэтчбек'],
+  'real-estate': [
+    'Riverside Studio Apartment',
+    '25900',
+    'Квартира-студия у реки',
+  ],
+  services: ['Home Window Cleaning', '35', 'Мойка окон на дому'],
+  furniture: ['Atlas Wardrobe', '275', 'Шкаф Атлас'],
+  'construction-materials': ['Cement Bag', '18', 'Мешок цемента'],
+  wholesale: ['Black Tea Carton', '64', 'Коробка чёрного чая'],
+  'event-rental': ['Folding Chair', '4', 'Складной стул'],
+  logistics: [
+    'Standard Pallet Handling',
+    '20',
+    'Обработка стандартной паллеты',
+  ],
+  'auto-parts': ['Cabin Filter', '16', 'Салонный фильтр'],
+  general: ['Desktop Lamp', '26', 'Настольная лампа'],
+};
+
+const PACK_CHAT_LOCALES = [
+  {
+    locale: 'en',
+    language: 'en',
+    script: 'Latn',
+    search: (title: string) => `Do you have ${title}?`,
+    searchReply: 'The matching option is {{F1}}.',
+    followup: 'How much is that one?',
+    human: 'I want to speak to a person.',
+  },
+  {
+    locale: 'uz-Latn',
+    language: 'uz',
+    script: 'Latn',
+    search: (title: string) => `${title} bormi?`,
+    searchReply: 'Sizga mos variant — {{F1}}.',
+    followup: 'Narxi qancha?',
+    human: 'Operator bilan gaplashmoqchiman.',
+  },
+  {
+    locale: 'ru',
+    language: 'ru',
+    script: 'Cyrl',
+    search: (title: string) => `Можете подсказать, есть ли у вас ${title}?`,
+    searchReply: 'Для вас есть подходящий вариант — {{F1}}.',
+    followup: 'Сколько это стоит?',
+    human: 'Я хочу поговорить с оператором.',
+  },
+] as const;
+
+describe.each(
+  [...DOMAIN_PACKS.values()].flatMap((pack) =>
+    PACK_CHAT_LOCALES.map((dialogue) => ({ pack, ...dialogue })),
+  ),
+)(
+  'uploaded catalog conversations for $pack.key ($locale)',
+  ({
+    pack,
+    locale,
+    language,
+    script,
+    search,
+    searchReply,
+    followup,
+    human,
+  }) => {
+    const now = new Date('2026-03-02T10:00:00Z');
+    const slot = pack.slots.find(
+      (candidate) =>
+        candidate.requiredFor.includes('search') &&
+        candidate.searchFilter?.kind === 'title',
+    )!.key;
+    const sample = PACK_CATALOG_SAMPLES[pack.key];
+    if (!sample) throw new Error(`Missing catalog case for ${pack.key}`);
+    const [latinTitle, price, russianTitle] = sample;
+    const title = locale === 'ru' ? russianTitle : latinTitle;
+
+    it('finds an option and quotes it on a short follow-up, even after a repeated tool call', async () => {
+      const tenantId = await tenantWithList(
+        pack.key,
+        `SKU,Product,Price,Currency,Stock\nITEM-01,${title},${price},USD,4`,
+        { pricingBasis: 'PER_UNIT' },
+      );
+      await runWithTenant(tenantId, async () => {
+        const connector = connectorAt(tenantId, now);
+        const scope = { tenantId, conversationId: 'follow-up' };
+        const text = search(title);
+        const { result: searchTurn } = await runTurn({
+          pack,
+          text,
+          connector,
+          now,
+          scope,
+          input: { conversationLocale: locale },
+          provider: new ScriptedLlmProvider([
+            extraction({ [slot]: title }, 'search', language, script, pack),
+            { kind: 'tools', text: searchReply },
+          ]),
+        });
+        expect(searchTurn).toMatchObject({ outcome: 'ANSWERED', locale });
+        expect(searchTurn.reply).toContain(title);
+
+        const [item] = await connector.searchItems({ title });
+        const [offer] = await connector.getOffers(item!.id);
+        const listOffers = { name: 'list_offers', input: { itemId: item!.id } };
+        const getQuote = { name: 'get_quote', input: { offerId: offer!.id } };
+        const provider = new ScriptedLlmProvider((call) => {
+          if (call.type === 'structured')
+            return extraction({}, 'price', language, script, pack);
+          const tool = call.request.messages.some(
+            (message) => message.role === 'tool_results',
+          )
+            ? getQuote
+            : listOffers;
+          return { kind: 'tools', toolCalls: [tool] };
+        });
+        const { result } = await runTurn({
+          pack,
+          text: followup,
+          connector,
+          now,
+          scope,
+          input: {
+            conversationLocale: locale,
+            history: [
+              { role: 'customer', text },
+              { role: 'agent', text: searchTurn.reply },
+            ],
+            slots: searchTurn.slots,
+          },
+          provider,
+        });
+
+        expect(result).toMatchObject({
+          outcome: 'ANSWERED',
+          locale,
+          slots: { [slot]: { value: title } },
+        });
+        expect(result.reply).toContain(title);
+        expect(plain(result.reply)).toContain(
+          plain(new Intl.NumberFormat(locale).format(Number(price))),
+        );
+        expect(result.shownFactIds).toHaveLength(2);
+        expect(result.facts).toContainEqual(
+          expect.objectContaining({
+            value: expect.objectContaining({
+              kind: 'price',
+              confirmedQuote: true,
+              money: { amount: price, currency: 'USD' },
+            }),
+            provenance: expect.objectContaining({
+              tenantId,
+              tool: 'get_quote',
+              live: true,
+            }),
+          }),
+        );
+        expect(result.tools.map(({ name, code }) => [name, code])).toEqual([
+          ['search_catalog', undefined],
+          ['list_offers', undefined],
+          ['get_quote', undefined],
+          ['get_quote', 'DUPLICATE_CALL'],
+        ]);
+        expect(provider.calls).toHaveLength(4);
+      });
+    });
+
+    it('has no price in an empty workspace and honours a request for an operator', async () => {
+      const tenantId = await tenantWithList(pack.key, null);
+      await runWithTenant(tenantId, async () => {
+        const connector = connectorAt(tenantId, now);
+        const scope = { tenantId, conversationId: 'empty-catalog' };
+        const { result: empty } = await runTurn({
+          pack,
+          text: search(title),
+          connector,
+          now,
+          scope,
+          input: { conversationLocale: locale },
+          provider: new ScriptedLlmProvider([
+            extraction({ [slot]: title }, 'search', language, script, pack),
+          ]),
+        });
+        expect(empty.handover).toBe('NO_DATA');
+        expect(empty.facts).toEqual([]);
+        expect(empty.shownFactIds).toEqual([]);
+        expect(empty.reply).not.toMatch(/[$€]|\b(?:USD|UZS)\b/u);
+
+        const { result: handover } = await runTurn({
+          pack,
+          text: human,
+          connector,
+          now,
+          scope,
+          input: {
+            conversationLocale: locale,
+            history: [
+              { role: 'customer', text: search(title) },
+              { role: 'agent', text: empty.reply },
+            ],
+            slots: empty.slots,
+          },
+          provider: new ScriptedLlmProvider([
+            extraction({}, 'human_request', language, script, pack),
+          ]),
+        });
+        expect(handover).toMatchObject({
+          outcome: 'HANDOVER',
+          handover: 'CUSTOMER_REQUEST',
+          slots: { [slot]: { value: title } },
+        });
+      });
+    });
+  },
+);
+
+describe('price follow-ups across tenant catalogs', () => {
+  it.each([
+    {
+      pack: TRAVEL_PACK,
+      slot: 'destination',
+      title: 'Samarkand Day Tour',
+      price: '90',
+    },
+    {
+      pack: EDUCATION_PACK,
+      slot: 'subject',
+      title: 'General English Course',
+      price: '120',
+    },
+    {
+      pack: FURNITURE_PACK,
+      slot: 'furniture',
+      title: 'Atlas Wardrobe',
+      price: '275',
+    },
+  ])(
+    'finishes the $pack.key quote when the model repeats the completed tool',
+    async ({ pack, slot, title, price }) => {
+      const tenantId = await tenantWithList(
+        pack.key,
+        `SKU,Product,Price,Currency,Stock\nITEM-01,${title},${price},USD,4`,
+        { pricingBasis: 'PER_UNIT' },
+      );
+      await runWithTenant(tenantId, async () => {
+        const now = new Date('2026-03-02T10:00:00Z');
+        const connector = connectorAt(tenantId, now);
+        const [item] = await connector.searchItems({ title });
+        const [offer] = await connector.getOffers(item!.id);
+        const listOffers = { name: 'list_offers', input: { itemId: item!.id } };
+        const getQuote = { name: 'get_quote', input: { offerId: offer!.id } };
+        const provider = new ScriptedLlmProvider((call) => {
+          if (call.type === 'structured')
+            return extraction({}, 'price', 'en', 'Latn', pack);
+          const tool = call.request.messages.some(
+            (message) => message.role === 'tool_results',
+          )
+            ? getQuote
+            : listOffers;
+          return { kind: 'tools', toolCalls: [tool] };
+        });
+
+        const { result } = await runTurn({
+          pack,
+          text: 'How much is that one?',
+          connector,
+          now,
+          scope: { tenantId, conversationId: 'follow-up' },
+          input: {
+            conversationLocale: 'en',
+            history: [
+              { role: 'customer', text: `Can you tell me about ${title}?` },
+              { role: 'agent', text: `I found ${title} in the catalog.` },
+            ],
+            slots: { [slot]: { value: title, source: 'customer' } },
+          },
+          provider,
+        });
+
+        expect(result).toMatchObject({
+          outcome: 'ANSWERED',
+          slots: { [slot]: { value: title } },
+        });
+        expect(result.reply).toContain(title);
+        expect(result.reply).toContain(price);
+        expect(result.shownFactIds).toHaveLength(2);
+        expect(result.tools.map(({ name, code }) => [name, code])).toEqual([
+          ['search_catalog', undefined],
+          ['list_offers', undefined],
+          ['get_quote', undefined],
+          ['get_quote', 'DUPLICATE_CALL'],
+        ]);
+        expect(provider.calls).toHaveLength(4);
+      });
+    },
+  );
+});
+
+describe('sales packs on a tenant price list', () => {
+  it.each([
+    {
+      pack: CONSTRUCTION_MATERIALS_PACK,
+      slot: 'material',
+      title: 'M500 Cement Bag',
+      price: '18',
+    },
+    {
+      pack: WHOLESALE_PACK,
+      slot: 'product',
+      title: 'Black Tea Carton',
+      price: '64',
+    },
+    {
+      pack: LOGISTICS_PACK,
+      slot: 'freight_service',
+      title: 'Standard Pallet Handling',
+      price: '20',
+    },
+    {
+      pack: AUTO_PARTS_PACK,
+      slot: 'part',
+      title: 'Cabin Filter for Chevrolet Cobalt 2022',
+      price: '16',
+    },
+  ])(
+    'quotes the verified catalog unit for $pack.key',
+    async ({ pack, slot, title, price }) => {
+      const sku = 'TEST-001';
+      const tenantId = await tenantWithList(
+        pack.key,
+        `SKU,Product,Price,Currency,Stock\n${sku},${title},${price},USD,24`,
+        { pricingBasis: 'PER_UNIT' },
+      );
+      await runWithTenant(tenantId, async () => {
+        const now = new Date('2026-03-02T10:00:00Z');
+        const connector = connectorAt(tenantId, now);
+        const [item] = await connector.searchItems({ title: sku });
+        const [offer] = await connector.getOffers(item!.id);
+        const { result } = await runTurn({
+          pack,
+          text: `What's your listed catalog price for ${sku}?`,
+          connector,
+          now,
+          scope: { tenantId, conversationId: 'conversation-eval' },
+          input: { conversationLocale: 'en' },
+          provider: new ScriptedLlmProvider([
+            extraction({ [slot]: sku }, 'price', 'en', 'Latn', pack),
+            {
+              kind: 'tools',
+              toolCalls: [{ name: 'list_offers', input: { itemId: item!.id } }],
+            },
+            {
+              kind: 'tools',
+              toolCalls: [{ name: 'get_quote', input: { offerId: offer!.id } }],
+            },
+            { kind: 'tools', text: '{{F1}} costs {{F5}} per listed unit.' },
+          ]),
+        });
+        expect(result.outcome).toBe('ANSWERED');
+        expect(result.reply).toContain(title);
+        expect(result.facts).toContainEqual(
+          expect.objectContaining({
+            value: expect.objectContaining({
+              kind: 'price',
+              confirmedQuote: true,
+              money: { amount: price, currency: 'USD' },
+              pricingBasis: 'PER_UNIT',
+            }),
+            provenance: expect.objectContaining({
+              tenantId,
+              tool: 'get_quote',
+            }),
+          }),
+        );
+      });
+    },
+  );
+});
+
+it('checks stock on a dated rental offer without making a reservation', async () => {
+  const tenantId = await tenantWithList(
+    EVENT_RENTAL_PACK.key,
+    'SKU,Product,Price,Currency,Date,Stock\nCHAIR-14,Folding Chair,4,USD,2026-03-14,30',
+    { pricingBasis: 'PER_UNIT' },
+  );
+  await runWithTenant(tenantId, async () => {
+    const now = new Date('2026-03-02T10:00:00Z');
+    const connector = connectorAt(tenantId, now);
+    const [item] = await connector.searchItems({ title: 'folding chair' });
+    const [offer] = await connector.getOffers(item!.id);
+    expect(offer?.startsAt).toBe('2026-03-14T00:00:00+05:00');
+    const { result } = await runTurn({
+      pack: EVENT_RENTAL_PACK,
+      text: 'Are folding chairs available on March 14, 2026?',
+      connector,
+      now,
+      scope: { tenantId, conversationId: 'conversation-eval' },
+      input: { conversationLocale: 'en' },
+      provider: new ScriptedLlmProvider([
+        extraction(
+          { equipment: 'folding chair', event_date: '2026-03-14' },
+          'availability',
+          'en',
+          'Latn',
+          EVENT_RENTAL_PACK,
+        ),
+        {
+          kind: 'tools',
+          toolCalls: [{ name: 'list_offers', input: { itemId: item!.id } }],
+        },
+        {
+          kind: 'tools',
+          toolCalls: [
+            { name: 'check_availability', input: { offerId: offer!.id } },
+          ],
+        },
+        { kind: 'tools', text: '{{F1}} on {{F5}}: {{F6}}.' },
+      ]),
+    });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.reply).toContain('Folding Chair');
+    expect(result.facts).toContainEqual(
+      expect.objectContaining({
+        value: { kind: 'datetime', iso: '2026-03-14T00:00:00+05:00' },
+        provenance: expect.objectContaining({ offerId: offer!.id }),
+      }),
+    );
+    expect(result.facts).toContainEqual(
+      expect.objectContaining({
+        value: { kind: 'availability', status: 'AVAILABLE' },
+        provenance: expect.objectContaining({
+          tool: 'check_availability',
+          tenantId,
+          offerId: offer!.id,
+          live: true,
+        }),
+      }),
+    );
+    const stale = connectorAt(tenantId, new Date('2026-03-06T10:00:00Z'));
+    expect(
+      await stale.checkAvailability(offer!.id, { offerId: offer!.id }),
+    ).toMatchObject({ status: 'UNKNOWN' });
+  });
+});
 
 describe('furniture pack on a tenant price list', () => {
   it('quotes uploaded per-unit prices, checks stock, and rejects stale prices', async () => {

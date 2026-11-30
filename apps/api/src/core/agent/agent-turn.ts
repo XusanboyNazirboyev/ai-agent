@@ -69,6 +69,8 @@ import {
   responseUserMessage,
   schedulingSystemPrompt,
   schedulingUserMessage,
+  type AttachmentContext,
+  withAttachmentContext,
   type HistoryEntry,
 } from './prompts.js';
 import type { SafetyOutcome } from './safety.js';
@@ -116,6 +118,8 @@ import { verifiedQuoteDraft } from './verified-answer.js';
 export interface AgentTurnInput {
   readonly turnKey: string;
   readonly customerText: string;
+  /** An observation of the attached video, separate from what the customer wrote. */
+  readonly attachment?: AttachmentContext;
   readonly history: readonly HistoryEntry[];
   readonly slots: SlotState;
   readonly conversationLocale?: LocaleId;
@@ -252,6 +256,7 @@ const CONVERSATIONAL_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'small_talk',
   'catalog_overview',
   'language_question',
+  'attachment_question',
 ]);
 
 /**
@@ -268,6 +273,7 @@ const COMMENT_REPLY_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'capabilities',
   'catalog_overview',
   'regulated_info',
+  'attachment_question',
 ]);
 
 /** ADR 060: intents a knowledge turn cannot answer (commercial facts). */
@@ -299,6 +305,7 @@ const SWITCH_CONTENT_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'availability',
   'booking_interest',
   'capabilities',
+  'attachment_question',
 ]);
 
 /** How many catalog titles a "what do you have?" answer lists at most. */
@@ -572,6 +579,17 @@ export async function runAgentTurn(
           ...extra,
         });
 
+  // Video contents do not create a customer request when no text was sent.
+  if (!fromComment && input.attachment && input.customerText.trim() === '') {
+    const templates = locale().templates;
+    return build(
+      input.attachment.observation?.trim()
+        ? templates.videoAskQuestion
+        : templates.videoUnavailable,
+      'CLARIFICATION_REQUIRED',
+    );
+  }
+
   // ADR 042: an unreadable voice note is never a customer message. Without
   // other text it is answered by code: ask to type, or after repeated
   // failures a person (core/speech decideVoice); no model call.
@@ -673,22 +691,29 @@ export async function runAgentTurn(
   let proposed: Record<string, string | null> = { ...deterministic };
   stopwatch.gatesDone();
   try {
-    const { schema, jsonSchema } = extractionSchema(pack);
+    const attachmentAvailable = Boolean(input.attachment?.observation?.trim());
+    const { schema, jsonSchema } = extractionSchema(pack, attachmentAvailable);
+    const prompt = withAttachmentContext(
+      {
+        system: extractionSystemPrompt(
+          pack,
+          locales.all(),
+          attachmentAvailable,
+        ),
+        user: extractionUserMessage(
+          input.history,
+          input.customerText,
+          storyOrigin(input),
+        ),
+      },
+      input.attachment,
+    );
     const result = await stopwatch.time('extract', () =>
       llm.structured({
         tier: 'FAST',
         purpose: 'extract',
-        system: extractionSystemPrompt(pack, locales.all()),
-        messages: [
-          {
-            role: 'user',
-            text: extractionUserMessage(
-              input.history,
-              input.customerText,
-              storyOrigin(input),
-            ),
-          },
-        ],
+        system: prompt.system,
+        messages: [{ role: 'user', text: prompt.user }],
         schemaName: 'turn_extraction',
         schema,
         jsonSchema,
@@ -760,13 +785,36 @@ export async function runAgentTurn(
     extractionFailure = error.code;
     return handover('LLM_UNAVAILABLE', { llmFailure: error.code });
   }
+  // A whole-message catalog request must not inherit an item the model saw
+  // in history. Use the same locale examples that guide extraction.
+  const overviewPhrase = (text: string): string =>
+    normalizeForMatching(text).replace(/[.!?…\s]+$/u, '');
+  const catalogPhrase = overviewPhrase(input.customerText);
+  if (
+    locales
+      .all()
+      .some(
+        ({ id, intentExamples }) =>
+          input.supportedLocales.includes(id) &&
+          intentExamples?.catalog_overview?.some(
+            (example) => overviewPhrase(example) === catalogPhrase,
+          ),
+      )
+  ) {
+    intent = 'catalog_overview';
+    proposed = {};
+  }
   if (
     fromComment &&
     (intent === undefined || !COMMENT_REPLY_INTENTS.has(intent))
   )
     return noReply();
   const before = slots;
-  const merged = mergeSlots(pack, slots, proposed);
+  const merged = mergeSlots(
+    pack,
+    slots,
+    intent === 'attachment_question' ? {} : proposed,
+  );
   slots = merged.state;
   // ADR 072: did this message give any slot (new or changed)?
   const gaveSlot = Object.entries(slots).some(
@@ -778,6 +826,7 @@ export async function runAgentTurn(
   const schedulingTurn =
     !fromComment &&
     intent !== 'regulated_info' &&
+    intent !== 'catalog_overview' &&
     tools?.available().includes('find_slots') === true &&
     (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
@@ -889,7 +938,8 @@ export async function runAgentTurn(
 
   // Business action: started by a trigger intent or continued while its
   // fields are being collected. Questions and the proposal are code-rendered.
-  const actionContext = fromComment ? undefined : input.action;
+  const actionContext =
+    fromComment || intent === 'attachment_question' ? undefined : input.action;
   const candidate = actionContext?.available.find(
     (entry) =>
       !schedulingTurn &&
@@ -953,16 +1003,15 @@ export async function runAgentTurn(
       | 'capabilities'
       | 'frustration'
       | 'out_of_scope'
-      | 'language_question';
+      | 'language_question'
+      | 'attachment_question';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
     try {
       stopwatch.countRound();
-      const reply = await stopwatch.time('respond', () =>
-        llm.withTools({
-          tier: 'FAST',
-          purpose: 'respond',
+      const prompt = withAttachmentContext(
+        {
           system: conversationalSystemPrompt(
             pack,
             locale(),
@@ -970,16 +1019,20 @@ export async function runAgentTurn(
             input.businessProfile,
             input.ownerRules,
           ),
-          messages: [
-            {
-              role: 'user',
-              text: smallTalkUserMessage(
-                input.history,
-                input.customerText,
-                storyOrigin(input),
-              ),
-            },
-          ],
+          user: smallTalkUserMessage(
+            input.history,
+            input.customerText,
+            storyOrigin(input),
+          ),
+        },
+        input.attachment,
+      );
+      const reply = await stopwatch.time('respond', () =>
+        llm.withTools({
+          tier: 'FAST',
+          purpose: 'respond',
+          system: prompt.system,
+          messages: [{ role: 'user', text: prompt.user }],
           tools: [],
           maxOutputTokens: deps.maxOutputTokens.respond,
         }),
@@ -997,13 +1050,15 @@ export async function runAgentTurn(
   };
   const guard = (text: string): ReturnType<typeof checkDraft> =>
     stopwatch.timeSync('guardrail', () => {
-      facts.addClockIfReferenced(text, now(), deps.scope);
-      facts.addProfileIfReferenced(
-        text,
-        input.businessProfile,
-        deps.scope,
-        now(),
-      );
+      if (intent !== 'attachment_question') {
+        facts.addClockIfReferenced(text, now(), deps.scope);
+        facts.addProfileIfReferenced(
+          text,
+          input.businessProfile,
+          deps.scope,
+          now(),
+        );
+      }
       return checkDraft(text, {
         facts,
         locale: locale(),
@@ -1030,6 +1085,17 @@ export async function runAgentTurn(
       });
     });
 
+  if (intent === 'attachment_question') {
+    const reply = await conversationalReply({
+      kind: 'attachment_question',
+      convey: '',
+      ask: '',
+    });
+    return reply
+      ? finish(reply, 'ANSWERED')
+      : finish(locale().templates.videoAskQuestion, 'CLARIFICATION_REQUIRED');
+  }
+
   // Catalog titles as fact references rendered by code (AUD-10): a title
   // that states a price or availability is left out.
   const titleLines = (items: readonly CatalogItem[], max: number): string[] =>
@@ -1046,26 +1112,33 @@ export async function runAgentTurn(
       return fact ? [`• {{${fact.id}}}`] : [];
     });
   // ADR 073: the catalog without a filter, as a guarded list between a lead
-  // and a closing line. Undefined when the catalog cannot be listed or the
-  // guardrail refuses it; the caller then keeps its previous behaviour.
+  // and a closing line. An empty list and a failed read need different replies.
   const catalogList = async (
     lead: readonly string[],
     close: readonly string[],
-  ): Promise<{ text: string; references: string[] } | undefined> => {
+  ): Promise<
+    | { kind: 'listed'; text: string; references: string[] }
+    | { kind: 'empty' | 'unavailable' }
+  > => {
     if (!tools || !tools.available().includes('search_catalog'))
-      return undefined;
+      return { kind: 'unavailable' };
     const listed = await stopwatch.time('search', () =>
       tools.browseCatalog(Math.max(pack.maxOptionsShown, OVERVIEW_LIMIT)),
     );
-    if (!listed.ok) return undefined;
+    if (!listed.ok) return { kind: 'unavailable' };
+    if (listed.items.length === 0) return { kind: 'empty' };
     const lines = titleLines(listed.items, OVERVIEW_LIMIT);
-    if (lines.length === 0) return undefined;
+    if (lines.length === 0) return { kind: 'unavailable' };
     const checked = guard(
       [...lead, ...lines, ...close].filter((line) => line).join('\n'),
     );
     return checked.rendered
-      ? { text: checked.rendered, references: [...(checked.references ?? [])] }
-      : undefined;
+      ? {
+          kind: 'listed',
+          text: checked.rendered,
+          references: [...(checked.references ?? [])],
+        }
+      : { kind: 'unavailable' };
   };
 
   // ADR 073: "which languages do you speak / can I write in X" is answered
@@ -1182,7 +1255,7 @@ export async function runAgentTurn(
     !namedItem &&
     !regulated &&
     !schedulingTurn &&
-    !knowledgeTurn
+    (!knowledgeTurn || intent === 'catalog_overview')
   ) {
     const unsureLanguage = languageStop(
       decideBeforeFacts(
@@ -1200,11 +1273,19 @@ export async function runAgentTurn(
       [locale().templates.catalogIntro],
       [next?.questions[localeId] ?? locale().templates.anythingElse],
     );
-    if (listed)
+    if (listed.kind === 'listed')
       return finish(listed.text, 'ANSWERED', {
         askedSlot: next?.key,
         shownFactIds: listed.references,
       });
+    if (intent === 'catalog_overview') {
+      const templates = locale().templates;
+      const notice =
+        listed.kind === 'empty'
+          ? templates.catalogEmpty
+          : templates.catalogUnavailable;
+      return finish(`${notice} ${templates.offerOperator}`, 'NO_RESULTS');
+    }
   }
 
   const missing =
@@ -1385,7 +1466,7 @@ export async function runAgentTurn(
             locale().templates.offerOperator,
           ],
         );
-    if (alternatives)
+    if (alternatives?.kind === 'listed')
       return finish(alternatives.text, 'NO_RESULTS', {
         askedSlot: NO_RESULTS_MARK,
         shownFactIds: alternatives.references,
@@ -1459,25 +1540,37 @@ export async function runAgentTurn(
         input.businessProfile,
         input.ownerRules,
       );
-  const draft = await respond(deps, tools!, stopwatch, {
-    system: systemPrompt,
-    user: schedulingTurn
-      ? schedulingUserMessage({
-          history: input.history,
-          latest: input.customerText,
-          origin: storyOrigin(input),
-          schedulingContext: search.summary,
-        })
-      : responseUserMessage({
-          history: input.history,
-          latest: input.customerText,
-          origin: storyOrigin(input),
-          slots,
-          searchResults: search.summary,
-          nextQuestion,
-          today,
-        }),
-  });
+  const replyPrompt = withAttachmentContext(
+    {
+      system: systemPrompt,
+      user: schedulingTurn
+        ? schedulingUserMessage({
+            history: input.history,
+            latest: input.customerText,
+            origin: storyOrigin(input),
+            schedulingContext: search.summary,
+          })
+        : responseUserMessage({
+            history: input.history,
+            latest: input.customerText,
+            origin: storyOrigin(input),
+            slots,
+            searchResults: search.summary,
+            nextQuestion,
+            today,
+          }),
+    },
+    schedulingTurn ? undefined : input.attachment,
+  );
+  const draft = await respond(
+    deps,
+    tools!,
+    stopwatch,
+    replyPrompt,
+    intent === 'price'
+      ? (): string | undefined => verifiedQuoteDraft(facts.list())
+      : undefined,
+  );
   // ADR 046: a tool prepared a booking, cancellation or move. Code asks the
   // customer to confirm it (D4); the model's own wording is dropped.
   const change = tools!.schedulingChange;
@@ -1539,7 +1632,7 @@ export async function runAgentTurn(
         // A price that is not live needs a tool call (get_quote), so this retry
         // keeps the tools; the same rounds, budget and guardrail apply.
         const again = await respond(deps, tools, stopwatch, {
-          system: systemPrompt,
+          system: replyPrompt.system,
           messages: correction,
         });
         if (again.kind === 'budget')
@@ -1563,7 +1656,7 @@ export async function runAgentTurn(
           llm.withTools({
             tier: 'STRONG',
             purpose: 'respond',
-            system: systemPrompt,
+            system: replyPrompt.system,
             messages: correction,
             tools: [],
             maxOutputTokens: deps.maxOutputTokens.respond,
@@ -1720,9 +1813,10 @@ async function respond(
     | { user: string; messages?: undefined }
     | { messages: readonly LlmMessage[]; user?: undefined }
   ),
+  verifiedPrice?: () => string | undefined,
 ): Promise<Draft> {
   return stopwatch.time('respond', () =>
-    respondLoop(deps, tools, stopwatch, prompt),
+    respondLoop(deps, tools, stopwatch, prompt, verifiedPrice),
   );
 }
 
@@ -1734,6 +1828,7 @@ async function respondLoop(
     | { user: string; messages?: undefined }
     | { messages: readonly LlmMessage[]; user?: undefined }
   ),
+  verifiedPrice?: () => string | undefined,
 ): Promise<Draft> {
   const messages: LlmMessage[] = prompt.messages
     ? [...prompt.messages]
@@ -1767,11 +1862,13 @@ async function respondLoop(
       deps.llm.budget.beginToolRound();
       messages.push(assistant);
       const results = [];
+      let onlyDuplicates = true;
       for (const call of result.toolCalls) {
         stopwatch.countToolExecution();
         const outcome = await stopwatch.time('respondTool', () =>
           tools.run(call.name, call.input),
         );
+        onlyDuplicates &&= !outcome.ok && outcome.code === 'DUPLICATE_CALL';
         results.push({
           toolCallId: call.id,
           content: outcome.summary,
@@ -1782,6 +1879,10 @@ async function respondLoop(
       // A prepared scheduling change ends the turn: code asks for confirmation.
       if (tools.schedulingChange)
         return { kind: 'draft', text: '', messages: [...messages] };
+      // Repeating completed tools cannot improve an already verified price.
+      const verified = onlyDuplicates ? verifiedPrice?.() : undefined;
+      if (verified)
+        return { kind: 'draft', text: verified, messages: [...messages] };
     }
   } catch (error: unknown) {
     if (error instanceof BudgetExhaustedError) return { kind: 'budget' };

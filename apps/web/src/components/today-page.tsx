@@ -17,7 +17,7 @@ import {
 } from '@/lib/today';
 import { useShell } from './app-shell';
 import { MyTasksCard } from './lead-tasks';
-import { SetupGuide } from './setup-guide';
+import { SetupChannelLinks, SetupGuide } from './setup-guide';
 import { Badge, type Tone } from './ui/badge';
 import { buttonClass } from './ui/button';
 import { Icon } from './ui/icons';
@@ -51,16 +51,19 @@ export function TodayPage(): ReactNode {
   const summary = useQuery({ ...todayQuery, refetchInterval: 30_000 });
   const channels = useQuery(channelsQuery);
 
-  const light: AssistantLight | null = channels.data
-    ? assistantLight(channels.data.items)
-    : null;
-  const [welcome, setWelcome] = useState(false);
+  const liveChannels = channels.data?.items.filter(
+    (account) => !account.isTestAccount,
+  );
+  const light = liveChannels ? assistantLight(liveChannels) : null;
+  const [welcome, setWelcome] = useState<boolean | null>(null);
   useEffect(() => {
     setWelcome(
       new URLSearchParams(window.location.search).get('welcome') === '1',
     );
   }, []);
   const today = summary.data;
+  const checklist = today?.checklist;
+  const guided = welcome === true || checklist?.selfSignup === true;
   const name = operator.displayName.split(' ')[0] ?? operator.displayName;
   const part = greetingPart(hourIn(new Date(), timeZone));
   const waiting = today?.waiting.total ?? 0;
@@ -90,6 +93,16 @@ export function TodayPage(): ReactNode {
           <p role="alert" className="text-sm text-danger-fg">
             {t(errorKey(summary.error))}
           </p>
+        ) : null}
+
+        {checklist && light && guided ? (
+          <SetupGuide
+            key={operator.id}
+            operatorId={operator.id}
+            checklist={checklist}
+            light={light}
+            welcome={welcome === true}
+          />
         ) : null}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -127,16 +140,8 @@ export function TodayPage(): ReactNode {
           <SkeletonRows rows={1} />
         ) : null}
 
-        {today?.checklist && light ? (
-          <SetupGuide
-            checklist={today.checklist}
-            light={light}
-            welcome={welcome}
-          />
-        ) : null}
-
-        {today?.checklist && light ? (
-          <SetupCard checklist={today.checklist} light={light} />
+        {checklist && light && welcome !== null && !guided ? (
+          <SetupCard checklist={checklist} light={light} />
         ) : null}
       </div>
     </div>
@@ -215,14 +220,9 @@ function AssistantCard(props: {
           </p>
         </div>
       </div>
-      {props.manager ? (
-        <Link
-          href={light === 'none' ? '/channels/telegram' : '/agent'}
-          className={`${buttonClass('secondary')} shrink-0`}
-        >
-          {light === 'none'
-            ? t('today.assistant.connect')
-            : t('today.assistant.manage')}
+      {props.manager && light !== 'none' ? (
+        <Link href="/agent" className={`${buttonClass('secondary')} shrink-0`}>
+          {t('today.assistant.manage')}
         </Link>
       ) : null}
     </section>
@@ -299,6 +299,8 @@ function SetupCard(props: {
               <span className="text-sm text-success-fg">
                 {t('today.setup.done')}
               </span>
+            ) : item.key === 'channel' ? (
+              <SetupChannelLinks />
             ) : (
               <Link
                 href={item.href}

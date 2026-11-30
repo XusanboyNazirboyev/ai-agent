@@ -9,11 +9,12 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import { useI18n } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
-import { NAV, navHref, visibleNav, type NavKey } from '@/lib/nav';
+import { NAV, NAV_GROUPS, navHref, visibleNav, type NavKey } from '@/lib/nav';
 import { PAGE_PREFETCH } from '@/lib/page-prefetch';
 import { waitingCountQuery } from '@/lib/queries';
 import {
@@ -42,6 +43,7 @@ import { useToast } from './ui/toast';
 interface ShellValue {
   operator: { id: string; displayName: string; role: Role };
   timeZone: string | undefined;
+  packKey?: string;
   waitingCount: number;
   connection: ConnectionState;
   /** Menu items with a release note not opened yet (owner 2026-11-25). */
@@ -66,6 +68,27 @@ export const PRIMARY: NavKey[] = ['today', 'inbox', 'crm'];
  * (the CRM report and calls, 2026-11-24): others get the access screen.
  */
 const MANAGER_PATHS = ['/analytics', '/calls'];
+
+// Keep the top-level section in the header while naming the open subpage.
+const PAGE_LABELS: Partial<Record<string, string>> = {
+  '/agent/knowledge': 'agent.tab.knowledge',
+  '/agent/rules': 'agent.tab.rules',
+  '/agent/prices': 'agent.tab.prices',
+  '/agent/test': 'agent.tab.test',
+  '/leads': 'crm.tab.leads',
+  '/tasks': 'crm.tab.tasks',
+  '/calls': 'crm.tab.calls',
+  '/analytics': 'crm.tab.report',
+  '/channels/telegram': 'channels.tab.telegram',
+  '/channels/instagram': 'channels.tab.instagram',
+  '/channels/facebook': 'channels.tab.facebook',
+  '/channels/whatsapp': 'channels.tab.whatsapp',
+  '/channels/webchat': 'channels.tab.webchat',
+  '/settings/crm': 'settings.section.crm',
+  '/settings/pipeline': 'settings.section.pipeline',
+  '/settings/team': 'settings.section.team',
+  '/settings/security': 'settings.section.security',
+};
 
 /** Numerals and a plus sign: the same in every language. */
 const COUNT_CAP_LABEL = '99+';
@@ -112,10 +135,11 @@ function NavLink(props: {
   count?: number;
   /** A release note for this place is not opened yet. */
   fresh?: boolean;
-  layout: 'rail' | 'bar';
+  layout: 'rail' | 'sidebar' | 'bar';
   /** Starts the page's reads when the pointer or focus arrives (2026-11-24). */
   onIntent?: () => void;
 }): ReactNode {
+  const wide = props.layout === 'sidebar';
   return (
     <Link
       href={props.href}
@@ -126,16 +150,25 @@ function NavLink(props: {
       onFocus={props.onIntent}
       onTouchStart={props.onIntent}
       aria-current={props.active ? 'page' : undefined}
+      title={wide ? props.label : undefined}
       className={`group flex min-w-0 flex-col items-center rounded-xl px-0.5 text-center text-[0.6875rem] leading-tight font-medium ${
-        props.layout === 'rail' ? 'w-full gap-1 py-1.5' : 'flex-1 gap-0.5 py-1'
-      } ${props.active ? 'text-fg' : 'text-muted hover:text-fg'}`}
+        props.layout === 'bar' ? 'flex-1 gap-0.5 py-1' : 'w-full gap-1 py-1.5'
+      } ${props.active ? 'text-fg' : 'text-muted hover:text-fg'} ${
+        wide
+          ? `xl:min-h-10 xl:flex-row xl:gap-2 xl:rounded-lg xl:px-2 xl:py-1 xl:text-left xl:text-sm ${
+              props.active
+                ? 'xl:bg-primary-soft xl:text-primary-fg'
+                : 'xl:hover:bg-surface-2'
+            }`
+          : ''
+      }`}
     >
       <span
-        className={`relative grid h-7 w-11 place-items-center rounded-full transition-colors ${
+        className={`relative grid h-7 w-11 shrink-0 place-items-center rounded-full transition-colors ${
           props.active
             ? 'bg-primary-soft text-primary-fg'
             : 'group-hover:bg-surface-2'
-        }`}
+        } ${wide ? 'xl:w-9 xl:bg-transparent xl:group-hover:bg-transparent' : ''}`}
       >
         <Icon name={props.icon} className="h-5 w-5" />
         {props.count ? (
@@ -149,7 +182,15 @@ function NavLink(props: {
           <FreshDot />
         ) : null}
       </span>
-      <span className="max-w-full break-words">{props.label}</span>
+      <span
+        className={
+          wide
+            ? 'min-w-0 max-w-full break-words xl:truncate'
+            : 'max-w-full break-words'
+        }
+      >
+        {props.label}
+      </span>
     </Link>
   );
 }
@@ -161,6 +202,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const params = useSearchParams();
   const queryClient = useQueryClient();
   const { sound } = usePreferences();
+  const [railCollapsed, setRailCollapsed] = useState(false);
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
@@ -238,6 +280,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const currentKey = navKeyOf(pathname);
   const current = NAV.find((item) => item.key === currentKey);
   const onMore = pathname.startsWith('/more');
+  const pageLabel = PAGE_LABELS[pathname];
   const title = onMore
     ? t('nav.more')
     : current
@@ -281,10 +324,13 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   }
   const operator = me.data.operator;
   const allowed = visibleNav(operator.role);
+  const desktopItems = NAV.filter((item) => allowed.includes(item.key));
+  const railAction = t(railCollapsed ? 'nav.expand' : 'nav.collapse');
   const conversationOpen = pathname.startsWith('/inbox') && params.has('c');
   const value: ShellValue = {
     operator,
     timeZone: me.data.tenant?.timezone,
+    packKey: me.data.tenant?.packKey,
     waitingCount,
     connection,
     freshNav: updates.freshNav,
@@ -307,35 +353,84 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
         </a>
         <nav
           aria-label={t('nav.label')}
-          className="hidden w-[4.5rem] shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-line bg-surface px-0.5 py-2 md:flex"
+          className={`hidden w-[4.5rem] shrink-0 flex-col gap-2 overflow-y-auto border-r border-line bg-surface px-0.5 py-2 md:flex ${
+            railCollapsed ? '' : 'xl:w-52 xl:px-3'
+          }`}
         >
-          <span className="mb-2 grid h-9 w-full place-items-center">
-            <BrandMark className="h-8 w-9" />
-          </span>
-          {visibleNav(operator.role).map((key) => {
-            const item = NAV.find((i) => i.key === key)!;
-            return (
-              <NavLink
-                key={item.key}
-                layout="rail"
-                href={navHref(item)}
-                icon={item.icon}
-                label={t(`nav.${item.key}`)}
-                active={current?.key === item.key}
-                count={item.key === 'inbox' ? waitingCount : undefined}
-                fresh={updates.freshNav.includes(item.key)}
-                onIntent={() => warmNav(item)}
+          <div
+            className={`mb-2 flex w-full flex-col items-center justify-center gap-2 ${
+              railCollapsed ? '' : 'xl:flex-row xl:justify-between xl:px-0.5'
+            }`}
+          >
+            <span className="flex h-9 min-w-0 items-center gap-2">
+              <BrandMark className="h-8 w-9 shrink-0" />
+              {railCollapsed ? null : (
+                <span className="hidden truncate text-lg font-semibold tracking-tight xl:block">
+                  {t('app.brand')}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              aria-expanded={!railCollapsed}
+              aria-label={railAction}
+              title={railAction}
+              onClick={() => setRailCollapsed((collapsed) => !collapsed)}
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg xl:grid"
+            >
+              <Icon
+                name={railCollapsed ? 'chevronRight' : 'chevronLeft'}
+                className="h-4 w-4"
               />
-            );
-          })}
+            </button>
+          </div>
+          {NAV_GROUPS.map((group) => (
+            <div
+              key={group}
+              role="group"
+              aria-label={t(`nav.group.${group}`)}
+              className={`flex flex-col gap-2 ${group === 'manage' ? 'border-t border-line pt-2' : ''}`}
+            >
+              {railCollapsed ? null : (
+                <p
+                  aria-hidden="true"
+                  className="hidden px-2 text-xs font-semibold text-muted xl:block"
+                >
+                  {t(`nav.group.${group}`)}
+                </p>
+              )}
+              {desktopItems
+                .filter((item) => item.group === group)
+                .map((item) => (
+                  <NavLink
+                    key={item.key}
+                    layout={railCollapsed ? 'rail' : 'sidebar'}
+                    href={navHref(item)}
+                    icon={item.icon}
+                    label={t(`nav.${item.key}`)}
+                    active={current?.key === item.key}
+                    count={item.key === 'inbox' ? waitingCount : undefined}
+                    fresh={updates.freshNav.includes(item.key)}
+                    onIntent={() => warmNav(item)}
+                  />
+                ))}
+            </div>
+          ))}
         </nav>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <BrandMark className="h-7 w-8 shrink-0 md:hidden" />
-              <h1 className="truncate text-lg font-semibold tracking-tight">
-                {title}
-              </h1>
+          <header className="relative flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
+            <div className="flex min-w-0 items-center gap-1.5 min-[360px]:gap-2.5">
+              <BrandMark className="hidden h-7 w-8 shrink-0 min-[360px]:block md:hidden" />
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-semibold tracking-tight xl:text-xl">
+                  {title}
+                </h1>
+                {pageLabel ? (
+                  <p className="hidden truncate text-xs text-muted xl:block">
+                    {t(pageLabel)}
+                  </p>
+                ) : null}
+              </div>
               <span
                 data-testid="connection"
                 data-state={connection}
@@ -369,7 +464,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
               <LocaleSwitcher compact />
               <UserMenu
                 name={operator.displayName}
-                role={operator.role}
+                roleLabel={t(`role.${operator.role}`)}
                 onLogout={() => void logout()}
               />
             </div>

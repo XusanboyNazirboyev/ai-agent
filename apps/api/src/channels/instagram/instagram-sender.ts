@@ -91,6 +91,16 @@ export class InstagramSender {
     );
   }
 
+  async videoUrl(
+    tenantId: string,
+    channelAccountId: string,
+    mediaId: string,
+  ): Promise<string | undefined> {
+    const { credential } = await this.account(tenantId, channelAccountId);
+    if (credential.kind !== 'unified') return undefined;
+    return this.graph.unifiedVideoUrl(credential.token, mediaId);
+  }
+
   async sendText(
     tenantId: string,
     channelAccountId: string,

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { feedHref, type FeedItem } from '@/lib/notification-feed';
-import type { Role } from '@/lib/types';
 import { NotificationControl } from './notification-control';
 import { Avatar } from './ui/avatar';
 import { Icon, type IconName } from './ui/icons';
@@ -18,7 +17,11 @@ function effectiveDark(theme: 'system' | 'light' | 'dark'): boolean {
 }
 
 /** Owner 2026-11-23: one tap between light and dark. */
-export function ThemeToggle(): ReactNode {
+export function ThemeToggle({
+  showOnMobile = false,
+}: {
+  showOnMobile?: boolean;
+}): ReactNode {
   const { t } = useI18n();
   const { theme, setTheme } = usePreferences();
   const [dark, setDark] = useState(false);
@@ -30,8 +33,7 @@ export function ThemeToggle(): ReactNode {
       aria-label={dark ? t('header.themeLight') : t('header.themeDark')}
       title={dark ? t('header.themeLight') : t('header.themeDark')}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
-      // On a phone the header is too narrow; Settings > General has the theme.
-      className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:grid"
+      className={`h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg ${showOnMobile ? 'grid' : 'hidden sm:grid'}`}
     >
       <Icon name={dark ? 'sun' : 'moon'} className="h-5 w-5" />
     </button>
@@ -44,7 +46,7 @@ export function ThemeToggle(): ReactNode {
  */
 export function UserMenu(props: {
   name: string;
-  role: Role;
+  roleLabel: string;
   onLogout: () => void;
 }): ReactNode {
   const { t } = useI18n();
@@ -86,7 +88,7 @@ export function UserMenu(props: {
           <span className="max-w-28 truncate text-sm font-semibold">
             {props.name}
           </span>
-          <span className="text-xs text-muted">{t(`role.${props.role}`)}</span>
+          <span className="text-xs text-muted">{props.roleLabel}</span>
         </span>
         <Icon
           name="chevronDown"
@@ -101,7 +103,7 @@ export function UserMenu(props: {
         >
           <div className="px-2 py-1.5">
             <p className="truncate text-sm font-semibold">{props.name}</p>
-            <p className="text-xs text-muted">{t(`role.${props.role}`)}</p>
+            <p className="text-xs text-muted">{props.roleLabel}</p>
           </div>
           <button
             type="button"
@@ -148,6 +150,7 @@ export function NotificationBell(props: {
   onOpen: (item: FeedItem, href: string) => void;
   onMarkAllRead: () => void;
   onClear: () => void;
+  desktopNotifications?: boolean;
 }): ReactNode {
   const { t, formatDateTime } = useI18n();
   const [open, setOpen] = useState(false);
@@ -171,7 +174,7 @@ export function NotificationBell(props: {
     };
   }, [open]);
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="sm:relative">
       <button
         type="button"
         data-testid="notification-bell"
@@ -198,7 +201,7 @@ export function NotificationBell(props: {
           role="dialog"
           aria-label={t('notify.bell')}
           data-testid="notification-panel"
-          className="absolute top-full right-0 z-30 mt-1 flex max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-line bg-surface shadow-card"
+          className="absolute inset-x-2 top-full z-30 mt-1 flex max-h-[70vh] flex-col rounded-xl border border-line bg-surface shadow-card sm:right-0 sm:left-auto sm:w-80"
         >
           <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
             <h2 className="text-sm font-semibold">{t('notify.bell')}</h2>
@@ -271,9 +274,11 @@ export function NotificationBell(props: {
               ))}
             </ul>
           )}
-          <div className="border-t border-line px-3 py-2">
-            <NotificationControl />
-          </div>
+          {props.desktopNotifications !== false ? (
+            <div className="border-t border-line px-3 py-2">
+              <NotificationControl />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

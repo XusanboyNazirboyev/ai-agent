@@ -33,3 +33,7 @@ Status: accepted for Phase 6A step 1 (backend). Sources: `docs/spec/10-frontend.
 | Firefox/WebKit | e2e runs Chromium only. |
 | Cluster-wide stream limit | The 5-streams-per-operator counter is per process. |
 | Canned replies | Static, per-locale catalog entries; tenant-editable templates belong to the Tenant Admin (Phase 10). |
+
+## 2026-11-28 amendment — sign out of other sessions
+
+Workspace security settings let the signed-in operator revoke their other sessions. The authenticated principal supplies the tenant, operator and current session IDs. A CSRF-protected request marks the operator's other unexpired sessions revoked and records the count in the same transaction. Normal tenant-scoped database access applies. The current session, other operators, and platform accounts are outside the update. The existing cookie protocol and session timeouts apply.

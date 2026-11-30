@@ -11,6 +11,8 @@ import {
 import type { AppEnvironment } from '../config/environment.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 
+export type ChannelModeRefusal = ModeRefusalCode | 'CHANNEL_INACTIVE';
+
 const MODES: AgentModeValue[] = ['OFF', 'SHADOW', 'LIVE'];
 
 /** Where an account's bot credentials come from (never the credentials). */
@@ -34,7 +36,7 @@ export interface ChannelAccountSummary {
   /** Why effectiveMode differs from agentMode (absent when it does not). */
   effectiveReason?: ModeRefusalCode;
   /** Why a mode cannot be selected right now (absent: it can). */
-  modeRefusals: Partial<Record<AgentModeValue, ModeRefusalCode>>;
+  modeRefusals: Partial<Record<AgentModeValue, ChannelModeRefusal>>;
   isTestAccount: boolean;
   credentialSource: CredentialSource;
   credentialsConfigured: boolean;
@@ -116,6 +118,15 @@ export function credentialSource(
   return served === row.id && token ? 'environment' : 'none';
 }
 
+export function channelModeRefusal(
+  mode: AgentModeValue,
+  policy: AgentModePolicy,
+  account: Pick<ChannelRow, 'status' | 'isTestAccount'>,
+): ChannelModeRefusal | undefined {
+  if (mode !== 'OFF' && account.status !== 'ACTIVE') return 'CHANNEL_INACTIVE';
+  return modeRefusalCode(mode, policy, account);
+}
+
 export function summarizeChannel(
   row: ChannelRow,
   policy: AgentModePolicy,
@@ -125,17 +136,18 @@ export function summarizeChannel(
 ): ChannelAccountSummary {
   const modeRefusals: ChannelAccountSummary['modeRefusals'] = {};
   for (const mode of MODES) {
-    const code = modeRefusalCode(mode, policy, row);
+    const code = channelModeRefusal(mode, policy, row);
     if (code) modeRefusals[mode] = code;
   }
-  const effective = effectiveAgentModeWithReason(row.agentMode, policy, row);
+  const agentMode = row.status === 'ACTIVE' ? row.agentMode : 'OFF';
+  const effective = effectiveAgentModeWithReason(agentMode, policy, row);
   const business = isBusinessAccountKey(row.externalAccountId ?? '');
   return {
     id: row.id,
     channelType: row.channelType,
     displayName: row.displayName,
     status: row.status,
-    agentMode: row.agentMode,
+    agentMode,
     effectiveMode: effective.mode,
     ...(effective.reason ? { effectiveReason: effective.reason } : {}),
     modeRefusals,

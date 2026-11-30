@@ -103,7 +103,14 @@ test('an admin connects a Telegram bot with its token, enables it, checks it, se
   const card = page
     .getByTestId('channel-account')
     .filter({ hasText: `@${USERNAME}` });
-  await expect(card).toContainText('Active');
+  await expect(card).toContainText('Channel connected');
+  await expect(card.getByTestId('channel-assistant-mode')).toHaveAttribute(
+    'data-mode',
+    'OFF',
+  );
+  await expect(
+    card.getByRole('link', { name: 'Open assistant settings' }),
+  ).toHaveAttribute('href', '/agent');
   await expect(card.getByTestId('webhook-url')).toContainText(
     'https://e2e.example.test/webhooks/telegram/',
   );

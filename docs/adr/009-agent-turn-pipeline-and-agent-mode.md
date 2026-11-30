@@ -65,3 +65,11 @@ The worst-case reservation uses the tier the prompt falls in, at the highest inp
 - Re-running after a crash bills the provider again. This is bounded by the per-turn and per-conversation budgets.
 - Shadow mode gives real-traffic drafts for review without customer exposure. It is the intended first step on a real channel.
 - LIVE stays blocked outside development until Phase 5 provides the notifier. This ADR is then superseded in that one point.
+
+## 2026-11-28 amendment — OFF receives messages without replying
+
+The first public onboarding walkthrough revealed that the regular Telegram bot sent its old Phase 2 echo while the assistant was OFF. Telegram OFF now keeps incoming messages in the Inbox without sending an automated reply. The webhook closes these events for future agent turns, even when the mode changes before the queue runs. The worker still processes voice transcription, and operator sends continue through the normal outbox. Pending legacy echo jobs are skipped on delivery. This supersedes the original OFF decision above.
+
+## 2026-11-28 amendment — assistant modes require an active channel
+
+The mode belongs to each channel account. The Channels API rejects draft and live modes on a disabled account and requires active status in the mode write. The summary reports an inactive account as OFF. Reactivating a previously disabled account starts OFF, including older rows that held a saved mode while disabled. Retrying enable on an active account preserves its mode.

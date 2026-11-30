@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { canManageTeam } from '@/lib/roles';
 import { useShell } from './app-shell';
@@ -37,9 +37,23 @@ export function AgentSubPage(props: {
 }): ReactNode {
   const { t } = useI18n();
   const { operator, freshPaths = [] } = useShell();
+  const nav = useRef<HTMLElement>(null);
+  const activeTab = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const container = nav.current;
+    const tab = activeTab.current;
+    if (!container || !tab) return;
+    const bounds = container.getBoundingClientRect();
+    const active = tab.getBoundingClientRect();
+    if (active.right > bounds.right)
+      container.scrollLeft += active.right - bounds.right;
+    else if (active.left < bounds.left)
+      container.scrollLeft -= bounds.left - active.left;
+  }, [props.active, t]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <nav
+        ref={nav}
         aria-label={t('nav.agent')}
         data-testid="agent-tabs"
         className="shrink-0 overflow-x-auto border-b border-line bg-surface px-2 py-1.5 sm:px-4"
@@ -48,6 +62,7 @@ export function AgentSubPage(props: {
           {visibleAgentSections(canManageTeam(operator.role)).map((section) => (
             <li key={section.key}>
               <Link
+                ref={props.active === section.key ? activeTab : undefined}
                 href={section.href}
                 data-testid={`agent-tab-${section.key}`}
                 aria-current={props.active === section.key ? 'page' : undefined}

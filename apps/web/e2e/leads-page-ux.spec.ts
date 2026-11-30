@@ -60,3 +60,47 @@ test('the lead panel shows stage, deal and archive first; the rest is folded und
     await context.close();
   }
 });
+
+test('mobile lead search spans the toolbar, with filters and add together', async ({
+  browser,
+}) => {
+  const f = fixtures();
+  const { page, context } = await newSession(
+    browser,
+    f.a.operators.admin.email,
+    { viewport: { width: 320, height: 720 } },
+  );
+  try {
+    for (const locale of ['ru', 'uz-Latn'] as const) {
+      await page.getByLabel(/^(Language|Язык|Til)$/u).selectOption(locale);
+      await page.goto('/leads');
+      const toolbar = page.getByTestId('leads-toolbar');
+      const search = toolbar.getByTestId('leads-search');
+      const filters = toolbar.getByTestId('leads-filters-button');
+      const add = toolbar.getByTestId('lead-add');
+      await expect(search).toBeVisible();
+      await expect(filters).toBeInViewport();
+      await expect(add).toBeInViewport();
+      const toolbarBox = (await toolbar.boundingBox())!;
+      const searchBox = (await search.boundingBox())!;
+      const filterBox = (await filters.boundingBox())!;
+      const addBox = (await add.boundingBox())!;
+      expect(searchBox.width).toBeGreaterThanOrEqual(toolbarBox.width - 1);
+      expect(filterBox.y).toBeGreaterThan(searchBox.y);
+      expect(Math.abs(filterBox.y - addBox.y)).toBeLessThanOrEqual(2);
+      expect(await findOverflow(page)).toEqual([]);
+
+      await filters.click();
+      await expect(page.getByTestId('leads-filters-dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(filters).toBeFocused();
+
+      await add.click();
+      await expect(page.getByTestId('lead-add-dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(add).toBeFocused();
+    }
+  } finally {
+    await context.close();
+  }
+});

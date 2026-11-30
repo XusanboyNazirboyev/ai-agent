@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../i18n/en.json';
 import ru from '../i18n/ru.json';
 import uz from '../i18n/uz-Latn.json';
@@ -34,11 +34,12 @@ describe('release notes (owner 2026-11-25)', () => {
     expect(navKeyOf('/nowhere')).toBeUndefined();
   });
 
-  it('every update has text in all three languages and leads to a menu item', () => {
+  it('every update has text in all three languages and a destination', () => {
     for (const update of APP_UPDATES) {
       for (const catalog of [en, ru, uz] as Record<string, string>[])
         expect(catalog[`whatsNew.${update.id}`], update.id).toBeTruthy();
-      expect(navKeyOf(update.href), update.href).toBeDefined();
+      if (!update.href.startsWith('/console/'))
+        expect(navKeyOf(update.href), update.href).toBeDefined();
     }
   });
 
@@ -51,8 +52,13 @@ describe('release notes (owner 2026-11-25)', () => {
 });
 
 describe('useAppUpdates', () => {
-  afterEach(() => window.localStorage.clear());
-  const fresh = freshUpdates(new Date());
+  afterEach(() => {
+    window.localStorage.clear();
+    vi.useRealTimers();
+  });
+  const fresh = freshUpdates(new Date()).filter(
+    (update) => !update.href.startsWith('/console/'),
+  );
   // The list is dated; the hook test only runs while some note is fresh.
   const run = fresh.length > 0 ? it : it.skip;
 
@@ -89,5 +95,34 @@ describe('useAppUpdates', () => {
     first.unmount();
     const again = renderHook(() => useAppUpdates('op-2', '/today'));
     expect(again.result.current.items).toEqual([]);
+  });
+
+  it('scopes console announcements and their read state to the platform account', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-26T12:00:00Z'));
+    const consoleUpdates = renderHook(() =>
+      useAppUpdates('same-id', '/console', 'console'),
+    );
+    const tenantUpdates = renderHook(() => useAppUpdates('same-id', '/today'));
+
+    expect(
+      consoleUpdates.result.current.items.map(({ updateId }) => updateId),
+    ).toEqual(['consoleHeader']);
+    expect(
+      tenantUpdates.result.current.items.some(
+        ({ updateId }) => updateId === 'consoleHeader',
+      ),
+    ).toBe(false);
+    act(() => consoleUpdates.result.current.clearAll());
+    expect(consoleUpdates.result.current.items).toEqual([]);
+    expect(tenantUpdates.result.current.items.some(({ read }) => !read)).toBe(
+      true,
+    );
+    expect(
+      window.localStorage.getItem('ac_updates_cleared_console_same-id'),
+    ).toContain('consoleHeader');
+    expect(
+      window.localStorage.getItem('ac_updates_cleared_same-id'),
+    ).toBeNull();
   });
 });

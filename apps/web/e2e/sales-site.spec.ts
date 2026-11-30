@@ -4,37 +4,12 @@ import { findOverflow } from './helpers';
 
 const SCRATCH = process.env.SITE_SHOTS;
 
-test('a demo message stays readable while the conversation animates', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const message = page
-    .getByTestId('site-chat-demo')
-    .locator('li:not([aria-hidden])')
-    .first();
-  await expect(message).toBeVisible();
-  await expect(
-    page.getByTestId('site-chat-demo').locator('li:not([aria-hidden])').nth(1),
-  ).toBeVisible();
-  const result = await message.evaluate((element) => {
-    // Sample the faint part of any entrance animation without racing its duration.
-    for (const animation of element.getAnimations()) {
-      animation.pause();
-      animation.currentTime = 30;
-    }
-    return getComputedStyle(element).opacity;
-  });
-  expect(result).toBe('1');
-});
-
-// Owner 2026-11-24: the sales page opens with the demo sale, shows what
-// changes, and ends with a "contact us" form that reaches the sales team.
 for (const [width, language, colorScheme] of [
   [320, 'uz-Latn', 'light'],
   [1280, 'en', 'light'],
   [390, 'ru', 'dark'],
 ] as const) {
-  test(`the sales page at ${width}px in ${language}: navigation, demo and contact`, async ({
+  test(`the sales page at ${width}px in ${language}: navigation, product previews and contact`, async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -54,9 +29,22 @@ for (const [width, language, colorScheme] of [
         'href',
         '/signup',
       );
-      await expect(page.getByTestId('site-chat-demo')).toBeVisible();
-      await expect(page.getByTestId('site-demo-lead')).toBeVisible();
-      await expect(page.getByTestId('site-results')).toBeVisible();
+      const preview = page.getByTestId('site-leads-preview');
+      await expect(preview).toBeVisible();
+      await expect
+        .poll(() =>
+          preview.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBe(1140);
+      await expect(page.getByTestId('site-handoff-preview')).toBeVisible();
+      const pilots = page.getByTestId('site-clients');
+      const pilotCards = pilots.getByRole('listitem');
+      await expect(pilotCards).toHaveCount(6);
+      await expect(pilots.getByRole('button')).toHaveCount(0);
+      for (const card of await pilotCards.all()) {
+        await expect(card).toBeVisible();
+      }
+      await expect(page.locator('#faq h3')).toHaveCount(4);
       expect(await findOverflow(page)).toEqual([]);
       // The CI runner's fonts are wider (the demo logo spilled there at
       // 320px only); letter spacing stands in for them, as in layout.spec.ts.
@@ -82,6 +70,11 @@ for (const [width, language, colorScheme] of [
           fullPage: true,
         });
 
+      await page.getByTestId('site-workflow-link').click();
+      await expect(page).toHaveURL(/#workflow$/u);
+      await expect(
+        page.locator('#workflow').getByTestId('site-handoff-preview'),
+      ).toBeInViewport();
       for (const target of ['product', 'pricing', 'faq']) {
         await page.locator(`header a[href="#${target}"]`).click();
         await expect(page).toHaveURL(new RegExp(`#${target}$`, 'u'));
@@ -103,3 +96,71 @@ for (const [width, language, colorScheme] of [
     }
   });
 }
+
+test('a visitor can override the system theme and keep the choice after reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('combobox').selectOption('en');
+  const html = page.locator('html');
+  const toggle = page.getByTestId('theme-toggle');
+  await expect(toggle).toHaveAccessibleName('Light theme');
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await findOverflow(page)).toEqual([]);
+});
+
+test('pilot rows cover the viewport, move in opposite directions and can pause', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/');
+
+  const pilots = page.getByTestId('site-clients');
+  const tracks = pilots.getByTestId('site-client-track');
+  await expect(pilots.getByRole('listitem')).toHaveCount(6);
+  await expect(tracks).toHaveCount(2);
+  await expect(tracks.first()).toHaveCSS('animation-direction', 'normal');
+  await expect(tracks.last()).toHaveCSS('animation-direction', 'reverse');
+
+  for (const track of await tracks.all()) {
+    const coversWindow = await track.evaluate((element) => {
+      const windowWidth = element.parentElement!.clientWidth;
+      return [...element.children].every(
+        (copy) => copy.getBoundingClientRect().width >= windowWidth,
+      );
+    });
+    expect(coversWindow).toBe(true);
+  }
+
+  const before = await tracks
+    .first()
+    .evaluate((element) => getComputedStyle(element).transform);
+  await expect
+    .poll(() =>
+      tracks.first().evaluate((element) => getComputedStyle(element).transform),
+    )
+    .not.toBe(before);
+  await pilots.getByRole('button', { name: 'Pause animation' }).click();
+  await expect(tracks.first()).toHaveCSS('animation-play-state', 'paused');
+  await expect(tracks.last()).toHaveCSS('animation-play-state', 'paused');
+  await pilots.getByRole('button', { name: 'Resume animation' }).click();
+  await expect(tracks.first()).toHaveCSS('animation-play-state', 'running');
+  await expect(tracks.last()).toHaveCSS('animation-play-state', 'running');
+
+  if (SCRATCH) await pilots.screenshot({ path: `${SCRATCH}/pilots.png` });
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth === window.innerWidth,
+    ),
+  ).toBe(true);
+});

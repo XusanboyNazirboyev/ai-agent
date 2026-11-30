@@ -257,6 +257,21 @@ const environmentSchema = postgresEnvironmentSchema
      * paid-tier key (the free tier may use content to improve products).
      */
     GEMINI_API_KEY: z.string().min(1).optional(),
+    INSTAGRAM_VIDEO_ANALYSIS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    /** Accounts whose operators have enabled paid Gemini video analysis. */
+    INSTAGRAM_VIDEO_ANALYSIS_ACCOUNT_IDS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.uuid()).max(1_000)),
     /**
      * REV-03: worst-case cost per audio minute reserved on the tenant's LLM
      * budget before each transcription (4x the provider's own ~$0.005/min

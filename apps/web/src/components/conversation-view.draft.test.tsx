@@ -176,6 +176,30 @@ afterEach(() => {
 });
 
 describe('ConversationView draft ownership (AUD-11)', () => {
+  it('labels a video attachment even when it has no message text', async () => {
+    mockApiFor({
+      conversationA: {
+        ...conversationA,
+        messages: [
+          {
+            id: 'incoming-video',
+            authorType: 'CUSTOMER',
+            direction: 'INBOUND',
+            type: 'TEXT',
+            text: '',
+            deliveryState: 'SENT',
+            videoAttachment: true,
+            createdAt: '2026-11-26T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    renderPane('conv-a');
+    expect(
+      await screen.findByTestId('video-attachment-label'),
+    ).toHaveTextContent('message.videoAttachment');
+  });
+
   it('keeps B draft when A send resolves after id switched to B', async () => {
     mockApiFor();
     renderPane('conv-a');

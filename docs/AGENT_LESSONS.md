@@ -26,3 +26,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 - Port, don't rewrite: another agent's work is reviewed, reconciled with newer decisions (ADRs), tested, then committed with a note of what changed.
 - Never print or commit secret values; check presence and length only.
 - Every claim of "works" names the check that was run; skipped checks are listed.
+
+## 2026-11-28
+
+- **Leaving the Phase 2 Telegram echo in OFF mode.** The owner connected an ordinary Telegram bot and received their own text back before turning on the assistant. **Rule:** test each customer-facing channel with the assistant OFF after connecting it. Keep the inbound message visible to operators and verify that no automatic send is recorded, even if the owner enables AI before the queued event runs.

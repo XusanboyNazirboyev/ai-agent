@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { ExecutionContext } from '@nestjs/common';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { runWithTenant } from '../persistence/tenant-context.js';
 import type { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import {
@@ -20,6 +21,7 @@ import { OperatorTokenGuard } from '../handover/operator-auth.js';
 import { OperatorRequestGuard } from '../handover/operator-request-guard.js';
 import { EventEmitter } from 'node:events';
 import { AuthController } from './auth.controller.js';
+import { activateChannelAccount } from './channel-limit.js';
 import { ChannelsController } from './channels.controller.js';
 import { PrismaChannelSecretStore } from '../secrets/channel-secret-store.js';
 import { createKeyring, SecretCipher } from '../secrets/secret-cipher.js';
@@ -388,6 +390,58 @@ describe('login and sessions', () => {
     expect(await sessions.login(w.email, 'correct horse')).toMatchObject({
       ok: false,
     });
+  });
+
+  it('revokes an operator’s other sessions without ending the current or unrelated sessions', async () => {
+    const w = await world();
+    const teammate = await db.operator.create({
+      data: { tenantId: w.tenantId, displayName: 'Teammate', role: 'OPERATOR' },
+    });
+    const teammateEmail = `teammate-${randomUUID()}@example.test`;
+    await sessions.setPassword(
+      w.tenantId,
+      teammate.id,
+      teammateEmail,
+      'correct horse',
+    );
+
+    const current = await signIn(w);
+    const other = await signIn(w);
+    const sameTenant = await signIn({
+      ...w,
+      operatorId: teammate.id,
+      email: teammateEmail,
+    });
+    const otherTenant = await signIn(await world());
+    const controller = new AuthController(sessions, prisma, {
+      get: () => undefined,
+    } as never);
+    const request = {
+      method: 'POST',
+      headers: { cookie: current.cookie, [CSRF_HEADER]: current.csrf },
+    };
+    await runWithTenant(w.tenantId, async () => {
+      await guard.canActivate(context(request));
+      await controller.revokeOtherSessions(request);
+      await controller.revokeOtherSessions(request);
+    });
+    const authorized = (cookie: string): Promise<boolean> =>
+      guard.canActivate(context({ method: 'GET', headers: { cookie } }));
+    await expect(authorized(current.cookie)).resolves.toBe(true);
+    await expect(authorized(other.cookie)).rejects.toMatchObject({
+      status: 401,
+    });
+    await expect(authorized(sameTenant.cookie)).resolves.toBe(true);
+    await expect(authorized(otherTenant.cookie)).resolves.toBe(true);
+    const events = await db.auditEvent.findMany({
+      where: {
+        tenantId: w.tenantId,
+        action: 'auth.other_sessions_revoked',
+        actorId: w.operatorId,
+      },
+      select: { safeInputSummary: true },
+    });
+    expect(events).toEqual([{ safeInputSummary: { count: 1 } }]);
   });
 
   it('a logout under another tenant id does nothing', async () => {
@@ -1511,6 +1565,71 @@ function channelsController(
 }
 
 describe('assistant mode', () => {
+  it('blocks drafts and live on a disabled Instagram account without changing the active Telegram account', async () => {
+    const admin = await world('ADMIN');
+    const signed = await signIn(admin);
+    const as = { principal: signed.principal } as never;
+    const controller = channelsController();
+    const instagram = await db.channelAccount.create({
+      data: {
+        tenantId: admin.tenantId,
+        channelType: 'instagram',
+        externalAccountId: randomUUID(),
+        status: 'DISABLED',
+        agentMode: 'LIVE',
+      },
+    });
+    await controller.setMode(as, admin.accountId, { mode: 'LIVE' });
+    const { items } = await controller.list(as);
+    expect(items.find(({ id }) => id === instagram.id)).toMatchObject({
+      status: 'DISABLED',
+      agentMode: 'OFF',
+      effectiveMode: 'OFF',
+      modeRefusals: {
+        SHADOW: 'CHANNEL_INACTIVE',
+        LIVE: 'CHANNEL_INACTIVE',
+      },
+    });
+    for (const mode of ['SHADOW', 'LIVE']) {
+      await expect(
+        controller.setMode(as, instagram.id, { mode }),
+      ).rejects.toMatchObject({
+        response: { code: 'MODE_REFUSED', reason: 'CHANNEL_INACTIVE' },
+      });
+    }
+    expect(items.find(({ id }) => id === admin.accountId)).toMatchObject({
+      status: 'ACTIVE',
+      effectiveMode: 'LIVE',
+    });
+
+    await db.channelAccount.update({
+      where: { id: admin.accountId },
+      data: { status: 'DISABLED', agentMode: 'OFF' },
+    });
+    const activate = (): Promise<boolean> =>
+      runWithTenant(admin.tenantId, () =>
+        activateChannelAccount(prisma, admin.tenantId, instagram.id),
+      );
+    // Rows saved before the fix can still hold LIVE while disabled.
+    await expect(activate()).resolves.toBe(true);
+    const afterEnable = await controller.list(as);
+    expect(
+      afterEnable.items.find(({ id }) => id === instagram.id),
+    ).toMatchObject({
+      status: 'ACTIVE',
+      effectiveMode: 'OFF',
+    });
+    await controller.setMode(as, instagram.id, { mode: 'SHADOW' });
+    await expect(activate()).resolves.toBe(true);
+    const afterRetry = await controller.list(as);
+    expect(
+      afterRetry.items.find(({ id }) => id === instagram.id),
+    ).toMatchObject({
+      status: 'ACTIVE',
+      effectiveMode: 'SHADOW',
+    });
+  });
+
   it('only an owner or admin may change it; the change is checked, scoped and audited', async () => {
     const op = await world('OPERATOR');
     const admin = await world('ADMIN');

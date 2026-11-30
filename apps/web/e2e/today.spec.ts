@@ -102,6 +102,10 @@ test('an admin sees the assistant light and the getting-started list with a plac
     }
     // The tabs are in the menu on every page: the AI agent comes first, then
     // Today (owner 2026-11-23).
+    await page.goto('/today?welcome=1');
+    await expect(page.getByTestId('setup-guide')).toBeVisible();
+    await expect(page.getByTestId('today-setup')).toHaveCount(0);
+
     const menu = page
       .getByRole('navigation', { name: 'Main navigation' })
       .getByRole('link');

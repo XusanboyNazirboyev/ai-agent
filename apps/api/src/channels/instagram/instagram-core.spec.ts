@@ -148,6 +148,51 @@ describe('normalizer', () => {
     expect(inline.ok && inline.events[0]).not.toHaveProperty('story');
   });
 
+  it.each(['video', 'ig_post', 'ig_reel', 'reel'])(
+    'keeps a signed webhook’s %s URL with or without customer text',
+    (type) => {
+      const url = 'https://scontent.cdninstagram.com/media.mp4';
+      for (const text of [undefined, 'Bu nimaga kerak?']) {
+        const result = normalizeInstagramWebhook(
+          webhook({
+            mid: 'm'.repeat(250),
+            ...(text === undefined ? {} : { text }),
+            attachments: [{ type, payload: { url } }],
+          }),
+          now,
+        );
+        expect(result.ok && result.events[0]).toMatchObject({
+          kind: 'text',
+          text: text ?? '',
+          video: { url },
+        });
+      }
+    },
+  );
+
+  it('uses the documented shared-post media ID when Meta only gives a permalink', () => {
+    const result = normalizeInstagramWebhook(
+      webhook({
+        mid: 'm'.repeat(250),
+        attachments: [
+          {
+            type: 'ig_post',
+            payload: {
+              ig_post_media_id: '17900000000000001',
+              url: 'https://www.instagram.com/p/example/',
+            },
+          },
+        ],
+      }),
+      now,
+    );
+    expect(result.ok && result.events[0]).toMatchObject({
+      kind: 'text',
+      text: '',
+      video: { mediaId: '17900000000000001' },
+    });
+  });
+
   it('never refuses a webhook over a strange story shape (ADR 090)', () => {
     const odd = normalizeInstagramWebhook(
       webhook({ mid: 'm1', text: 'Salom', reply_to: { story: { id: 5 } } }),

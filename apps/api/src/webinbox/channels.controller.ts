@@ -16,22 +16,33 @@ import { MANUAL_CHANNEL_TYPE } from '../leads/manual-lead-rules.js';
 import { PENDING_BUSINESS_ACCOUNT_FILTER } from '../channels/telegram/telegram-business.js';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
-import { modeRefusalCode, type AgentModePolicy } from '../agent/agent-mode.js';
+import type { AgentModePolicy } from '../agent/agent-mode.js';
 import { goLiveGaps } from '../agent/go-live.js';
 import { ConnectorSelector } from '../connectors/connector-selector.js';
 import type { AppEnvironment } from '../config/environment.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { ChannelSecretStore } from '../secrets/channel-secret-store.js';
 import {
+  channelModeRefusal,
   credentialSource,
   enabledBefore,
   policyFrom,
   summarizeChannel,
   type ChannelAccountSummary,
+  type ChannelModeRefusal,
 } from './channel-summary.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
 const Body_ = z.object({ mode: z.enum(['OFF', 'SHADOW', 'LIVE']) });
+
+function refuseMode(reason: ChannelModeRefusal): ForbiddenException {
+  return new ForbiddenException({
+    code: 'MODE_REFUSED',
+    reason,
+    message: 'This mode is not allowed now',
+    i18nKey: 'errors.modeRefused',
+  });
+}
 
 /**
  * The tenant's messenger accounts for the web Channels and AI bot pages.
@@ -148,14 +159,8 @@ export class ChannelsController {
         i18nKey: 'errors.notFound',
       });
     const policy = this.policy();
-    const refusal = modeRefusalCode(mode, policy, account);
-    if (refusal)
-      throw new ForbiddenException({
-        code: 'MODE_REFUSED',
-        reason: refusal,
-        message: 'This mode is not allowed now',
-        i18nKey: 'errors.modeRefused',
-      });
+    const refusal = channelModeRefusal(mode, policy, account);
+    if (refusal) throw refuseMode(refusal);
     if (mode === 'LIVE' && account.agentMode !== 'LIVE' && this.selector) {
       const missing = await goLiveGaps(
         this.prisma,
@@ -171,11 +176,16 @@ export class ChannelsController {
           i18nKey: 'errors.setupIncomplete',
         });
     }
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.channelAccount.update({
-        where: { id: account.id },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.channelAccount.updateMany({
+        where: {
+          id: account.id,
+          tenantId: principal.tenantId,
+          ...(mode === 'OFF' ? {} : { status: 'ACTIVE' }),
+        },
         data: { agentMode: mode },
       });
+      if (updated.count === 0) throw refuseMode('CHANNEL_INACTIVE');
       await tx.auditEvent.create({
         data: {
           tenantId: principal.tenantId,
@@ -187,10 +197,9 @@ export class ChannelsController {
           safeInputSummary: { from: account.agentMode, to: mode },
         },
       });
-      return row;
     });
     return (await this.summaries(principal.tenantId)).find(
-      (item) => item.id === updated.id,
+      (item) => item.id === account.id,
     )!;
   }
 }

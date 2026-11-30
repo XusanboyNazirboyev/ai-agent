@@ -16,6 +16,7 @@ import { slotPairs } from '@/lib/slot-labels';
 import {
   newChat,
   requestBody,
+  testChatStarters,
   TEST_CHAT_MAX_TEXT,
   toolLabelKeys,
   withReply,
@@ -30,15 +31,13 @@ import { Button } from './ui/button';
 import { textareaClass } from './ui/fields';
 import { Icon } from './ui/icons';
 
-const STARTERS = ['hello', 'offer', 'price', 'person'] as const;
-
 /**
  * Try the assistant without a customer (ADR 065): the dialogue is held here
  * and sent with every message; nothing is saved or sent anywhere.
  */
 export function TestChatPage(): ReactNode {
   const { t } = useI18n();
-  const { operator } = useShell();
+  const { operator, packKey } = useShell();
   const manage = operator.role === 'OWNER' || operator.role === 'ADMIN';
   const [chat, setChat] = useState<TestChatState | null>(null);
   const [draft, setDraft] = useState('');
@@ -146,7 +145,7 @@ export function TestChatPage(): ReactNode {
                 </span>
                 <p className="text-sm text-muted">{t('testChat.empty')}</p>
                 <div className="flex flex-wrap justify-center gap-2">
-                  {STARTERS.map((key) => (
+                  {testChatStarters(packKey).map((key) => (
                     <button
                       key={key}
                       type="button"

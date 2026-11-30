@@ -146,9 +146,34 @@ test('an admin connects Instagram with one click through Unified login, then ena
   await expect(page.getByTestId('ig-callback-enabled')).toBeVisible();
   await page.getByTestId('ig-callback-back').click();
   await expect(page).toHaveURL(/\/channels\/instagram$/u);
-  await expect(
-    page.getByTestId('channel-account').filter({ hasText: `@${USERNAME}` }),
-  ).toBeVisible();
+  const channel = page
+    .getByTestId('channel-account')
+    .filter({ hasText: `@${USERNAME}` });
+  await expect(channel).toBeVisible();
+
+  await page.goto('/agent');
+  const assistant = page
+    .getByTestId('bot-account')
+    .filter({ hasText: 'Instagram' });
+  await assistant.getByTestId('bot-mode-SHADOW').click({ force: true });
+  await expect(assistant.getByTestId('bot-current')).toHaveAttribute(
+    'data-mode',
+    'SHADOW',
+  );
+
+  await page.goto('/channels/instagram');
+  await channel.getByTestId('account-disconnect').click();
+  await page.getByTestId('confirm-accept').click();
+  await expect(channel).toHaveCount(0);
+
+  await page.goto('/agent');
+  await expect(assistant.getByTestId('bot-current')).toHaveAttribute(
+    'data-mode',
+    'OFF',
+  );
+  await expect(assistant.getByTestId('bot-channel-inactive')).toBeVisible();
+  await expect(assistant.getByTestId('bot-mode-LIVE')).toBeDisabled();
+  await expect(assistant.getByTestId('bot-mode-SHADOW')).toBeDisabled();
   await context.close();
 });
 

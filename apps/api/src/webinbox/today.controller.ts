@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, Req, UseGuards } from '@nestjs/common';
+import { MANUAL_CHANNEL_TYPE } from '../leads/manual-lead-rules.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
@@ -80,7 +81,12 @@ export class TodayController {
       tenant,
     ] = await Promise.all([
       this.prisma.channelAccount.count({
-        where: { tenantId, isTestAccount: false },
+        where: {
+          tenantId,
+          status: 'ACTIVE',
+          isTestAccount: false,
+          channelType: { not: MANUAL_CHANNEL_TYPE },
+        },
       }),
       this.prisma.channelAccount.count({
         where: { tenantId, operatorChatId: { not: null } },

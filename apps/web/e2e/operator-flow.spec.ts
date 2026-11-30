@@ -16,9 +16,19 @@ test('operator completes see → take over → reply → return in the browser',
   const state = page.getByTestId('state');
   await expect(state).toHaveAttribute('data-state', 'WAITING_OPERATOR');
   await expect(page.getByTestId('timeline')).toContainText('New customer');
+  await expect(
+    page.getByRole('group', { name: 'Conversation actions' }),
+  ).toContainText('Take over');
+  await expect(page.getByTestId('take-over')).not.toHaveAttribute(
+    'aria-checked',
+  );
 
-  await page.getByTestId('take-over').click();
+  await page.getByRole('button', { name: 'Take over' }).click();
   await expect(state).toHaveAttribute('data-state', 'OPERATOR_ACTIVE');
+  await expect(page.getByRole('radio', { name: 'Operator' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
 
   await page.getByTestId('reply-input').fill('Hello, how can I help?');
   await page.getByTestId('send-reply').click();

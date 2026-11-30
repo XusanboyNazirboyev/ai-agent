@@ -160,6 +160,31 @@ export class InstagramGraphClient {
     return body;
   }
 
+  /**
+   * Read media from the connected account with its own Unified Login token.
+   * `media_url` is omitted for some videos (for example copyrighted audio).
+   * https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/v21.0/
+   * https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication.md
+   * Read 2026-11-26. The Unified Login token path needs a live check.
+   */
+  async unifiedVideoUrl(
+    token: string,
+    mediaId: string,
+  ): Promise<string | undefined> {
+    const url = new URL(
+      `${this.facebookBase}/${requireId(mediaId, 'Instagram media id')}`,
+    );
+    url.searchParams.set('fields', 'media_type,media_url');
+    const body = (await this.call(url.toString(), {
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+      redirect: 'error',
+    })) as { media_type?: unknown; media_url?: unknown } | null;
+    return body?.media_type === 'VIDEO' && typeof body.media_url === 'string'
+      ? body.media_url
+      : undefined;
+  }
+
   /** The professional account behind a token: `user_id` matches webhook `entry[].id`. */
   async me(
     token: string,

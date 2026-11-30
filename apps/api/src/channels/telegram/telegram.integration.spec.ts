@@ -39,8 +39,8 @@ const appDb = appClient();
 const app = appDb as unknown as PrismaService;
 const privileged = { db: prisma } as PrivilegedDatabase;
 
-/** Telegram message id the fake sender returns for the queued echo. */
-const ECHO_PROVIDER_MESSAGE_ID = '902';
+/** Telegram message id the fake sender returns for the queued reply. */
+const REPLY_PROVIDER_MESSAGE_ID = '902';
 /** How long the fake send takes, so the in-flight UNKNOWN state is seen (DEF-018). */
 const SLOW_SEND_MS = 300;
 /** A delivery still UNKNOWN after this long is stuck, not in flight. */
@@ -112,6 +112,52 @@ async function fixtures(
       ),
     ),
   };
+}
+
+async function enqueueReply(
+  fixture: TelegramFixture,
+  chatId: string,
+  text: string,
+  authorType: 'OPERATOR' | 'BOT' = 'OPERATOR',
+): Promise<{
+  outboxId: string;
+  tenantId: string;
+  type: string;
+  payload: { messageId: string };
+}> {
+  const { tenantId, channelAccountId } = fixture;
+  const conversation = await prisma.conversation.findFirstOrThrow({
+    where: { tenantId, channelAccountId, providerChatId: chatId },
+  });
+  const reply = await prisma.message.create({
+    data: {
+      tenantId,
+      channelAccountId,
+      conversationId: conversation.id,
+      authorType,
+      direction: 'OUTBOUND',
+      text,
+      sequence: 2,
+      providerChatId: chatId,
+      deliveryState: 'PENDING',
+      sendIdempotencyKey:
+        authorType === 'BOT'
+          ? `telegram-reply:${conversation.id}:1`
+          : `operator-reply:${randomUUID()}`,
+    },
+  });
+  const payload = { messageId: reply.id };
+  const row = await prisma.outboxEvent.create({
+    data: {
+      tenantId,
+      type: 'telegram.send',
+      aggregateType: 'message',
+      aggregateId: reply.id,
+      idempotencyKey: `telegram.send:${reply.id}`,
+      payload,
+    },
+  });
+  return { tenantId, outboxId: row.id, type: row.type, payload };
 }
 
 function update(input: {
@@ -206,42 +252,52 @@ describe('Telegram persistence and processing integration', () => {
     ).toBe(1);
   });
 
-  it('debounces rapid same-chat messages in provider order into one logical reply', async () => {
+  it('keeps customer messages in the Inbox without queuing a reply when the assistant is OFF', async () => {
     const fixture = await fixtures();
-    for (const item of [
-      { updateId: 2_002, messageId: 12, text: 'second' },
-      { updateId: 2_001, messageId: 11, text: 'first' },
-    ]) {
-      const normalized = update({ ...item, chatId: 701 });
-      if (normalized.kind !== 'text')
-        throw new Error('Expected normalized text');
-      await fixture.service.accept(fixture.channelAccountId, normalized);
-    }
-    const inboundOutbox = await prisma.outboxEvent.findMany({
+    const normalized = update({
+      updateId: 2_001,
+      messageId: 11,
+      chatId: 701,
+      text: 'first',
+    });
+    if (normalized.kind !== 'text') throw new Error('Expected normalized text');
+    await expect(
+      fixture.service.accept(fixture.channelAccountId, normalized),
+    ).resolves.toBe('accepted');
+    await expect(
+      fixture.service.accept(fixture.channelAccountId, normalized),
+    ).resolves.toBe('duplicate');
+
+    const event = await prisma.outboxEvent.findFirstOrThrow({
       where: { tenantId: fixture.tenantId, type: 'telegram.inbound' },
-      orderBy: { createdAt: 'asc' },
     });
     const sender = { sendMessage: vi.fn() } as unknown as TelegramSender;
     const processor = tenantScoped(new TelegramProcessor(app, sender));
-    await Promise.all(
-      inboundOutbox.map((event) =>
-        processor.process({
-          outboxId: event.id,
-          tenantId: fixture.tenantId,
-          type: event.type,
-          payload: event.payload,
-        }),
-      ),
-    );
-    const replies = await prisma.message.findMany({
-      where: {
-        tenantId: fixture.tenantId,
-        direction: 'OUTBOUND',
-        authorType: 'BOT',
-      },
-    });
-    expect(replies).toHaveLength(1);
-    expect(replies[0]?.text).toBe('first\nsecond');
+    const job = {
+      outboxId: event.id,
+      tenantId: event.tenantId,
+      type: event.type,
+      payload: event.payload,
+    };
+    await processor.process(job);
+    await processor.process(job);
+
+    expect(
+      await prisma.message.findMany({
+        where: { tenantId: fixture.tenantId },
+        select: { direction: true, text: true },
+      }),
+    ).toEqual([{ direction: 'INBOUND', text: 'first' }]);
+    expect(
+      await prisma.inboundEvent.findFirstOrThrow({
+        where: { tenantId: fixture.tenantId },
+      }),
+    ).toMatchObject({ status: 'PROCESSED' });
+    expect(
+      await prisma.outboxEvent.count({
+        where: { tenantId: fixture.tenantId, type: 'telegram.send' },
+      }),
+    ).toBe(0);
     expect(sender.sendMessage).not.toHaveBeenCalled();
   });
 
@@ -292,33 +348,16 @@ describe('Telegram persistence and processing integration', () => {
     });
     if (normalized.kind !== 'text') throw new Error('Expected normalized text');
     await fixture.service.accept(fixture.channelAccountId, normalized);
-    const inboundOutbox = await prisma.outboxEvent.findFirstOrThrow({
-      where: { tenantId: fixture.tenantId, type: 'telegram.inbound' },
-    });
+    const sendEvent = await enqueueReply(fixture, '702', 'Operator reply');
     const sender = { sendMessage: vi.fn() } as unknown as TelegramSender;
     const processor = tenantScoped(new TelegramProcessor(app, sender));
-    await processor.process({
-      outboxId: inboundOutbox.id,
-      tenantId: fixture.tenantId,
-      type: inboundOutbox.type,
-      payload: inboundOutbox.payload,
-    });
-    const sendOutbox = await prisma.outboxEvent.findFirstOrThrow({
-      where: { tenantId: fixture.tenantId, type: 'telegram.send' },
-    });
-    const sendEvent = {
-      outboxId: sendOutbox.id,
-      tenantId: fixture.tenantId,
-      type: sendOutbox.type,
-      payload: sendOutbox.payload,
-    };
     sender.sendMessage = vi
       .fn()
       .mockRejectedValue(new TelegramAmbiguousSendError());
     await processor.process(sendEvent);
     await processor.process(sendEvent);
     expect(sender.sendMessage).toHaveBeenCalledTimes(1);
-    const messageId = (sendOutbox.payload as { messageId: string }).messageId;
+    const { messageId } = sendEvent.payload;
     await expect(
       prisma.message.findFirstOrThrow({
         where: { tenantId: fixture.tenantId, id: messageId },
@@ -330,60 +369,54 @@ describe('Telegram persistence and processing integration', () => {
     });
   });
 
-  it('keeps chats isolated and retries an explicit Telegram rate limit', async () => {
+  it('never delivers a pending Phase 2 echo queued before the upgrade', async () => {
     const fixture = await fixtures();
-    for (const [chatId, updateId, messageId, text] of [
-      [801, 4_001, 40, 'chat one'],
-      [802, 4_002, 41, 'chat two'],
-    ] as const) {
-      const normalized = update({ chatId, updateId, messageId, text });
-      if (normalized.kind !== 'text')
-        throw new Error('Expected normalized text');
-      await fixture.service.accept(fixture.channelAccountId, normalized);
-    }
+    const normalized = update({
+      updateId: 3_002,
+      messageId: 31,
+      chatId: 703,
+      text: 'legacy echo',
+    });
+    if (normalized.kind !== 'text') throw new Error('Expected normalized text');
+    await fixture.service.accept(fixture.channelAccountId, normalized);
+    const queuedEcho = await enqueueReply(fixture, '703', 'legacy echo', 'BOT');
+    const sender = { sendMessage: vi.fn() } as unknown as TelegramSender;
+    const processor = tenantScoped(new TelegramProcessor(app, sender));
+    await processor.process(queuedEcho);
+    await processor.process(queuedEcho);
+    expect(sender.sendMessage).not.toHaveBeenCalled();
+    expect(
+      await prisma.message.findFirstOrThrow({
+        where: { tenantId: fixture.tenantId, id: queuedEcho.payload.messageId },
+      }),
+    ).toMatchObject({
+      deliveryState: 'FAILED',
+      deliveryErrorCode: 'telegram_echo_disabled',
+      deliveryAttempts: 0,
+    });
+  });
 
+  it('retries an explicit Telegram rate limit without changing the destination', async () => {
+    const fixture = await fixtures();
+    const normalized = update({
+      chatId: 801,
+      updateId: 4_001,
+      messageId: 40,
+      text: 'customer request',
+    });
+    if (normalized.kind !== 'text') throw new Error('Expected normalized text');
+    await fixture.service.accept(fixture.channelAccountId, normalized);
+    const queueEvent = await enqueueReply(fixture, '801', 'Operator reply');
     const senderMock = vi.fn().mockRejectedValue(new TelegramApiError(429, 2));
     const processor = tenantScoped(
       new TelegramProcessor(app, {
         sendMessage: senderMock,
       } as unknown as TelegramSender),
     );
-    const inbound = await prisma.outboxEvent.findMany({
-      where: { tenantId: fixture.tenantId, type: 'telegram.inbound' },
-      orderBy: { createdAt: 'asc' },
-    });
-    for (const event of inbound) {
-      await processor.process({
-        outboxId: event.id,
-        tenantId: fixture.tenantId,
-        type: event.type,
-        payload: event.payload,
-      });
-    }
-    const replies = await prisma.message.findMany({
-      where: { tenantId: fixture.tenantId, direction: 'OUTBOUND' },
-      orderBy: { providerChatId: 'asc' },
-    });
-    expect(replies).toHaveLength(2);
-    expect(replies.map((reply) => reply.text).sort()).toEqual([
-      'chat one',
-      'chat two',
-    ]);
-
-    const sendEvent = await prisma.outboxEvent.findFirstOrThrow({
-      where: { tenantId: fixture.tenantId, type: 'telegram.send' },
-      orderBy: { createdAt: 'asc' },
-    });
-    const queueEvent = {
-      outboxId: sendEvent.id,
-      tenantId: fixture.tenantId,
-      type: sendEvent.type,
-      payload: sendEvent.payload,
-    };
     await expect(processor.process(queueEvent)).rejects.toBeInstanceOf(
       TelegramApiError,
     );
-    const replyId = (sendEvent.payload as { messageId: string }).messageId;
+    const replyId = queueEvent.payload.messageId;
     await expect(
       prisma.message.findFirstOrThrow({
         where: { tenantId: fixture.tenantId, id: replyId },
@@ -392,6 +425,12 @@ describe('Telegram persistence and processing integration', () => {
 
     senderMock.mockResolvedValue({ messageId: '444' });
     await processor.process(queueEvent);
+    expect(senderMock).toHaveBeenCalledTimes(2);
+    expect(senderMock).toHaveBeenLastCalledWith(
+      '801',
+      'Operator reply',
+      fixture.channelAccountId,
+    );
     await expect(
       prisma.message.findFirstOrThrow({
         where: { tenantId: fixture.tenantId, id: replyId },
@@ -403,13 +442,13 @@ describe('Telegram persistence and processing integration', () => {
     });
   });
 
-  it('publishes durable outbox rows to BullMQ and produces one end-to-end echo', async () => {
+  it('publishes quiet inbound and operator replies to BullMQ and sends the reply once', async () => {
     const fixture = await fixtures();
     const normalized = update({
       updateId: 5_001,
       messageId: 50,
       chatId: 901,
-      text: 'queued echo',
+      text: 'customer message',
     });
     if (normalized.kind !== 'text') throw new Error('Expected normalized text');
     expect(
@@ -419,13 +458,15 @@ describe('Telegram persistence and processing integration', () => {
       await fixture.service.accept(fixture.channelAccountId, normalized),
     ).toBe('duplicate');
 
+    await enqueueReply(fixture, '901', 'operator reply');
+
     // A slow send keeps the reply in UNKNOWN (claimed, provider result not
     // yet back) long enough for the poll below to see it every run (DEF-018).
     const sendMessage = vi.fn(
       (_chatId: string, _text: string, _channelAccountId?: string) =>
         new Promise((resolve) =>
           setTimeout(
-            () => resolve({ messageId: ECHO_PROVIDER_MESSAGE_ID }),
+            () => resolve({ messageId: REPLY_PROVIDER_MESSAGE_ID }),
             SLOW_SEND_MS,
           ),
         ),
@@ -453,16 +494,16 @@ describe('Telegram persistence and processing integration', () => {
           where: {
             tenantId: fixture.tenantId,
             direction: 'OUTBOUND',
-            authorType: 'BOT',
+            authorType: 'OPERATOR',
           },
         });
         if (reply?.deliveryState === 'SENT') break;
         if (reply?.deliveryState === 'FAILED')
-          throw new Error('Echo delivery ended in FAILED');
+          throw new Error('Operator reply delivery ended in FAILED');
         if (reply?.deliveryState === 'UNKNOWN') {
           unknownSince ??= Date.now();
           if (Date.now() - unknownSince > UNKNOWN_SETTLE_MS)
-            throw new Error('Echo delivery stuck in UNKNOWN');
+            throw new Error('Operator reply delivery stuck in UNKNOWN');
         } else {
           unknownSince = null;
         }
@@ -470,13 +511,13 @@ describe('Telegram persistence and processing integration', () => {
       }
       expect(unknownSince).not.toBeNull(); // the in-flight state was seen
       expect(reply).toMatchObject({
-        text: 'queued echo',
+        text: 'operator reply',
         deliveryState: 'SENT',
-        providerMessageId: ECHO_PROVIDER_MESSAGE_ID,
+        providerMessageId: REPLY_PROVIDER_MESSAGE_ID,
       });
       expect(
         sendMessage.mock.calls.filter(
-          ([chatId, text]) => chatId === '901' && text === 'queued echo',
+          ([chatId, text]) => chatId === '901' && text === 'operator reply',
         ),
       ).toHaveLength(1);
       expect(

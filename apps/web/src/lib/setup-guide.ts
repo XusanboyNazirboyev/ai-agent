@@ -1,8 +1,7 @@
 import type { AssistantLight, TodaySummary } from './today';
 
 /** The guided setup of a new owner (ADR 080): one step per card. */
-export type GuideKey =
-  'business' | 'channel' | 'content' | 'test' | 'assistant';
+export type GuideKey = 'channel' | 'content' | 'test' | 'assistant';
 
 export interface GuideStep {
   key: GuideKey;
@@ -14,24 +13,15 @@ export interface GuideStep {
 export interface GuideLocal {
   /** Steps the person skipped on this device. */
   skipped: GuideKey[];
-  /** Step 1 has no server state: the person opened the templates. */
-  businessDone: boolean;
   dismissed: boolean;
 }
 
 export const EMPTY_GUIDE_LOCAL: GuideLocal = {
   skipped: [],
-  businessDone: false,
   dismissed: false,
 };
 
-const KEYS: readonly GuideKey[] = [
-  'business',
-  'channel',
-  'content',
-  'test',
-  'assistant',
-];
+const KEYS: readonly GuideKey[] = ['channel', 'content', 'test', 'assistant'];
 
 /** Done states come from `GET /api/v1/today`; nothing is computed twice. */
 export function guideSteps(
@@ -40,15 +30,13 @@ export function guideSteps(
   local: GuideLocal,
 ): GuideStep[] {
   const done: Record<GuideKey, boolean> = {
-    business: local.businessDone,
     channel: checklist.channelConnected,
     content: checklist.hasContent,
     test: checklist.testedAssistant,
-    assistant: light === 'live',
+    assistant: light === 'live' || light === 'drafts',
   };
   const href: Record<GuideKey, string> = {
-    business: '/settings/crm',
-    channel: '/channels/telegram',
+    channel: '/channels',
     content: '/agent/prices',
     test: '/agent/test',
     assistant: '/agent',
@@ -94,7 +82,6 @@ export function parseGuideLocal(raw: string | null): GuideLocal {
             KEYS.includes(key as GuideKey),
           )
         : [],
-      businessDone: value.businessDone === true,
       dismissed: value.dismissed === true,
     };
   } catch {

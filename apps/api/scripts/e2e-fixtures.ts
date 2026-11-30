@@ -349,6 +349,20 @@ try {
     const b = await tenant('b');
     const platform = await platformAdmins();
     const expired = await expiredTenant();
+    // At least one real public plan is needed by self-serve browser tests.
+    // Reuse this test-only plan across runs and leave other plans untouched.
+    await db.subscriptionPlan.upsert({
+      where: { code: 'e2e-self-serve-trial' },
+      update: { isActive: true, isPublic: true },
+      create: {
+        code: 'e2e-self-serve-trial',
+        name: 'E2E self-serve trial',
+        priceMinor: 10_000_000n,
+        periodDays: 30,
+        isPublic: true,
+        position: 10_000,
+      },
+    });
     // ADR 052: fixture contacts are created directly; give them persons.
     for (const seeded of [a, b, expired])
       await backfillPersons(db, { tenantId: seeded.tenantId });

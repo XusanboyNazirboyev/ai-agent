@@ -188,6 +188,14 @@ export function BotPage(): ReactNode {
                 </Badge>
               </span>
             </header>
+            {account.status === 'DISABLED' ? (
+              <p
+                className="text-sm text-muted"
+                data-testid="bot-channel-inactive"
+              >
+                {t('botRefusal.CHANNEL_INACTIVE')}
+              </p>
+            ) : null}
             {effectiveNotice(account) ? (
               <div
                 role="status"
@@ -215,7 +223,10 @@ export function BotPage(): ReactNode {
                 const refusal = account.modeRefusals[mode];
                 const selected = account.agentMode === mode;
                 const disabled =
-                  !canChange || Boolean(refusal) || change.isPending;
+                  !canChange ||
+                  Boolean(refusal) ||
+                  (account.status === 'DISABLED' && mode !== 'OFF') ||
+                  change.isPending;
                 return (
                   <label
                     key={mode}
@@ -248,7 +259,7 @@ export function BotPage(): ReactNode {
                     <span className="text-sm text-muted">
                       {t(`botModeDesc.${mode}`)}
                     </span>
-                    {refusal ? (
+                    {refusal && refusal !== 'CHANNEL_INACTIVE' ? (
                       <span className="text-xs text-warning-fg">
                         {t(`botRefusal.${refusal}`)}
                       </span>

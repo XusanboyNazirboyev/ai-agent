@@ -175,7 +175,7 @@ describe('Today summary (UX review A4)', () => {
     ).toMatchObject({
       channelConnected: false,
     });
-    await db.channelAccount.create({
+    const account = await db.channelAccount.create({
       data: {
         tenantId: w.tenantId,
         channelType: 'telegram',
@@ -183,6 +183,21 @@ describe('Today summary (UX review A4)', () => {
         status: 'DISABLED',
         operatorChatId: '-1001',
       },
+    });
+    await db.channelAccount.create({
+      data: {
+        tenantId: w.tenantId,
+        channelType: 'manual',
+        externalAccountId: `manual:${w.tenantId}`,
+        status: 'ACTIVE',
+      },
+    });
+    expect(
+      (await controller.summary(w.request('OWNER'))).checklist,
+    ).toMatchObject({ channelConnected: false });
+    await db.channelAccount.update({
+      where: { id: account.id },
+      data: { status: 'ACTIVE' },
     });
     await db.knowledgeDocument.create({
       data: {

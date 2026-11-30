@@ -198,6 +198,7 @@ export class TelegramWebhookService {
           select: {
             id: true,
             tenantId: true,
+            agentMode: true,
             tenant: { select: { retentionSettings: true } },
           },
         });
@@ -370,6 +371,11 @@ export class TelegramWebhookService {
         await tx.inboundEvent.update({
           where: { id: inboundEvent.id },
           data: {
+            // OFF messages belong in the Inbox, even if the assistant turns
+            // on before this webhook's debounced job starts.
+            ...(channel.agentMode === 'OFF'
+              ? { status: 'PROCESSED' as const, processedAt: new Date() }
+              : {}),
             redactedPayload: {
               providerChatId: update.chatId,
               providerMessageId: update.messageId,
@@ -390,6 +396,7 @@ export class TelegramWebhookService {
               inboundEventId: inboundEvent.id,
               conversationId: conversation.id,
               messageId: message.id,
+              agentModeAtIntake: channel.agentMode,
             } satisfies Prisma.InputJsonObject,
           },
         });

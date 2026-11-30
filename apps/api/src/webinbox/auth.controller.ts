@@ -444,7 +444,7 @@ export class AuthController {
     });
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: principal.tenantId },
-      select: { timezone: true, defaultLocale: true },
+      select: { timezone: true, defaultLocale: true, packKey: true },
     });
     const access = this.access
       ? await this.access.check(principal.tenantId)
@@ -477,6 +477,39 @@ export class AuthController {
       },
       leadLimit,
     };
+  }
+
+  @Post('sessions/revoke-others')
+  @HttpCode(204)
+  @UseGuards(SessionGuard)
+  async revokeOtherSessions(@Req() request: InboxRequest): Promise<void> {
+    const { tenantId, operatorId, sessionId } = request.principal!;
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.operatorSession.updateMany({
+        where: {
+          tenantId,
+          operatorId,
+          id: { not: sessionId },
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { revokedAt: now },
+      });
+      if (count > 0) {
+        await tx.auditEvent.create({
+          data: {
+            tenantId,
+            actorType: 'OPERATOR',
+            actorId: operatorId,
+            action: 'auth.other_sessions_revoked',
+            entityType: 'operator',
+            entityId: operatorId,
+            safeInputSummary: { count },
+          },
+        });
+      }
+    });
   }
 
   @Post('logout')

@@ -23,7 +23,6 @@ describe('setup guide', () => {
       EMPTY_GUIDE_LOCAL,
     );
     expect(steps.map((s) => [s.key, s.done])).toEqual([
-      ['business', false],
       ['channel', true],
       ['content', true],
       ['test', false],
@@ -32,12 +31,11 @@ describe('setup guide', () => {
     expect(guideSteps(none, 'live', EMPTY_GUIDE_LOCAL).at(-1)?.done).toBe(true);
   });
   it('shows the first step that is neither done nor skipped', () => {
-    const local = { ...EMPTY_GUIDE_LOCAL, skipped: ['business' as const] };
-    expect(currentStep(guideSteps(none, 'none', local))?.key).toBe('channel');
-    expect(
-      currentStep(guideSteps(none, 'none', { ...local, businessDone: true }))
-        ?.key,
-    ).toBe('channel');
+    const local = { ...EMPTY_GUIDE_LOCAL, skipped: ['channel' as const] };
+    expect(currentStep(guideSteps(none, 'none', local))?.key).toBe('content');
+    expect(currentStep(guideSteps(none, 'none', EMPTY_GUIDE_LOCAL))?.key).toBe(
+      'channel',
+    );
   });
   it('shows only for a new workspace until finished or put away', () => {
     const steps = guideSteps(none, 'none', EMPTY_GUIDE_LOCAL);
@@ -64,8 +62,8 @@ describe('setup guide', () => {
         hasContent: true,
         testedAssistant: true,
       },
-      'live',
-      { ...EMPTY_GUIDE_LOCAL, businessDone: true },
+      'drafts',
+      EMPTY_GUIDE_LOCAL,
     );
     expect(guideVisible({ ...base, selfSignup: true, steps: finished })).toBe(
       false,

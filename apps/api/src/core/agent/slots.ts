@@ -42,7 +42,13 @@ export const INTENTS = [
   'language_question',
   'other',
 ] as const;
-export type Intent = (typeof INTENTS)[number];
+export type Intent = (typeof INTENTS)[number] | 'attachment_question';
+
+export function extractionIntents(
+  attachmentAvailable = false,
+): readonly Intent[] {
+  return attachmentAvailable ? [...INTENTS, 'attachment_question'] : INTENTS;
+}
 
 export interface Extraction {
   readonly language: 'uz' | 'ru' | 'en' | 'other';
@@ -58,7 +64,10 @@ export interface Extraction {
 }
 
 /** Zod validator plus the matching JSON Schema for constrained decoding. */
-export function extractionSchema(pack: DomainPack): {
+export function extractionSchema(
+  pack: DomainPack,
+  attachmentAvailable = false,
+): {
   schema: z.ZodType<Extraction>;
   jsonSchema: Record<string, unknown>;
 } {
@@ -71,11 +80,12 @@ export function extractionSchema(pack: DomainPack): {
       description: slot.description,
     };
   }
+  const intents = extractionIntents(attachmentAvailable);
   const schema = z
     .object({
       language: z.enum(['uz', 'ru', 'en', 'other']),
       script: z.enum(['Latn', 'Cyrl', 'other']),
-      intent: z.enum(INTENTS),
+      intent: z.enum(intents),
       slots: z.object(slotShape).strict(),
       reply_language: z.enum(['uz', 'ru', 'en', 'none']).optional(),
     })
@@ -87,7 +97,7 @@ export function extractionSchema(pack: DomainPack): {
     properties: {
       language: { type: 'string', enum: ['uz', 'ru', 'en', 'other'] },
       script: { type: 'string', enum: ['Latn', 'Cyrl', 'other'] },
-      intent: { type: 'string', enum: [...INTENTS] },
+      intent: { type: 'string', enum: intents },
       slots: {
         type: 'object',
         additionalProperties: false,

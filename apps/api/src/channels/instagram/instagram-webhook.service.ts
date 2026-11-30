@@ -15,6 +15,7 @@ import {
 import { metaInboundKey, storedMetaId } from '../meta/meta-event-key.js';
 import { parseCarouselPayload, readCarousel } from './instagram-carousel.js';
 import { storyReplyContent } from './instagram-story.js';
+import { pendingInstagramVideo } from './instagram-video.js';
 import { upsertContactWithPerson } from '../../persons/ensure-contact.js';
 import {
   META_ECHO_EVENT,
@@ -33,7 +34,8 @@ const RECENT_CAROUSELS = 20;
 
 const EXTERNAL_ID = /^[0-9]{1,100}$/u;
 
-export type InstagramAcceptance = 'accepted' | 'duplicate' | 'unavailable';
+export type InstagramAcceptance =
+  'accepted' | 'duplicate' | 'ignored' | 'unavailable';
 
 /** Meta channels that share this durable intake (Instagram, Messenger). */
 export type MetaChannelType = 'instagram' | 'facebook';
@@ -111,16 +113,20 @@ export class InstagramWebhookService {
             tenantId,
             channelType,
             externalAccountId: event.accountId,
-            status: 'ACTIVE',
+            ...(channelType === 'instagram' ? { status: 'ACTIVE' } : {}),
             tenant: { status: 'ACTIVE' },
           },
           select: {
             id: true,
             tenantId: true,
+            status: true,
             tenant: { select: { retentionSettings: true } },
           },
         });
         if (!channel) return 'unavailable';
+        // Meta can still deliver for a Page after the operator turns it off.
+        if (channelType === 'facebook' && channel.status === 'DISABLED')
+          return 'ignored';
 
         await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`${channelType}-rate:${channel.id}`}, 0))) AS lock_result`;
 
@@ -223,9 +229,11 @@ export class InstagramWebhookService {
               : {
                   type: 'TEXT' as const,
                   text: event.text,
-                  ...(event.story
-                    ? { richContent: storyReplyContent(event.story) }
-                    : {}),
+                  ...(event.video
+                    ? { richContent: pendingInstagramVideo(event.video) }
+                    : event.story
+                      ? { richContent: storyReplyContent(event.story) }
+                      : {}),
                 }),
             sequence: (latest?.sequence ?? 0) + 1,
             providerChatId: event.customerId,
@@ -570,6 +578,11 @@ export class InstagramWebhookService {
             direction: 'INBOUND',
             type: 'COMMENT',
             text: event.text,
+            ...(mediaId &&
+            (event.mediaProductType === 'REELS' ||
+              event.mediaProductType === 'FEED')
+              ? { richContent: pendingInstagramVideo({ mediaId }) }
+              : {}),
             sequence: (latest?.sequence ?? 0) + 1,
             providerChatId: event.fromId,
             providerMessageId: providerKey,

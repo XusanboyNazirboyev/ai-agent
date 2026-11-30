@@ -41,3 +41,18 @@ Messenger-specific core in `apps/api/src/channels/facebook/`:
 - **Owner steps (Meta App Dashboard):** add the Messenger use case to the same Meta app; create a Facebook Login for Business configuration for Messenger (token type User access token; permissions `pages_messaging`, `pages_manage_metadata`, `pages_show_list`); register `https://<web host>/channels/facebook/callback`; in Webhooks subscribe the **Page** object to `messages` with callback `https://<api host>/webhooks/facebook` and the same verify token.
 - **Unverified until a live connect:** the token type the configuration issues; the exact permission names the configuration lists; real Page delivery and send.
 
+## Amendment (2026-11-26): local Page disconnect
+
+An OWNER or ADMIN can disconnect a Page through `DELETE /api/v1/channels/facebook/:id`.
+Tezda switches the channel off, deletes its encrypted Page token and audits the
+action in one transaction. The existing Page account and inbox history stay.
+Connecting the same Page again within the workspace restores its credentials and
+allows it to be enabled. Disabling alone keeps the token available for re-enable.
+
+Signed deliveries for a known disabled Page are acknowledged and discarded.
+Tezda leaves the Meta-side Page subscription and authorization in place. The
+Page administrator can remove the business integration on the Facebook side.
+Meta documents the separate Page-wide unsubscribe operation at
+https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps/
+(checked 2026-11-26).
+

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { PreferencesProvider } from '@/lib/preferences';
 import { SalesSite } from './sales-site';
 
 const replace = vi.fn();
@@ -28,7 +29,9 @@ function view(): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nProvider>
-        <SalesSite />
+        <PreferencesProvider>
+          <SalesSite />
+        </PreferencesProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -38,9 +41,26 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   replace.mockClear();
+  localStorage.removeItem('ac_theme');
+  delete document.documentElement.dataset.theme;
 });
 
 describe('SalesSite', () => {
+  it('restores the selected theme when the site reopens', () => {
+    answer({ contactUrl: null, plans: [] });
+    view();
+    const html = document.documentElement;
+    expect(html).not.toHaveAttribute('data-theme');
+    fireEvent.click(screen.getByTestId('theme-toggle'));
+    expect(html).toHaveAttribute('data-theme', 'dark');
+    cleanup();
+
+    view();
+    expect(html).toHaveAttribute('data-theme', 'dark');
+    fireEvent.click(screen.getByTestId('theme-toggle'));
+    expect(html).toHaveAttribute('data-theme', 'light');
+  });
+
   it('shows plans from the API with signup links, limits and no contact button without a link', async () => {
     answer({
       contactUrl: null,
@@ -57,7 +77,9 @@ describe('SalesSite', () => {
     });
     view();
     expect(await screen.findByTestId('site-plan')).toHaveTextContent('Basic');
-    expect(screen.getByTestId('site-plan')).toHaveTextContent('500 new leads');
+    expect(screen.getByTestId('site-plan')).toHaveTextContent(
+      '500 new customer enquiries',
+    );
     expect(screen.getByRole('link', { name: /Choose Basic/ })).toHaveAttribute(
       'href',
       '/signup?plan=basic',
@@ -80,7 +102,7 @@ describe('SalesSite', () => {
     // Owner 2026-11-24: no chat for the form yet, so Telegram only.
     expect(screen.queryByTestId('site-contact-form')).toBeNull();
     expect(
-      screen.getAllByRole('link', { name: 'Try 3 days free' }).length,
+      screen.getAllByRole('link', { name: 'Try 7 days free' }).length,
     ).toBeGreaterThan(1);
   });
 
@@ -103,8 +125,8 @@ describe('SalesSite', () => {
     expect(screen.queryByTestId('site-plans-more')).toBeNull();
   });
 
-  // Owner 2026-11-24: the page opens with the demo video, or the sample chat.
-  it('opens with the demo video when there is one, else the sample chat', async () => {
+  // Keep the product preview visible whether a demo video is configured or not.
+  it('uses product previews, supports an optional demo video, and shows pilot agencies', async () => {
     answer({
       plans: [],
       contactUrl: null,
@@ -115,7 +137,10 @@ describe('SalesSite', () => {
       'src',
       'https://cdn.example/demo.mp4',
     );
-    expect(screen.queryByTestId('site-chat-demo')).toBeNull();
+    expect(screen.getByTestId('site-leads-preview')).toHaveAttribute(
+      'src',
+      '/product/tezda-leads-en.webp',
+    );
     cleanup();
     answer({
       plans: [],
@@ -124,12 +149,24 @@ describe('SalesSite', () => {
       inquiryForm: true,
     });
     view();
-    expect(await screen.findByTestId('site-chat-demo')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'See how it works' }),
+    ).toHaveAttribute('href', '#workflow');
+    expect(
+      screen.getByRole('region', { name: 'From an enquiry to a manager' }),
+    ).toContainElement(screen.getByTestId('site-handoff-preview'));
     expect(screen.queryByTestId('site-video')).toBeNull();
-    expect(screen.getByTestId('site-results')).toBeTruthy();
     expect(await screen.findByTestId('site-contact-form')).toBeTruthy();
-    // No logos until real clients agree to be shown.
-    expect(screen.queryByTestId('site-clients')).toBeNull();
+    const pilots = screen.getByTestId('site-clients');
+    expect(pilots).toHaveTextContent('SM Travel');
+    expect(pilots).toHaveTextContent('Flyfartravel');
+    expect(pilots.querySelector('img, a')).toBeNull();
+    expect(
+      screen.getByRole('heading', {
+        name: 'What if the AI gives the wrong answer?',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(/Allow about 10 minutes/)).toBeVisible();
   });
 
   it('sends a signed-in person to Today', async () => {

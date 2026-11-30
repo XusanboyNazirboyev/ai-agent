@@ -25,7 +25,7 @@ import {
 } from '../../persistence/testing/test-clients.js';
 import { PrismaChannelSecretStore } from '../../secrets/channel-secret-store.js';
 import { createKeyring, SecretCipher } from '../../secrets/secret-cipher.js';
-import { metaInboundKey } from '../meta/meta-event-key.js';
+import { metaInboundKey, storedMetaId } from '../meta/meta-event-key.js';
 import { TelegramAgentPipeline } from '../telegram/telegram-agent-pipeline.js';
 import {
   TelegramProcessor,
@@ -36,6 +36,8 @@ import { InstagramApiError, InstagramGraphClient } from './instagram-graph.js';
 import { normalizeInstagramWebhook } from './instagram-normalizer.js';
 import { InstagramSender } from './instagram-sender.js';
 import { InstagramWebhookService } from './instagram-webhook.service.js';
+import type { InstagramVideoAnalyzer } from './instagram-video-analyzer.js';
+import { InstagramVideoContext } from './instagram-video-context.js';
 import {
   NotConfiguredSpeechToText,
   type SpeechToText,
@@ -134,6 +136,11 @@ async function fixture(options: {
   profile?: { status: number; body: unknown };
   /** The model's extraction slots and reply draft (default: IELTS, F1). */
   script?: { slots: Record<string, string>; text: string };
+  video?: {
+    readonly allowed: boolean;
+    readonly analyzer: Pick<InstagramVideoAnalyzer, 'enabled' | 'analyze'>;
+    readonly download: (url: string) => Promise<MediaDownload>;
+  };
   /** ADR 042: voice notes; the download and the STT are fakes. */
   voice?: {
     readonly stt: SpeechToText;
@@ -246,10 +253,31 @@ async function fixture(options: {
         options.voice.download,
       )
     : undefined;
+  const video = options.video
+    ? new InstagramVideoContext(
+        prisma,
+        instagram,
+        options.video.analyzer as InstagramVideoAnalyzer,
+        {
+          get: () => (options.video?.allowed ? [account.id] : []),
+        } as unknown as ConfigService<AppEnvironment, true>,
+        options.video.download,
+      )
+    : undefined;
   const processor = new TelegramProcessor(
     prisma,
     telegram as unknown as TelegramSender,
-    new TelegramAgentPipeline(prisma, agent, cfg, PRODUCTION),
+    new TelegramAgentPipeline(
+      prisma,
+      agent,
+      cfg,
+      PRODUCTION,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      video,
+    ),
     undefined,
     undefined,
     undefined,
@@ -281,6 +309,7 @@ async function receive(
   f: Fixture,
   text: string,
   customerId = CUSTOMER_ID,
+  attachments?: { type: string; payload: { url: string } }[],
 ): Promise<{ event: TelegramQueueEvent; mid: string }> {
   const mid = `mid.in.${++nextMid}.${randomUUID()}`;
   const normalized = normalizeInstagramWebhook(
@@ -295,7 +324,7 @@ async function receive(
               sender: { id: customerId },
               recipient: { id: f.igUserId },
               timestamp: Date.now(),
-              message: { mid, text },
+              message: { mid, text, ...(attachments ? { attachments } : {}) },
             },
           ],
         },
@@ -444,6 +473,70 @@ async function queueReply(
 }
 
 describe('Instagram DM: inbound to agent reply to Graph send', () => {
+  it('provides Reel observations to the agent without supplying the media URL', async () => {
+    const observation = 'A teacher demonstrates an IELTS speaking exercise.';
+    const url = 'https://scontent.cdninstagram.com/example.mp4';
+    const analyze = vi.fn(async () => observation);
+    const download = vi.fn(async (): Promise<MediaDownload> => ({
+      ok: true,
+      data: Uint8Array.of(1),
+      contentType: 'video/mp4',
+    }));
+    const f = await fixture({
+      mode: 'LIVE',
+      video: { allowed: true, analyzer: { enabled: true, analyze }, download },
+    });
+    const { event, mid } = await receive(
+      f,
+      'IELTS kursi haqida ayting',
+      CUSTOMER_ID,
+      [{ type: 'ig_reel', payload: { url } }],
+    );
+    await f.processor.process(event);
+    await f.processor.process(event);
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(f.provider.calls)).toContain(observation);
+    expect(JSON.stringify(f.provider.calls)).not.toContain(url);
+    const message = await db.message.findFirstOrThrow({
+      where: {
+        tenantId: f.tenantId,
+        direction: 'INBOUND',
+        providerMessageId: storedMetaId(mid),
+      },
+    });
+    expect(message.text).toBe('IELTS kursi haqida ayting');
+    expect(message.richContent).toEqual({
+      kind: 'instagram_video',
+      state: 'analyzed',
+      observation,
+    });
+    expect(await sends(f)).toHaveLength(1);
+  });
+
+  it('does not fetch video when the connection is outside the allowlist', async () => {
+    const analyze = vi.fn();
+    const download = vi.fn();
+    const f = await fixture({
+      mode: 'LIVE',
+      video: { allowed: false, analyzer: { enabled: true, analyze }, download },
+    });
+    const { event } = await receive(
+      f,
+      'IELTS kursi haqida ayting',
+      CUSTOMER_ID,
+      [
+        {
+          type: 'video',
+          payload: { url: 'https://scontent.cdninstagram.com/example.mp4' },
+        },
+      ],
+    );
+    await f.processor.process(event);
+    expect(download).not.toHaveBeenCalled();
+    expect(analyze).not.toHaveBeenCalled();
+    expect(await sends(f)).toHaveLength(1);
+  });
   it('LIVE without a Telegram group: answers via Instagram, never Telegram', async () => {
     const f = await fixture({ mode: 'LIVE' });
     expect(

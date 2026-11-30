@@ -71,7 +71,7 @@ export function Card(props: {
   return (
     <section
       data-testid={props.testId}
-      className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-card sm:p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{props.title}</h2>

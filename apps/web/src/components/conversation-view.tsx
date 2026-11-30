@@ -256,8 +256,8 @@ export function ConversationViewPane(props: {
   const canWrite =
     operating && state !== 'CLOSED' && !(state === 'OPERATOR_ACTIVE' && !mine);
   const busy = command.isPending || takeOver.isPending;
-  const operatorMode =
-    state === 'OPERATOR_ACTIVE' || state === 'WAITING_OPERATOR';
+  const waitingForOperator = state === 'WAITING_OPERATOR';
+  const operatorMode = state === 'OPERATOR_ACTIVE';
   function toOperator(): void {
     if (!busy && !(state === 'OPERATOR_ACTIVE' && mine)) takeOver.mutate();
   }
@@ -355,11 +355,14 @@ export function ConversationViewPane(props: {
           </Button>
         )}
         <Avatar name={view.contact.name} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
-          <h2 className="min-w-0 truncate text-sm leading-5 font-semibold">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:flex-nowrap">
+          <h2
+            title={name}
+            className="min-w-0 truncate text-sm leading-5 font-semibold"
+          >
             {name}
           </h2>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:flex-nowrap">
             <span
               data-testid="state"
               data-state={state}
@@ -389,41 +392,43 @@ export function ConversationViewPane(props: {
         </div>
         {canWrite ? (
           <div
-            role="radiogroup"
-            aria-label={t('mode.label')}
+            role={waitingForOperator ? 'group' : 'radiogroup'}
+            aria-label={t(
+              waitingForOperator ? 'mode.waitingActions' : 'mode.label',
+            )}
             className="order-last flex w-full gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5 lg:order-none lg:w-auto lg:shrink-0"
           >
             <button
               type="button"
-              role="radio"
-              aria-checked={!operatorMode}
+              role={waitingForOperator ? undefined : 'radio'}
+              aria-checked={waitingForOperator ? undefined : !operatorMode}
               data-testid="mode-ai"
               disabled={busy}
               onClick={toAi}
-              className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors lg:min-h-7 lg:flex-none ${
-                !operatorMode
+              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-center text-sm font-medium transition-colors sm:min-h-8 lg:min-h-7 lg:flex-none ${
+                !waitingForOperator && !operatorMode
                   ? 'bg-primary text-white'
                   : 'text-muted hover:text-fg'
               }`}
             >
               <Icon name="bot" className="h-3.5 w-3.5" />
-              {t('mode.ai')}
+              {t(waitingForOperator ? 'action.returnToBot' : 'mode.ai')}
             </button>
             <button
               type="button"
-              role="radio"
-              aria-checked={operatorMode}
+              role={waitingForOperator ? undefined : 'radio'}
+              aria-checked={waitingForOperator ? undefined : operatorMode}
               data-testid="take-over"
               disabled={busy}
               onClick={toOperator}
-              className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors lg:min-h-7 lg:flex-none ${
-                operatorMode
+              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-center text-sm font-medium transition-colors sm:min-h-8 lg:min-h-7 lg:flex-none ${
+                waitingForOperator || operatorMode
                   ? 'bg-primary text-white'
                   : 'text-muted hover:text-fg'
               }`}
             >
               <Icon name="headset" className="h-3.5 w-3.5" />
-              {t('mode.operator')}
+              {t(waitingForOperator ? 'mode.takeOver' : 'mode.operator')}
             </button>
           </div>
         ) : null}
@@ -542,6 +547,14 @@ export function ConversationViewPane(props: {
                               ? 'voice.pending'
                               : 'voice.transcript',
                         )}
+                      </p>
+                    ) : null}
+                    {message.videoAttachment ? (
+                      <p
+                        data-testid="video-attachment-label"
+                        className="text-xs font-medium"
+                      >
+                        {t('message.videoAttachment')}
                       </p>
                     ) : null}
                     {message.storyReply ? (

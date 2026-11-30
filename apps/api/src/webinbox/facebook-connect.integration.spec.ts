@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { FacebookOAuthClient } from '../channels/facebook/facebook-oauth.js';
 import { InstagramGraphClient } from '../channels/instagram/instagram-graph.js';
 import { OAuthStateLedger } from '../channels/instagram/instagram-oauth-state-ledger.js';
+import { InstagramWebhookService } from '../channels/instagram/instagram-webhook.service.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import type { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import {
@@ -92,6 +93,7 @@ async function tenant(
 function setup(pageId = `1000${randomInt(10 ** 9, 10 ** 10 - 1)}`): {
   pageId: string;
   controller: FacebookConnectController;
+  graph: InstagramGraphClient;
   store: PrismaChannelSecretStore;
   calls: { url: URL; method: string; body: string }[];
 } {
@@ -143,12 +145,13 @@ function setup(pageId = `1000${randomInt(10 ** 9, 10 ** 10 - 1)}`): {
   );
   const store = new PrismaChannelSecretStore(prisma, cipher);
   const config = { get: (key: string) => SETTINGS[key] } as never;
+  const graph = new InstagramGraphClient(request as unknown as typeof fetch);
   const controller = tenantScoped(
     new FacebookConnectController(
       prisma,
       config,
       store,
-      new InstagramGraphClient(request as unknown as typeof fetch),
+      graph,
       new FacebookOAuthClient(
         config,
         cipher,
@@ -158,7 +161,7 @@ function setup(pageId = `1000${randomInt(10 ** 9, 10 ** 10 - 1)}`): {
       privileged,
     ),
   );
-  return { pageId, controller, store: tenantScoped(store), calls };
+  return { pageId, controller, graph, store: tenantScoped(store), calls };
 }
 
 const stateOf = (s: ReturnType<typeof setup>, request: never): string =>
@@ -218,6 +221,127 @@ describe('connecting a Facebook Page for Messenger (ADR 040)', () => {
         s.controller.complete(t.request, { code: CODE, state: bad }),
       ).rejects.toMatchObject({ response: { code: 'OAUTH_STATE_INVALID' } });
     expect(s.calls).toHaveLength(before);
+  });
+
+  it('disconnects locally, keeps the inbox history, and reconnects the same Page', async () => {
+    const s = setup();
+    const t = await tenant();
+    const connected = await s.controller.complete(t.request, {
+      code: CODE,
+      state: stateOf(s, t.request),
+    });
+    await s.controller.enable(t.request, connected.id);
+    await db.channelAccount.update({
+      where: { id: connected.id },
+      data: { agentMode: 'LIVE' },
+    });
+    const inbox = new InstagramWebhookService(prisma, privileged);
+    const event = {
+      kind: 'text' as const,
+      messageId: `mid.${randomUUID()}`,
+      accountId: s.pageId,
+      customerId: '10001',
+      text: 'Hello',
+      receivedAt: new Date(),
+    };
+    expect(await inbox.accept(event, 'facebook')).toBe('accepted');
+    const other = await tenant();
+    const operator = await tenant('OPERATOR');
+    await expect(
+      s.controller.disconnect(other.request, connected.id),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      s.controller.disconnect(operator.request, connected.id),
+    ).rejects.toMatchObject({ status: 403 });
+
+    const before = s.calls.length;
+    await s.controller.disconnect(t.request, connected.id);
+    expect(s.calls).toHaveLength(before);
+    const owner = { tenantId: t.tenantId, channelAccountId: connected.id };
+    expect(await s.store.exists(owner, 'facebook_page_access_token')).toBe(
+      false,
+    );
+    expect(
+      await db.channelAccount.findUnique({ where: { id: connected.id } }),
+    ).toMatchObject({ status: 'DISABLED', agentMode: 'OFF' });
+    expect(
+      await inbox.accept(
+        {
+          ...event,
+          messageId: `mid.${randomUUID()}`,
+        },
+        'facebook',
+      ),
+    ).toBe('ignored');
+    expect(
+      await db.message.count({
+        where: {
+          tenantId: t.tenantId,
+          conversation: { channelAccountId: connected.id },
+        },
+      }),
+    ).toBe(1);
+    expect(
+      await db.auditEvent.count({
+        where: {
+          tenantId: t.tenantId,
+          action: 'channel.facebook_disconnected',
+          entityId: connected.id,
+        },
+      }),
+    ).toBe(1);
+    await expect(
+      s.controller.enable(t.request, connected.id),
+    ).rejects.toMatchObject({ response: { code: 'NOT_CONNECTED' } });
+
+    const reconnected = await s.controller.complete(t.request, {
+      code: CODE,
+      state: stateOf(s, t.request),
+    });
+    expect(reconnected).toMatchObject({
+      id: connected.id,
+      status: 'DISABLED',
+      agentMode: 'OFF',
+      credentialsConfigured: true,
+    });
+    expect((await s.controller.enable(t.request, connected.id)).status).toBe(
+      'ACTIVE',
+    );
+  });
+
+  it('does not reactivate a Page when disconnect wins during the Meta call', async () => {
+    const s = setup();
+    const t = await tenant();
+    const connected = await s.controller.complete(t.request, {
+      code: CODE,
+      state: stateOf(s, t.request),
+    });
+    let signalStarted!: () => void;
+    let finishSubscribe!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const subscribed = new Promise<void>((resolve) => {
+      finishSubscribe = resolve;
+    });
+    vi.spyOn(s.graph, 'subscribeMessengerPage').mockImplementationOnce(() => {
+      signalStarted();
+      return subscribed;
+    });
+    const enabling = s.controller.enable(t.request, connected.id);
+    const refusal = expect(enabling).rejects.toMatchObject({
+      response: { code: 'NOT_CONNECTED' },
+    });
+    await started;
+    try {
+      await s.controller.disconnect(t.request, connected.id);
+    } finally {
+      finishSubscribe();
+    }
+    await refusal;
+    expect(
+      await db.channelAccount.findUnique({ where: { id: connected.id } }),
+    ).toMatchObject({ status: 'DISABLED', agentMode: 'OFF' });
   });
 
   it('refuses no granted Page, a refused code, and another tenant’s Page', async () => {

@@ -163,6 +163,23 @@ describe('AppShell rail', () => {
     ]);
   });
 
+  it('groups the desktop links and keeps the active route on collapse', async () => {
+    renderShell('ADMIN');
+    await screen.findByTestId('children');
+    const nav = within(rail());
+    const work = within(nav.getByRole('group', { name: 'Workspace' }));
+    const manage = within(nav.getByRole('group', { name: 'Administration' }));
+    const inbox = work.getByRole('link', { name: 'Inbox' });
+    expect(inbox).toHaveAttribute('aria-current', 'page');
+    expect(manage.getByRole('link', { name: 'Billing' })).toBeInTheDocument();
+
+    fireEvent.click(nav.getByRole('button', { name: 'Collapse navigation' }));
+    expect(
+      nav.getByRole('button', { name: 'Expand navigation' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(inbox).toHaveAttribute('aria-current', 'page');
+  });
+
   it('warms only the route the operator points at', async () => {
     renderShell('ADMIN');
     await screen.findByTestId('children');

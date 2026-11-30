@@ -34,6 +34,11 @@ const businessTypes = [
   ['real-estate', 'Real estate sales'],
   ['services', 'Service business'],
   ['furniture', 'Furniture and custom manufacturing'],
+  ['construction-materials', 'Building materials'],
+  ['wholesale', 'Wholesale trade'],
+  ['event-rental', 'Event equipment rental'],
+  ['logistics', 'Logistics and freight'],
+  ['auto-parts', 'Auto parts'],
   ['general', 'Other business'],
   ['new-business', 'New business from the API'],
 ] as const;
@@ -102,8 +107,9 @@ async function fill(): Promise<void> {
 }
 
 describe('SignupPage', () => {
-  it('shows the plan as text and refuses an incomplete form', async () => {
+  it('shows the plan and seven-day trial and refuses an incomplete form', async () => {
     view(<SignupPage />);
+    expect(screen.getByText(/try tezda free for 7 days/i)).toBeInTheDocument();
     expect(await screen.findByTestId('signup-plan')).toHaveTextContent('basic');
     fireEvent.click(screen.getByTestId('signup-submit'));
     expect(await screen.findByTestId('signup-error')).toBeInTheDocument();
@@ -183,23 +189,53 @@ describe('SignupPage business type (owner 2026-11-23)', () => {
 });
 
 describe('SetupGuide', () => {
-  it('shows one step, skips it, and moves on', async () => {
-    view(<SetupGuide checklist={checklist} light="none" welcome={false} />);
+  it('starts with the channel choice and saves skipped steps per operator', async () => {
+    view(
+      <SetupGuide
+        operatorId="owner-one"
+        checklist={checklist}
+        light="none"
+        welcome={false}
+      />,
+    );
     expect(
-      await screen.findByTestId('setup-guide-business'),
+      await screen.findByTestId('setup-guide-channel'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Telegram' })).toHaveAttribute(
+      'href',
+      '/channels/telegram',
+    );
+    expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute(
+      'href',
+      '/channels/instagram',
+    );
     await act(async () => {
       fireEvent.click(screen.getByTestId('setup-guide-skip'));
     });
-    expect(screen.getByTestId('setup-guide-channel')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Add common answers' }),
+    ).toHaveAttribute('href', '/agent/knowledge');
+    cleanup();
+    view(
+      <SetupGuide
+        operatorId="owner-two"
+        checklist={checklist}
+        light="none"
+        welcome={false}
+      />,
+    );
+    expect(
+      await screen.findByTestId('setup-guide-channel'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('setup-guide-progress')).toHaveTextContent(
-      '0 of 5',
+      '0 of 4',
     );
   });
 
   it('stays hidden for an ordinary workspace', async () => {
     view(
       <SetupGuide
+        operatorId="another-owner"
         checklist={{ ...checklist, selfSignup: false }}
         light="none"
         welcome={false}
@@ -211,13 +247,14 @@ describe('SetupGuide', () => {
   it('shows for ?welcome=1 and uses the server state for done steps', async () => {
     view(
       <SetupGuide
+        operatorId="another-owner"
         checklist={{ ...checklist, selfSignup: false, channelConnected: true }}
         light="none"
         welcome
       />,
     );
     expect(await screen.findByTestId('setup-guide-progress')).toHaveTextContent(
-      '1 of 5',
+      '1 of 4',
     );
   });
 });

@@ -82,6 +82,8 @@ Start these now, in parallel with design. Lead times are *unverified* unless sta
 | 8 | Disclosure-of-automation wording per locale | Messenger policy, general trust | Owner approves wording | — |
 
 ## Meta App Review prerequisites
+For the current Tezda OAuth flows and the updated verification requirements, see [Meta App Review for public onboarding](../META_APP_REVIEW.md), checked 2026-11-26.
+
 Checked 2026-10-25 against official Meta pages. Items not confirmed are marked *unverified*. Confirm each item in the App Dashboard before submitting. Per owner decision 4, **submit only once the Instagram adapter demo works end to end.**
 
 **App settings (before submission)**

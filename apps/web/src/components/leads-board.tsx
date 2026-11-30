@@ -376,29 +376,43 @@ export function LeadsBoard(): ReactNode {
             </button>
           ) : null}
         </div>
-        {view !== 'archive' ? (
-          <label className="relative flex min-w-0 flex-1 basis-48 items-center sm:max-w-xs">
-            <span className="sr-only">{t('leads.search')}</span>
-            <Icon
-              name="search"
-              className="pointer-events-none absolute left-3 h-4 w-4 text-muted"
-            />
-            <input
-              type="search"
-              data-testid="leads-search"
-              value={search}
-              maxLength={80}
-              placeholder={t('leads.search')}
-              onChange={(e) => setSearch(e.target.value)}
-              className={`${fieldClass} w-full pl-9`}
-            />
-          </label>
-        ) : null}
-        <FiltersMenu
-          filters={filters}
-          onChange={setFilters}
-          isMobile={isMobile}
-        />
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:contents">
+          {view !== 'archive' ? (
+            <label className="relative flex w-full min-w-0 items-center sm:w-auto sm:flex-1 sm:basis-48 sm:max-w-xs">
+              <span className="sr-only">{t('leads.search')}</span>
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 h-4 w-4 text-muted"
+              />
+              <input
+                type="search"
+                data-testid="leads-search"
+                value={search}
+                maxLength={80}
+                placeholder={t('leads.search')}
+                onChange={(e) => setSearch(e.target.value)}
+                className={`${fieldClass} w-full pl-9`}
+              />
+            </label>
+          ) : null}
+          <FiltersMenu
+            filters={filters}
+            onChange={setFilters}
+            isMobile={isMobile}
+          />
+          {canAdd ? (
+            <Button
+              size="sm"
+              variant="primary"
+              icon="plus"
+              data-testid="lead-add"
+              className="ml-auto min-w-0 max-w-full"
+              onClick={() => setAdding({ stageId: null })}
+            >
+              {t('leads.add')}
+            </Button>
+          ) : null}
+        </div>
         {canAdd && view !== 'archive' ? (
           <Button
             size="sm"
@@ -423,18 +437,6 @@ export function LeadsBoard(): ReactNode {
               {t('leads.totalLabel', { count: totalLeads })}
             </span>
           </span>
-        ) : null}
-        {canAdd ? (
-          <Button
-            size="sm"
-            variant="primary"
-            icon="plus"
-            data-testid="lead-add"
-            className="ml-auto min-w-0 max-w-full"
-            onClick={() => setAdding({ stageId: null })}
-          >
-            {t('leads.add')}
-          </Button>
         ) : null}
         {canExport && active ? (
           <Button

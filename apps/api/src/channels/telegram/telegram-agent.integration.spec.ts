@@ -336,15 +336,42 @@ afterAll(async () => {
 });
 
 describe('agent mode OFF', () => {
-  it('keeps the Phase 2 echo unchanged', async () => {
+  it('keeps a message received while OFF quiet even when LIVE is enabled before the job starts', async () => {
     const f = await fixture({ mode: 'OFF' });
-    await f.processor.process(await receive(f, 'salom'));
-    const replies = await prisma.message.findMany({
-      where: { tenantId: f.tenantId, direction: 'OUTBOUND' },
+    const off = await receive(f, 'salom');
+    const { inboundEventId: oldId } = off.payload as {
+      inboundEventId: string;
+    };
+    expect(
+      await prisma.inboundEvent.findUniqueOrThrow({ where: { id: oldId } }),
+    ).toMatchObject({ status: 'PROCESSED' });
+
+    await prisma.channelAccount.update({
+      where: { id: f.channelAccountId },
+      data: { agentMode: 'LIVE' },
     });
-    expect(replies.map((reply) => reply.text)).toEqual(['salom']);
-    expect(await turns(f)).toHaveLength(0);
-    expect(f.provider.inner.calls).toHaveLength(0);
+    const live = await receive(f, 'IELTS kursi kerak, tel +998901234567');
+    const { inboundEventId: liveId } = live.payload as {
+      inboundEventId: string;
+    };
+    // A newer job may run first and must not claim the earlier message.
+    await f.processor.process(live);
+    await f.processor.process(off);
+    await f.processor.process(live);
+    await f.processor.process(off);
+
+    const recordedTurns = await turns(f);
+    expect(recordedTurns).toHaveLength(1);
+    expect(recordedTurns[0]).toMatchObject({
+      mode: 'LIVE',
+      inboundEventIds: [liveId],
+    });
+    expect(await outbound(f)).toBe(1);
+    expect(
+      await prisma.message.count({
+        where: { tenantId: f.tenantId, direction: 'INBOUND' },
+      }),
+    ).toBe(2);
   });
 });
 
