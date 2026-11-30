@@ -355,21 +355,21 @@ export function ConversationViewPane(props: {
           </Button>
         )}
         <Avatar name={view.contact.name} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:flex-nowrap">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:flex-nowrap">
           <h2
             title={name}
             className="min-w-0 truncate text-sm leading-5 font-semibold"
           >
             {name}
           </h2>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:flex-nowrap">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden lg:flex-nowrap">
             <span
               data-testid="state"
               data-state={state}
-              className="max-w-full min-w-0"
+              className="max-w-full min-w-0 overflow-hidden"
             >
               <Badge
-                className="max-w-full min-w-0"
+                className="max-w-full min-w-0 overflow-hidden"
                 title={t(`state.${state}`)}
                 tone={
                   state === 'WAITING_OPERATOR'
@@ -385,7 +385,7 @@ export function ConversationViewPane(props: {
               </Badge>
             </span>
             {view.contact.phone ? (
-              <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
+              <span className="flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted">
                 <Icon name="phone" className="h-3 w-3 shrink-0" />
                 <span className="min-w-0 truncate" title={view.contact.phone}>
                   {view.contact.phone}
