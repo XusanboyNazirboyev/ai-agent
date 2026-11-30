@@ -172,6 +172,32 @@ export const GROQ_FIRST_ROUTING_POLICY: RoutingPolicy =
     breaker: GEMINI_PRIMARY_ROUTING_POLICY.breaker,
   });
 
+/**
+ * Owner 2026-11-30: `gpt-oss-20b` worded Uzbek replies poorly in the test
+ * chat (copied the question, echoed the customer); `gpt-oss-120b` on the
+ * same free Groq plan did clearly better. Groq rate limits are per model, so
+ * `gpt-oss-20b` stays as the free fallback before the paid Gemini model.
+ * Same models as `gemini-lite`, so pricing `routing-gemini-lite-2026-11-21`
+ * applies. Selected with `LLM_ROUTING_POLICY_FILE=builtin:groq-120b`.
+ */
+export const GROQ_120B_ROUTING_POLICY: RoutingPolicy =
+  RoutingPolicySchema.parse({
+    version: 'groq-120b-2026-11-30',
+    tiers: {
+      FAST: [
+        { provider: 'groq', model: 'openai/gpt-oss-120b' },
+        { provider: 'groq', model: 'openai/gpt-oss-20b' },
+        { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+      ],
+      STRONG: [
+        { provider: 'groq', model: 'openai/gpt-oss-120b' },
+        { provider: 'groq', model: 'openai/gpt-oss-20b' },
+        { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+      ],
+    },
+    breaker: GEMINI_PRIMARY_ROUTING_POLICY.breaker,
+  });
+
 /** Policies selectable by name (`builtin:<name>`) instead of a file. */
 export const BUILTIN_ROUTING_POLICIES: Readonly<Record<string, RoutingPolicy>> =
   {
@@ -179,6 +205,7 @@ export const BUILTIN_ROUTING_POLICIES: Readonly<Record<string, RoutingPolicy>> =
     'gemini-primary-fast-groq': GEMINI_PRIMARY_FAST_GROQ_ROUTING_POLICY,
     'gemini-lite': GEMINI_LITE_ROUTING_POLICY,
     'groq-first': GROQ_FIRST_ROUTING_POLICY,
+    'groq-120b': GROQ_120B_ROUTING_POLICY,
   };
 
 export const DEFAULT_ROUTING_POLICY: RoutingPolicy = RoutingPolicySchema.parse({

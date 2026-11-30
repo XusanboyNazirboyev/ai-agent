@@ -9,6 +9,7 @@ import {
 import {
   GEMINI_LITE_ROUTING_POLICY,
   GROQ_FIRST_ROUTING_POLICY,
+  GROQ_120B_ROUTING_POLICY,
   GEMINI_PRIMARY_FAST_GROQ_ROUTING_POLICY,
   GEMINI_PRIMARY_ROUTING_POLICY,
 } from './routing-policy.js';
@@ -260,6 +261,32 @@ describe('groq-first routing policy (owner 2026-11-23)', () => {
   it('builds with every candidate priced by the Flash-Lite snapshot', () => {
     const built = buildRoutedProvider({
       policy: GROQ_FIRST_ROUTING_POLICY,
+      snapshot: PRICING_CATALOG.snapshot('routing-gemini-lite-2026-11-21'),
+      env: ALL_KEYS,
+      trustedProviders: TRUSTED,
+      requestTimeoutMs: 500,
+      maxRetries: 0,
+    });
+    expect(built.skipped).toEqual([]);
+  });
+});
+
+describe('groq-120b routing policy (owner 2026-11-30)', () => {
+  it('answers with gpt-oss-120b, then the free 20b, then paid Flash-Lite', () => {
+    expect(loadRoutingPolicy('builtin:groq-120b')).toBe(
+      GROQ_120B_ROUTING_POLICY,
+    );
+    for (const tier of ['FAST', 'STRONG'] as const)
+      expect(GROQ_120B_ROUTING_POLICY.tiers[tier].map((c) => c.model)).toEqual([
+        'openai/gpt-oss-120b',
+        'openai/gpt-oss-20b',
+        'gemini-3.5-flash-lite',
+      ]);
+  });
+
+  it('builds with every candidate priced by the Flash-Lite snapshot', () => {
+    const built = buildRoutedProvider({
+      policy: GROQ_120B_ROUTING_POLICY,
       snapshot: PRICING_CATALOG.snapshot('routing-gemini-lite-2026-11-21'),
       env: ALL_KEYS,
       trustedProviders: TRUSTED,
