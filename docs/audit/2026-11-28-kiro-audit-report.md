@@ -2,7 +2,7 @@
 
 **Sana:** 2026-11-28  
 **Rejim:** faqat read-only (hech qanday fayl tahrir qilinmagan, hech nima qo'shmagan)  
-**Asl katalog:** `/Users/xusanboynazirboyev/Documents/Projects/ai-agent`  
+**Asl katalog:** repo root
 **Holat:** buyruq `git status` o'rnatilgan Branch: `feat/dev-mock-connector` (origin'dan 8 commit orqaga)
 
 ---
