@@ -363,7 +363,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
               railCollapsed ? '' : 'xl:flex-row xl:justify-between xl:px-0.5'
             }`}
           >
-            {/* Collapsed on a wide screen, the toggle takes the logo's place (as in Gemini). */}
+            {/* Collapsed on a wide screen, the toggle button below shows the logo instead. */}
             <span
               className={`flex h-9 min-w-0 items-center gap-2 ${railCollapsed ? 'xl:hidden' : ''}`}
             >
@@ -380,9 +380,16 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
               aria-label={railAction}
               title={railAction}
               onClick={() => setRailCollapsed((collapsed) => !collapsed)}
-              className="hidden h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg xl:grid"
+              className="group hidden h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg xl:grid"
             >
-              <Icon name="sidebar" className="h-5 w-5" />
+              {/* Collapsed: the logo, turning into the toggle under the pointer or keyboard focus (as in Gemini). */}
+              {railCollapsed ? (
+                <BrandMark className="h-8 w-9 group-hover:hidden group-focus-visible:hidden" />
+              ) : null}
+              <Icon
+                name="sidebar"
+                className={`h-5 w-5 ${railCollapsed ? 'hidden group-hover:block group-focus-visible:block' : ''}`}
+              />
             </button>
           </div>
           {NAV_GROUPS.map((group) => (
