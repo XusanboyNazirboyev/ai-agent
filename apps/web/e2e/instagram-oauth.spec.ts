@@ -168,14 +168,14 @@ test('an admin connects Instagram with one click through Unified login, then ena
   await channel.getByTestId('confirm-accept').click();
   await expect(channel).toHaveCount(0);
 
-  await page.goto('/agent');
-  await expect(assistant.getByTestId('bot-current')).toHaveAttribute(
-    'data-mode',
-    'OFF',
+  // A disconnected account leaves the assistant page.
+  const loaded = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/channels' && response.ok(),
   );
-  await expect(assistant.getByTestId('bot-channel-inactive')).toBeVisible();
-  await expect(assistant.getByTestId('bot-mode-LIVE')).toBeDisabled();
-  await expect(assistant.getByTestId('bot-mode-SHADOW')).toBeDisabled();
+  await page.goto('/agent');
+  await loaded;
+  await expect(assistant).toHaveCount(0);
   await context.close();
 });
 

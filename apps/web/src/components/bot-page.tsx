@@ -58,7 +58,11 @@ export function BotPage(): ReactNode {
   // Owner 2026-11-23: what still keeps the bot from answering customers.
   const readiness = useQuery(goLiveQuery);
   const missing = readiness.data?.missing ?? [];
-  const items = query.data?.items ?? [];
+  // A channel switched off (or disconnected) in Channels has nothing to set
+  // here; it comes back once it is enabled again (owner 2026-11-30).
+  const items = (query.data?.items ?? []).filter(
+    (account) => account.status !== 'DISABLED',
+  );
   return (
     <div
       role="region"
@@ -189,14 +193,6 @@ export function BotPage(): ReactNode {
                 </Badge>
               </span>
             </header>
-            {account.status === 'DISABLED' ? (
-              <p
-                className="text-sm text-muted"
-                data-testid="bot-channel-inactive"
-              >
-                {t('botRefusal.CHANNEL_INACTIVE')}
-              </p>
-            ) : null}
             {effectiveNotice(account) ? (
               <div
                 role="status"
@@ -224,10 +220,7 @@ export function BotPage(): ReactNode {
                 const refusal = account.modeRefusals[mode];
                 const selected = account.agentMode === mode;
                 const disabled =
-                  !canChange ||
-                  Boolean(refusal) ||
-                  (account.status === 'DISABLED' && mode !== 'OFF') ||
-                  change.isPending;
+                  !canChange || Boolean(refusal) || change.isPending;
                 return (
                   <label
                     key={mode}
