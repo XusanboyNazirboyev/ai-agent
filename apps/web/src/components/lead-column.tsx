@@ -18,7 +18,7 @@ import { LeadCard } from './lead-card';
 import { filterParams, stageLabel, type LeadFilters } from './lead-board-utils';
 
 const ACCENT: Record<BoardStageView['kind'], string> = {
-  OPEN: 'border-t-primary',
+  OPEN: 'border-t-primary/30',
   WON: 'border-t-success-fg',
   LOST: 'border-t-danger',
 };

@@ -15,7 +15,7 @@ export function BrandMark(props: {
       viewBox="0 0 74 60"
       aria-hidden="true"
       focusable="false"
-      className={`${props.className ?? 'h-9 w-10'} ${props.inverse ? 'text-white' : 'text-primary'}`}
+      className={`${props.className ?? 'h-9 w-10'} ${props.inverse ? 'text-white' : 'text-[#1658f0]'}`}
     >
       <g className="fill-current">
         <rect x="2" y="13" width="12" height="4.6" rx="2.3" opacity="0.5" />

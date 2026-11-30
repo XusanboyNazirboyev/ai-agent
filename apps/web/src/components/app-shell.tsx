@@ -94,7 +94,8 @@ const PAGE_LABELS: Partial<Record<string, string>> = {
 const COUNT_CAP_LABEL = '99+';
 
 const CONNECTION_TONE: Record<string, Tone> = {
-  live: 'success',
+  // Healthy is the normal state: quiet grey; only trouble gets a colour.
+  live: 'neutral',
   connecting: 'warning',
   reconnecting: 'warning',
   polling: 'danger',
@@ -478,7 +479,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
             <div
               role="alert"
               data-testid="sla-banner"
-              className="flex shrink-0 items-center gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning-fg"
+              className="flex shrink-0 items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-sm text-warning-fg"
             >
               <Icon name="clock" />
               {t('banner.sla', { count: overdue })}

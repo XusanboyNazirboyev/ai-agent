@@ -428,7 +428,7 @@ export function LeadsBoard(): ReactNode {
           <span
             data-testid="leads-total"
             title={t('leads.totalLabel', { count: totalLeads })}
-            className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium"
+            className="inline-flex min-h-9 items-center px-1 text-sm text-muted tabular-nums"
           >
             <span aria-hidden="true">
               {t('leads.total', { count: totalLeads })}
@@ -441,7 +441,7 @@ export function LeadsBoard(): ReactNode {
         {canExport && active ? (
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             data-testid="leads-import"
             className="min-w-0 max-w-full"
             onClick={() => setImporting(true)}
@@ -452,7 +452,7 @@ export function LeadsBoard(): ReactNode {
         {canExport ? (
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             loading={exporting}
             data-testid="leads-export"
             className={`min-w-0 max-w-full ${canAdd ? '' : 'ml-auto'}`}

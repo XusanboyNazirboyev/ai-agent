@@ -74,11 +74,11 @@ export function TodayPage(): ReactNode {
       className="min-h-0 flex-1 overflow-y-auto"
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-3 sm:p-6">
-        <section className="rounded-3xl bg-primary-soft p-5 sm:p-7">
-          <h2 className="text-2xl font-semibold text-primary-fg">
+        <section className="px-1 pt-2">
+          <h2 className="text-2xl font-semibold text-fg">
             {t(`today.greeting.${part}`, { name })}
           </h2>
-          <p className="mt-1 text-base text-fg" data-testid="today-lead">
+          <p className="mt-1 text-base text-muted" data-testid="today-lead">
             {summary.isPending
               ? ' '
               : waiting > 0
@@ -161,7 +161,7 @@ function Tile(props: {
       data-testid={props.testId}
       className={`group flex flex-col gap-1 rounded-2xl border p-4 transition-colors hover:bg-surface-2 ${
         props.tone === 'danger'
-          ? 'border-danger-fg/40 bg-danger-soft'
+          ? 'border-danger-fg/30 bg-surface'
           : 'border-line bg-surface'
       }`}
     >

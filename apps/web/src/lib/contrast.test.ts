@@ -79,7 +79,8 @@ const PAIRS: [string, string, number, string][] = [
   // Non-text (WCAG 1.4.11): focus ring and logo mark against their surface.
   ['ring', 'surface', 3, 'focus ring'],
   ['ring', 'canvas', 3, 'focus ring'],
-  ['primary', 'surface', 3, 'logo mark'],
+  ['primary', 'surface', 3, 'primary button edge'],
+  ['#1658f0', 'surface', 3, 'logo mark (components/ui/brand.tsx)'],
 ];
 
 describe.each([
