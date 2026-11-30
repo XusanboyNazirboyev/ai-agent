@@ -682,20 +682,27 @@ export async function runAgentTurn(
       );
     supersede = { kind: 'SUPERSEDE', proposalId: pending.id };
   } else if (!fromComment) {
-    // Owner 2026-11-30: a plain "no" right after the operator offer is
-    // answered by code; the model read it as a new, unclear question.
+    // Owner 2026-11-30: a plain yes/no to the operator offer, or a plain "no"
+    // to an open question ("Qaysi mahsulot...?"), is decided by code; the
+    // model read it as a new, unclear message and the question came back.
     const lastAgent = [...input.history]
       .reverse()
       .find((entry) => entry.role === 'agent');
-    if (
+    const offered =
       lastAgent !== undefined &&
       locales
         .all()
-        .some((pack) =>
-          lastAgent.text.includes(pack.templates.offerOperator),
-        ) &&
-      confirmationOf(input.customerText, locales.all()) === 'DECLINE'
-    )
+        .some((pack) => lastAgent.text.includes(pack.templates.offerOperator));
+    const askedKey = input.progress?.priorTurns.at(-1)?.askedSlot;
+    const openQuestion = pack.slots.some(
+      (slot) => slot.key === askedKey && slot.type === 'text',
+    );
+    const answer =
+      offered || openQuestion
+        ? confirmationOf(input.customerText, locales.all())
+        : undefined;
+    if (answer === 'CONFIRM' && offered) return handover('CUSTOMER_REQUEST');
+    if (answer === 'DECLINE')
       return build(locale().templates.offerDeclined, 'ANSWERED');
   }
   const early = languageStop(
