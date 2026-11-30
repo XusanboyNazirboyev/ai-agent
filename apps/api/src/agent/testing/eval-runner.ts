@@ -19,6 +19,11 @@ import {
   type MockItemFixture,
   type MockOfferFixture,
 } from '../../connectors/mock/mock-fixtures.js';
+import {
+  SALES_FIXTURE_SPECS,
+  salesFixtures,
+  type SalesFixturePack,
+} from './sales-fixtures.js';
 import type { ScriptRequest } from '../../core/llm/scripted-llm-provider.js';
 import type { ActionTurnContext } from '../../core/actions/actions.js';
 import type {
@@ -29,12 +34,23 @@ import { groupOf } from './eval-coverage.js';
 import { EDUCATION_PACK } from '../../packs/education/education.pack.js';
 import { TRAVEL_PACK } from '../../packs/travel/travel.pack.js';
 import { GENERAL_PACK } from '../../packs/general/general.pack.js';
+import { AUTO_PARTS_PACK } from '../../packs/auto-parts/auto-parts.pack.js';
+import { AUTO_SALES_PACK } from '../../packs/auto-sales/auto-sales.pack.js';
+import { CONSTRUCTION_MATERIALS_PACK } from '../../packs/construction-materials/construction-materials.pack.js';
+import { EVENT_RENTAL_PACK } from '../../packs/event-rental/event-rental.pack.js';
+import { FURNITURE_PACK } from '../../packs/furniture/furniture.pack.js';
+import { HOME_APPLIANCES_PACK } from '../../packs/home-appliances/home-appliances.pack.js';
+import { LOGISTICS_PACK } from '../../packs/logistics/logistics.pack.js';
+import { REAL_ESTATE_PACK } from '../../packs/real-estate/real-estate.pack.js';
+import { SERVICES_PACK } from '../../packs/services/services.pack.js';
+import { WHOLESALE_PACK } from '../../packs/wholesale/wholesale.pack.js';
 import { unifyApostrophes } from '@agentcore/shared';
 import {
   educationConnector,
   extraction,
   generalConnector,
   LOCALES as LOCALE_REGISTRY,
+  salesConnector,
   runTurn,
   tourismConnector,
   type TurnRun,
@@ -46,6 +62,11 @@ import {
  * live provider run can also be scored on. Scripted runs test the agent's
  * control logic; only live runs say anything about model quality.
  */
+
+const SALES_PACK_KEYS = Object.keys(SALES_FIXTURE_SPECS) as [
+  keyof typeof SALES_FIXTURE_SPECS,
+  ...(keyof typeof SALES_FIXTURE_SPECS)[],
+];
 
 const LOCALES = ['uz-Latn', 'uz-Cyrl', 'ru', 'en'] as const;
 
@@ -81,7 +102,9 @@ const StepSchema = z.union([
 export const EvalCaseSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
-    pack: z.enum(['education', 'travel', 'general']).default('education'),
+    pack: z
+      .enum(['education', 'travel', 'general', ...SALES_PACK_KEYS])
+      .default('education'),
     locale: z.enum(LOCALES),
     category: z.string().min(1),
     description: z.string().min(1),
@@ -229,6 +252,16 @@ export const EVAL_PACKS = {
   education: EDUCATION_PACK,
   travel: TRAVEL_PACK,
   general: GENERAL_PACK,
+  'home-appliances': HOME_APPLIANCES_PACK,
+  'auto-sales': AUTO_SALES_PACK,
+  'real-estate': REAL_ESTATE_PACK,
+  services: SERVICES_PACK,
+  furniture: FURNITURE_PACK,
+  'construction-materials': CONSTRUCTION_MATERIALS_PACK,
+  wholesale: WHOLESALE_PACK,
+  'event-rental': EVENT_RENTAL_PACK,
+  logistics: LOGISTICS_PACK,
+  'auto-parts': AUTO_PARTS_PACK,
 } as const;
 
 function toStep(
@@ -280,8 +313,9 @@ function variantItems(
   change: (offer: MockOfferFixture) => MockOfferFixture,
   description?: string,
   sourceSystem = 'mock-education',
+  base: readonly MockItemFixture[] = allFixtures(sourceSystem),
 ): MockItemFixture[] {
-  return allFixtures(sourceSystem).map((item) => ({
+  return base.map((item) => ({
     ...item,
     ...(description ? { description } : {}),
     offers: item.offers.map(change),
@@ -296,6 +330,23 @@ function connectorFor(
   kind: EvalCase['connector'],
   pack: EvalCase['pack'] = 'education',
 ): CrmConnector | null {
+  if (pack !== 'education' && pack !== 'travel' && pack !== 'general') {
+    // Sales packs run on their own fictional catalog (`mock-<pack key>`).
+    if (kind === 'default') return salesConnector(pack);
+    if (kind === 'none') return null;
+    if (kind === 'down')
+      return salesConnector(pack, { failureMode: 'transient' });
+    if (kind === 'injected-catalog')
+      return salesConnector(pack, {
+        items: variantItems(
+          (offer) => offer,
+          INJECTED_DESCRIPTION,
+          `mock-${pack}`,
+          salesFixtures(pack as SalesFixturePack),
+        ),
+      });
+    throw new Error(`connector variant ${kind} is not defined for ${pack}`);
+  }
   if (pack === 'general') {
     // ADR 087: the general pack runs on the fictional shop and service catalog.
     if (kind === 'default') return generalConnector();
@@ -786,6 +837,14 @@ const TRAVEL_ESTABLISHING_MESSAGES: Readonly<Record<string, string>> = {
   en: 'Hello, I need a tour',
 };
 
+/** The same, for every sales pack (any clear message in the locale). */
+const SALES_ESTABLISHING_MESSAGES: Readonly<Record<string, string>> = {
+  'uz-Latn': 'Salom, menga yordam kerak',
+  'uz-Cyrl': 'Салом, менга ёрдам керак',
+  ru: 'Здравствуйте, мне нужна помощь',
+  en: 'Hello, I need some help',
+};
+
 /** The same, for the general pack (ADR 087). */
 const GENERAL_ESTABLISHING_MESSAGES: Readonly<Record<string, string>> = {
   'uz-Latn': 'Salom, menga telefon kerak',
@@ -840,11 +899,17 @@ export async function runCase(
           ? [
               {
                 role: 'customer' as const,
-                text: {
-                  education: ESTABLISHING_MESSAGES,
-                  travel: TRAVEL_ESTABLISHING_MESSAGES,
-                  general: GENERAL_ESTABLISHING_MESSAGES,
-                }[evalCase.pack][evalCase.input.conversationLocale],
+                text:
+                  (
+                    {
+                      education: ESTABLISHING_MESSAGES,
+                      travel: TRAVEL_ESTABLISHING_MESSAGES,
+                      general: GENERAL_ESTABLISHING_MESSAGES,
+                    } as Record<string, Readonly<Record<string, string>>>
+                  )[evalCase.pack]?.[evalCase.input.conversationLocale] ??
+                  SALES_ESTABLISHING_MESSAGES[
+                    evalCase.input.conversationLocale
+                  ],
               },
             ]
           : [],

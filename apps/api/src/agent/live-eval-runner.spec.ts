@@ -180,7 +180,12 @@ describe('evaluation runner (scripted model only)', () => {
 describe('evaluation through the OpenAI-compatible adapter (fixtures)', () => {
   it('names provider, host and model in the report and caps tokens', async () => {
     const subset = cases
-      .filter((c) => c.locale === 'en' && c.category === 'handover_request')
+      .filter(
+        (c) =>
+          c.pack === 'education' &&
+          c.locale === 'en' &&
+          c.category === 'handover_request',
+      )
       .slice(0, 1);
     const fakeFetch = (async () =>
       new Response(

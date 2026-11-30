@@ -1,6 +1,7 @@
 import type { DomainPack } from '@agentcore/shared';
 import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
 import { MockConnector } from '../../connectors/mock/mock-connector.js';
+import { salesFixtures, type SalesFixturePack } from './sales-fixtures.js';
 import { allFixtures } from '../../connectors/mock/mock-fixtures.js';
 import { INITIAL_LOCALE_PACKS } from '../../locales/locale-packs.js';
 import { EDUCATION_PACK } from '../../packs/education/education.pack.js';
@@ -60,6 +61,22 @@ export function generalConnector(
     {
       sourceSystem: 'mock-general',
       items: allFixtures('mock-general'),
+      ...overrides,
+    },
+  );
+}
+
+/** A sales pack's fictional catalog (`mock-<pack key>`). */
+export function salesConnector(
+  packKey: string,
+  overrides: Partial<ConstructorParameters<typeof MockConnector>[1]> = {},
+): MockConnector {
+  const sourceSystem = `mock-${packKey}`;
+  return new MockConnector(
+    { tenantId: 'tenant-eval', connectorKey: 'mock' },
+    {
+      sourceSystem,
+      items: salesFixtures(packKey as SalesFixturePack),
       ...overrides,
     },
   );

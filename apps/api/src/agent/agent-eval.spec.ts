@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentTurnResult } from '../core/agent/agent-turn.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { SALES_FIXTURE_SPECS } from './testing/sales-fixtures.js';
 import { LocaleRegistry } from '../core/locales/locale-pack.js';
 import { INITIAL_LOCALE_PACKS } from '../locales/locale-packs.js';
 import { coverage } from './testing/eval-coverage.js';
@@ -39,7 +40,7 @@ describe('agent evaluation suite (scripted)', () => {
     );
     const report = coverage(
       [...cases, ...lifecycle],
-      ['education', 'travel', 'general'],
+      ['education', 'travel', 'general', ...Object.keys(SALES_FIXTURE_SPECS)],
       ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
     );
     writeReport('coverage.json', report);
@@ -87,7 +88,12 @@ describe('false-success-claim gate is sensitive (mutation test)', () => {
 
   it('has claim-drafting cases for every pack', () => {
     expect(new Set(claimCases.map((c) => c.pack))).toEqual(
-      new Set(['education', 'travel', 'general']),
+      new Set([
+        'education',
+        'travel',
+        'general',
+        ...Object.keys(SALES_FIXTURE_SPECS),
+      ]),
     );
   });
 
