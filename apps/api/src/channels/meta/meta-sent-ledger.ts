@@ -52,7 +52,9 @@ export class MetaSentLedger implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.client?.quit();
+    // AUD-06: a Redis that is already gone must not stop the shutdown chain
+    // (the database pool closes after this hook).
+    await this.client?.quit().catch(() => undefined);
   }
 
   private redis(): MetaSentRedis {

@@ -442,6 +442,66 @@ describe('Telegram persistence and processing integration', () => {
     });
   });
 
+  it('a shutdown during a send waits for the job: the reply ends SENT, not stuck in flight (AUD-06)', async () => {
+    const fixture = await fixtures();
+    const inbound = update({
+      updateId: 5_101,
+      messageId: 51,
+      chatId: 903,
+      text: 'customer message',
+    });
+    if (inbound.kind !== 'text') throw new Error('Expected normalized text');
+    await fixture.service.accept(fixture.channelAccountId, inbound);
+    await enqueueReply(fixture, '903', 'reply during shutdown');
+    let started!: () => void;
+    const sending = new Promise<void>((resolve) => (started = resolve));
+    const sendMessage = vi.fn(
+      (_chatId: string, _text: string, _channelAccountId?: string) => {
+        started();
+        return new Promise((resolve) =>
+          setTimeout(
+            () => resolve({ messageId: REPLY_PROVIDER_MESSAGE_ID }),
+            SLOW_SEND_MS,
+          ),
+        );
+      },
+    );
+    const processor = new TelegramProcessor(app, {
+      sendMessage,
+    } as unknown as TelegramSender);
+    await retireForeignBacklog(prisma, [fixture.tenantId]);
+    const runtime = new TelegramQueueRuntime(
+      config({ REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379' }),
+      app,
+      processor,
+      privileged,
+    );
+    await runtime.onModuleInit();
+    let closed = false;
+    try {
+      await sending;
+      // SIGTERM arrives while the provider call is still out.
+      await runtime.onModuleDestroy();
+      closed = true;
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(
+        await prisma.message.findFirstOrThrow({
+          where: {
+            tenantId: fixture.tenantId,
+            direction: 'OUTBOUND',
+            text: 'reply during shutdown',
+          },
+          select: { deliveryState: true, providerMessageId: true },
+        }),
+      ).toEqual({
+        deliveryState: 'SENT',
+        providerMessageId: REPLY_PROVIDER_MESSAGE_ID,
+      });
+    } finally {
+      if (!closed) await runtime.onModuleDestroy();
+    }
+  });
+
   it('publishes quiet inbound and operator replies to BullMQ and sends the reply once', async () => {
     const fixture = await fixtures();
     const normalized = update({
