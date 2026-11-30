@@ -50,7 +50,7 @@ import {
   type WerLanguage,
   werOf,
   wordErrors,
-} from '../src/voice/wer.js';
+} from '../src/speech/wer.js';
 
 const AUDIO = /\.(ogg|oga|opus|m4a|mp3|wav)$/iu;
 const DEFAULT_KEYTERMS = [

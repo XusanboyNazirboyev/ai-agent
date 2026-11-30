@@ -1,6 +1,6 @@
 /**
  * Word error rate for the Uzbek STT check (ADR 045 slice 3, step 6). Pure
- * functions; the runner is `scripts/voice-wer.ts`.
+ * functions; the runner is `scripts/stt-compare.ts`.
  *
  * Normalisation (docs/voice/wer-recording-script-uz.md): case, punctuation
  * and the apostrophe variants used for o‘ / g‘ and the tutuq belgisi are

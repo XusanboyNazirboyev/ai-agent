@@ -1,4 +1,4 @@
-import { ELEVENLABS_TTS_MODEL } from '../voice/adapters/elevenlabs.js';
+import { ELEVENLABS_TTS_MODEL } from './elevenlabs-pricing.js';
 
 /**
  * Voice replies (owner 2026-11-21): one bot reply as an MP3 file through

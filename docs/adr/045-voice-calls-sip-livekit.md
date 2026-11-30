@@ -1,6 +1,6 @@
 # ADR 045: Voice calls over SIP with LiveKit
 
-- **Status:** Accepted (owner decisions 2026-11-09, open items answered the same day). Every vendor sits behind a port. Not implemented.
+- **Status:** Accepted (owner decisions 2026-11-09, open items answered the same day). Every vendor sits behind a port. Not implemented. **Parked and code removed 2026-11-30 (owner):** the unwired `apps/api/src/voice/` slice (ports, fakes, LiveKit and ElevenLabs realtime adapters, latency harness) and its scripts were deleted; recover them from git history (last present in `5b5e4b25`). The WER helpers moved to `apps/api/src/speech/wer.ts` and the ElevenLabs TTS price to `apps/api/src/speech/elevenlabs-pricing.ts`, which voice-note replies (ADR 042) still use.
 - **Context:** owner Stage 2: an AI voice agent on real phone lines, inbound (24/7 virtual receptionist) and outbound (speed-to-lead call-back, appointment reminders). Voice calls were not in the spec; this ADR adds them.
 
 ## Owner decisions (2026-11-09)

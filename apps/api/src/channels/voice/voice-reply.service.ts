@@ -21,7 +21,10 @@ import { NeuronAiReplyTts } from '../../speech/neuronai-reply-tts.js';
 import { encodeToAac } from '../../speech/ogg-opus-encoder.js';
 import { InstagramSender } from '../instagram/instagram-sender.js';
 import { VoiceMediaStore } from './voice-media.js';
-import { ELEVENLABS_PRICING, ttsCostNano } from '../../voice/metering.js';
+import {
+  ELEVENLABS_PRICING,
+  ttsCostNano,
+} from '../../speech/elevenlabs-pricing.js';
 import {
   TelegramApiError,
   TelegramSender,
