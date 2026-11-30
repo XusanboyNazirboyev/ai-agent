@@ -1,13 +1,18 @@
 import type { DomainPack } from '@agentcore/shared';
+import { AUTO_PARTS_PACK } from './auto-parts/auto-parts.pack.js';
 import { AUTO_SALES_PACK } from './auto-sales/auto-sales.pack.js';
+import { CONSTRUCTION_MATERIALS_PACK } from './construction-materials/construction-materials.pack.js';
 import { EDUCATION_PACK } from './education/education.pack.js';
+import { EVENT_RENTAL_PACK } from './event-rental/event-rental.pack.js';
 import { FURNITURE_PACK } from './furniture/furniture.pack.js';
 import { GENERAL_PACK } from './general/general.pack.js';
 import { HOME_APPLIANCES_PACK } from './home-appliances/home-appliances.pack.js';
+import { LOGISTICS_PACK } from './logistics/logistics.pack.js';
 import { REAL_ESTATE_PACK } from './real-estate/real-estate.pack.js';
 import { copy } from './sales/sales-pack.js';
 import { SERVICES_PACK } from './services/services.pack.js';
 import { TRAVEL_PACK } from './travel/travel.pack.js';
+import { WHOLESALE_PACK } from './wholesale/wholesale.pack.js';
 
 /** Registration is shared by pack resolution and the public signup picker. */
 const PACKS = [
@@ -67,6 +72,51 @@ const PACKS = [
       'Мебель ва буюртма асосида ишлаб чиқариш',
       'Мебель и изготовление на заказ',
       'Furniture and custom manufacturing',
+    ),
+  ],
+  [
+    CONSTRUCTION_MATERIALS_PACK,
+    copy(
+      'Qurilish materiallari',
+      'Қурилиш материаллари',
+      'Строительные материалы',
+      'Building materials',
+    ),
+  ],
+  [
+    WHOLESALE_PACK,
+    copy(
+      'Ulgurji savdo',
+      'Улгуржи савдо',
+      'Оптовая торговля',
+      'Wholesale trade',
+    ),
+  ],
+  [
+    EVENT_RENTAL_PACK,
+    copy(
+      'Tadbir jihozlari ijarasi',
+      'Тадбир жиҳозлари ижараси',
+      'Прокат оборудования для мероприятий',
+      'Event equipment rental',
+    ),
+  ],
+  [
+    LOGISTICS_PACK,
+    copy(
+      'Logistika va yuk tashish',
+      'Логистика ва юк ташиш',
+      'Логистика и перевозки',
+      'Logistics and freight',
+    ),
+  ],
+  [
+    AUTO_PARTS_PACK,
+    copy(
+      'Avto ehtiyot qismlari',
+      'Авто эҳтиёт қисмлари',
+      'Автозапчасти',
+      'Auto parts',
     ),
   ],
   [

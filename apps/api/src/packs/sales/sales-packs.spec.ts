@@ -1,3 +1,4 @@
+import type { DomainPack } from '@agentcore/shared';
 import { describe, expect, it } from 'vitest';
 import { extraction, runTurn } from '../../agent/testing/agent-harness.js';
 import { MockConnector } from '../../connectors/mock/mock-connector.js';
@@ -9,12 +10,17 @@ import {
   type ScriptStep,
 } from '../../core/llm/scripted-llm-provider.js';
 import { INITIAL_LOCALE_PACKS } from '../../locales/locale-packs.js';
+import { AUTO_PARTS_PACK } from '../auto-parts/auto-parts.pack.js';
 import { AUTO_SALES_PACK } from '../auto-sales/auto-sales.pack.js';
+import { CONSTRUCTION_MATERIALS_PACK } from '../construction-materials/construction-materials.pack.js';
+import { EVENT_RENTAL_PACK } from '../event-rental/event-rental.pack.js';
 import { FURNITURE_PACK } from '../furniture/furniture.pack.js';
 import { HOME_APPLIANCES_PACK } from '../home-appliances/home-appliances.pack.js';
+import { LOGISTICS_PACK } from '../logistics/logistics.pack.js';
 import { REAL_ESTATE_PACK } from '../real-estate/real-estate.pack.js';
 import { DOMAIN_PACKS, SIGNUP_PACK_KEYS, packByKey } from '../registry.js';
 import { SERVICES_PACK } from '../services/services.pack.js';
+import { WHOLESALE_PACK } from '../wholesale/wholesale.pack.js';
 
 const cases = [
   {
@@ -50,7 +56,121 @@ const cases = [
     title: 'Atlas Home Cleaning',
     preference: ['preferred_time', ['juma', 'жума', 'пятница', 'Friday']],
   },
+  {
+    pack: CONSTRUCTION_MATERIALS_PACK,
+    primary: 'material',
+    title: 'Atlas Tile',
+    preference: ['requested_quantity', ['12,5', '12,5', '12,5', '12.5']],
+  },
+  {
+    pack: WHOLESALE_PACK,
+    primary: 'product',
+    title: 'Atlas Tea Case',
+    preference: [
+      'delivery_cadence',
+      ['har hafta', 'ҳар ҳафта', 'еженедельно', 'weekly'],
+    ],
+  },
+  {
+    pack: EVENT_RENTAL_PACK,
+    primary: 'equipment',
+    title: 'Atlas Stage Lights',
+    preference: ['event_date', ['15-may', '15 май', '15 мая', 'May 15']],
+  },
+  {
+    pack: LOGISTICS_PACK,
+    primary: 'freight_service',
+    title: 'Atlas Road Freight',
+    preference: [
+      'pickup_location',
+      ['Toshkent', 'Тошкент', 'Ташкент', 'Tashkent'],
+    ],
+  },
+  {
+    pack: AUTO_PARTS_PACK,
+    primary: 'part',
+    title: 'Atlas Cabin Filter',
+    preference: ['vehicle_year', ['2022', '2022', '2022', '2022']],
+  },
 ] as const;
+
+it.each<{ pack: DomainPack; text: string; slots: Record<string, string> }>([
+  {
+    pack: CONSTRUCTION_MATERIALS_PACK,
+    text: 'Toshkentga 12,5 m² kafel yetkazish bilan qancha bo‘ladi?',
+    slots: {
+      material: 'kafel',
+      requested_quantity: '12,5',
+      requested_unit: 'm²',
+      delivery_area: 'Toshkent',
+    },
+  },
+  {
+    pack: WHOLESALE_PACK,
+    text: 'Choydan har hafta paletda 12 quti uchun alohida narx kerak.',
+    slots: {
+      product: 'choy',
+      lot_size: '12 quti',
+      packaging: 'palet',
+      delivery_cadence: 'har hafta',
+    },
+  },
+  {
+    pack: EVENT_RENTAL_PACK,
+    text: 'Samarqandda 15-may 120 mehmon uchun 20 ta stulni band qilib bering.',
+    slots: {
+      equipment: 'stul',
+      event_date: '15-may',
+      event_location: 'Samarqand',
+      guest_count: '120',
+      equipment_quantity: '20 ta',
+    },
+  },
+  {
+    pack: LOGISTICS_PACK,
+    text: 'Juma kuni Toshkentdan Samarqandga 240 kg uskunani yuborish narxi qancha? Quti 120 × 80 × 70 sm.',
+    slots: {
+      pickup_location: 'Toshkent',
+      dropoff_location: 'Samarqand',
+      cargo_type: 'uskuna',
+      cargo_weight: '240 kg',
+      cargo_dimensions: '120 × 80 × 70 sm',
+      dispatch_time: 'juma',
+    },
+  },
+  {
+    pack: AUTO_PARTS_PACK,
+    text: 'Chevrolet Cobalt 2022 mexanika uchun 004-AQ detaliga analogni mutaxassis tekshirib bersin.',
+    slots: {
+      part: '004-AQ',
+      vehicle_make: 'Chevrolet',
+      vehicle_model: 'Cobalt',
+      vehicle_year: '2022',
+      vehicle_variant: 'mexanika',
+    },
+  },
+])(
+  'keeps buyer requirements on $pack.key handover',
+  async ({ pack, text, slots }) => {
+    const { result } = await runTurn({
+      pack,
+      text,
+      input: { conversationLocale: 'uz-Latn' },
+      connector: null,
+      provider: new ScriptedLlmProvider([
+        extraction(slots, 'human_request', 'uz', 'Latn', pack),
+      ]),
+    });
+    expect(result).toMatchObject({
+      outcome: 'HANDOVER',
+      handover: 'CUSTOMER_REQUEST',
+      tools: [],
+    });
+    for (const [key, value] of Object.entries(slots)) {
+      expect(result.slots[key]?.value).toBe(value.normalize('NFKC'));
+    }
+  },
+);
 
 const locales = [
   {
