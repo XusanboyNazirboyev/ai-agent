@@ -164,6 +164,7 @@ export function BotPage(): ReactNode {
           <section
             key={account.id}
             data-testid="bot-account"
+            data-account-id={account.id}
             aria-labelledby={`bot-${account.id}`}
             className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5"
           >

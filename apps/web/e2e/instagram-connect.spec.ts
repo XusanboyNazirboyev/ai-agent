@@ -98,7 +98,7 @@ test('an admin connects an Instagram account with its token, enables and disable
   const card = page
     .getByTestId('channel-account')
     .filter({ hasText: `@${USERNAME}` });
-  await expect(card).toContainText('Active');
+  await expect(card).toContainText('Channel connected');
   expect(subscribed).toEqual(['messages,messaging_postbacks']);
   // Telegram-only actions are not offered for Instagram.
   await expect(card.getByTestId('account-test')).toHaveCount(0);
@@ -110,7 +110,7 @@ test('an admin connects an Instagram account with its token, enables and disable
   await card.getByTestId('account-disable').click();
   await expect(card).toContainText('Disabled');
   await card.getByTestId('account-enable').click();
-  await expect(card).toContainText('Active');
+  await expect(card).toContainText('Channel connected');
   expect(subscribed).toEqual([
     'messages,messaging_postbacks',
     'messages,messaging_postbacks',

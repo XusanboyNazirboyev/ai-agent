@@ -132,9 +132,10 @@ test('pilot rows cover the viewport, move in opposite directions and can pause',
 
   for (const track of await tracks.all()) {
     const coversWindow = await track.evaluate((element) => {
-      const windowWidth = element.parentElement!.clientWidth;
+      // Both sides as fractional boxes; clientWidth rounds to whole pixels.
+      const windowWidth = element.parentElement!.getBoundingClientRect().width;
       return [...element.children].every(
-        (copy) => copy.getBoundingClientRect().width >= windowWidth,
+        (copy) => copy.getBoundingClientRect().width >= windowWidth - 1,
       );
     });
     expect(coversWindow).toBe(true);

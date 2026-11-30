@@ -193,6 +193,7 @@ function AccountCard(props: {
   return (
     <li
       data-testid="channel-account"
+      data-account-id={account.id}
       className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card"
     >
       <div className="flex min-w-0 items-center justify-between gap-2">

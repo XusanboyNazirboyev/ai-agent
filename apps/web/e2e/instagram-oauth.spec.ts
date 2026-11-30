@@ -151,10 +151,12 @@ test('an admin connects Instagram with one click through Unified login, then ena
     .filter({ hasText: `@${USERNAME}` });
   await expect(channel).toBeVisible();
 
+  // Other specs leave Instagram accounts in this tenant: target this one.
+  const accountId = await channel.getAttribute('data-account-id');
   await page.goto('/agent');
-  const assistant = page
-    .getByTestId('bot-account')
-    .filter({ hasText: 'Instagram' });
+  const assistant = page.locator(
+    `[data-testid="bot-account"][data-account-id="${accountId}"]`,
+  );
   await assistant.getByTestId('bot-mode-SHADOW').click({ force: true });
   await expect(assistant.getByTestId('bot-current')).toHaveAttribute(
     'data-mode',

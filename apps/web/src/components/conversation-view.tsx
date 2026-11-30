@@ -355,14 +355,14 @@ export function ConversationViewPane(props: {
           </Button>
         )}
         <Avatar name={view.contact.name} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:flex-nowrap">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
           <h2
             title={name}
             className="min-w-0 truncate text-sm leading-5 font-semibold"
           >
             {name}
           </h2>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:flex-nowrap">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span
               data-testid="state"
               data-state={state}
