@@ -450,16 +450,12 @@ export function ChannelsPage(props: {
     queryFn: () => api<ChannelList>('/api/v1/channels'),
   });
   const items = query.data?.items ?? [];
-  // Disconnected Meta accounts keep their history and reappear on reconnect.
+  // A disconnected account (off, keys deleted) leaves the list; its history
+  // stays. A failed Telegram disconnect keeps its keys, so it stays to retry.
   const shown = items.filter(
     (account) =>
       (!props.only || account.channelType === props.only) &&
-      !(
-        (account.channelType === 'instagram' ||
-          account.channelType === 'facebook') &&
-        account.status === 'DISABLED' &&
-        !account.credentialsConfigured
-      ),
+      !(account.status === 'DISABLED' && !account.credentialsConfigured),
   );
   const capabilities = query.data?.capabilities ?? {
     secretsConfigured: false,

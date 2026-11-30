@@ -172,8 +172,8 @@ test('an admin connects a Telegram bot with its token, enables it, checks it, se
   await expect(card.getByTestId('account-drop-pending')).not.toBeChecked();
   await card.getByTestId('account-disconnect').click();
   await card.getByTestId('confirm-accept').click();
-  await expect(card).toContainText('No bot credentials');
-  await expect(card.getByTestId('account-enable')).toHaveCount(0);
+  // Disconnected: keys deleted and the card leaves the list.
+  await expect(card).toHaveCount(0);
   await admin.context.close();
 });
 

@@ -51,10 +51,8 @@ export function TodayPage(): ReactNode {
   const summary = useQuery({ ...todayQuery, refetchInterval: 30_000 });
   const channels = useQuery(channelsQuery);
 
-  const liveChannels = channels.data?.items.filter(
-    (account) => !account.isTestAccount,
-  );
-  const light = liveChannels ? assistantLight(liveChannels) : null;
+  // Test accounts count: an owner trying the bot on one has a connected channel.
+  const light = channels.data ? assistantLight(channels.data.items) : null;
   const [welcome, setWelcome] = useState<boolean | null>(null);
   useEffect(() => {
     setWelcome(
