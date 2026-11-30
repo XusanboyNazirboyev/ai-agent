@@ -355,21 +355,22 @@ export function ConversationViewPane(props: {
           </Button>
         )}
         <Avatar name={view.contact.name} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:flex-nowrap">
           <h2
             title={name}
             className="min-w-0 truncate text-sm leading-5 font-semibold"
           >
             {name}
           </h2>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:flex-nowrap">
             <span
               data-testid="state"
               data-state={state}
               className="max-w-full min-w-0"
             >
               <Badge
-                className="max-w-full"
+                className="max-w-full min-w-0"
+                title={t(`state.${state}`)}
                 tone={
                   state === 'WAITING_OPERATOR'
                     ? 'warning'
@@ -379,13 +380,16 @@ export function ConversationViewPane(props: {
                 }
                 dot
               >
-                {t(`state.${state}`)}
+                {/* One compact row on wide screens: a long label ends in "…". */}
+                <span className="min-w-0 truncate">{t(`state.${state}`)}</span>
               </Badge>
             </span>
             {view.contact.phone ? (
-              <span className="flex min-w-0 items-center gap-1 text-xs break-all text-muted">
+              <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
                 <Icon name="phone" className="h-3 w-3 shrink-0" />
-                {view.contact.phone}
+                <span className="min-w-0 truncate" title={view.contact.phone}>
+                  {view.contact.phone}
+                </span>
               </span>
             ) : null}
           </span>

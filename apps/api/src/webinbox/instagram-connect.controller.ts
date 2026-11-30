@@ -499,11 +499,6 @@ export class InstagramConnectController {
   }
 
   /**
-   * Stops processing: the account is DISABLED and the assistant OFF. Meta's
-   * unsubscribe call is not used (not read in the docs); deliveries for a
-   * disabled account are refused by the intake.
-   */
-  /**
    * ADR 043 amendment (owner 2026-11-24): turns comment auto-replies on or off
    * and sets the optional words a comment must contain. Turning them on for an
    * active account subscribes Meta's `comments` field first: if Meta refuses
@@ -556,6 +551,11 @@ export class InstagramConnectController {
     return this.summary(who.tenantId, id);
   }
 
+  /**
+   * Stops processing: the account is DISABLED and the assistant OFF. Meta's
+   * unsubscribe call is not used (not read in the docs); deliveries for a
+   * disabled account are refused by the intake.
+   */
   @Post(':id/disable')
   async disable(
     @Req() request: InboxRequest,
