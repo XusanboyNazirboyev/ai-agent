@@ -43,6 +43,7 @@ import {
   mfaHttpError,
   parseMfaBody,
 } from '../auth/mfa-http.js';
+import { Public } from '../http/public.decorator.js';
 
 const AcceptBody = z.object({
   displayName: z
@@ -179,6 +180,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Public()
   @HttpCode(200)
   async login(
     @Body() body: unknown,
@@ -206,6 +208,7 @@ export class AuthController {
 
   /** Second step of a sign-in (ADR 048 §4): the challenge plus a code or recovery code. */
   @Post('login/mfa')
+  @Public()
   @HttpCode(200)
   async loginMfa(
     @Body() body: unknown,
@@ -334,6 +337,7 @@ export class AuthController {
 
   /** What the invite page shows; the token itself is the credential. */
   @Get('invites/:token')
+  @Public()
   async invitePreview(
     @Param('token') token: string,
     @Req() request: AddressedRequest,
@@ -353,6 +357,7 @@ export class AuthController {
    * one transaction, then signs the browser in exactly like `login`.
    */
   @Post('invites/:token/accept')
+  @Public()
   @HttpCode(200)
   async acceptInvite(
     @Param('token') token: string,
@@ -383,6 +388,7 @@ export class AuthController {
 
   /** What the password reset page shows (ADR 047 amendment 2026-11-17). */
   @Get('password-resets/:token')
+  @Public()
   async passwordResetPreview(
     @Param('token') token: string,
     @Req() request: AddressedRequest,
@@ -402,6 +408,7 @@ export class AuthController {
    * everywhere and signs in again with the new password (and MFA, if on).
    */
   @Post('password-resets/:token')
+  @Public()
   @HttpCode(200)
   async completePasswordReset(
     @Param('token') token: string,

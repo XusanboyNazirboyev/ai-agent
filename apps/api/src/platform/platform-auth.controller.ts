@@ -48,6 +48,7 @@ import {
   mfaHttpError,
   parseMfaBody,
 } from '../auth/mfa-http.js';
+import { Public } from '../http/public.decorator.js';
 
 const LoginBody = z.object({
   email: z.string().min(3).max(254),
@@ -182,6 +183,7 @@ export class PlatformAuthController {
 
   /** Second step of a sign-in (ADR 048 §4). */
   @Post('login/mfa')
+  @Public()
   @HttpCode(200)
   async loginMfa(
     @Body() body: unknown,
@@ -202,6 +204,7 @@ export class PlatformAuthController {
 
   /** Forced enrolment (ADR 048 §5), step 1: a secret for the challenge's admin. */
   @Post('login/mfa/setup')
+  @Public()
   @HttpCode(200)
   async enrollSetup(
     @Body() body: unknown,
@@ -222,6 +225,7 @@ export class PlatformAuthController {
 
   /** Forced enrolment, step 2: confirms the code, opens the session, returns the recovery codes once. */
   @Post('login/mfa/enable')
+  @Public()
   @HttpCode(200)
   async enrollEnable(
     @Body() body: unknown,
@@ -324,6 +328,7 @@ export class PlatformAuthController {
   }
 
   @Post('login')
+  @Public()
   @HttpCode(200)
   async login(
     @Body() body: unknown,
@@ -343,6 +348,7 @@ export class PlatformAuthController {
 
   /** Sets the password of an invited platform admin and signs in. */
   @Post('invites/:token/accept')
+  @Public()
   @HttpCode(200)
   async accept(
     @Param('token') token: string,

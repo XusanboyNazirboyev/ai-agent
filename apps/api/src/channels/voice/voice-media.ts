@@ -14,6 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import type { AppEnvironment } from '../../config/environment.js';
 import { redisOptions } from '../../queue/redis-options.js';
+import { Public } from '../../http/public.decorator.js';
 
 /** How long Meta has to fetch a voice reply; then the audio is gone. */
 export const VOICE_MEDIA_TTL_MS = 10 * 60 * 1000;
@@ -76,6 +77,7 @@ export class VoiceMediaStore implements OnModuleDestroy {
 
 /** Public, under /webhooks/* because only that path reaches the api (Caddyfile). */
 @Controller('webhooks/instagram/voice')
+@Public()
 export class VoiceMediaController {
   constructor(private readonly store: VoiceMediaStore) {}
 

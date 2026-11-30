@@ -16,6 +16,7 @@ import {
   CheckoutError,
   ClickPaymentsService,
 } from './click-payments.service.js';
+import { Public } from '../http/public.decorator.js';
 
 const CheckoutBody = z.object({ planCode: z.string().min(1).max(60) }).strict();
 
@@ -86,6 +87,7 @@ export class ClickCheckoutController {
  * answer; the outcome is in `error`.
  */
 @Controller('api/v1/payments/click')
+@Public()
 export class ClickCallbackController {
   constructor(private readonly click: ClickPaymentsService) {}
 

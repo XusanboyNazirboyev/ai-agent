@@ -18,6 +18,7 @@ import {
   loginClientAddress,
   type AddressedRequest,
 } from '../webinbox/client-address.js';
+import { Public } from '../http/public.decorator.js';
 
 const Text = (max: number): z.ZodType<string, string> =>
   z
@@ -59,6 +60,7 @@ export function inquiryText(inquiry: {
  * records whether it arrived). No session; 5 requests per address an hour.
  */
 @Controller('api/v1/public/inquiries')
+@Public()
 export class SalesInquiryController {
   private readonly limiter = new LoginRateLimiter(5, 60 * 60 * 1000);
   // Platform table without tenant data, before any session (as signups).

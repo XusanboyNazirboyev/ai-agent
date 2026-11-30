@@ -18,6 +18,7 @@ import {
   PaymePaymentsService,
   type PaymeAnswer,
 } from './payme-payments.service.js';
+import { Public } from '../http/public.decorator.js';
 
 const CheckoutBody = z
   .object({
@@ -90,6 +91,7 @@ export class PaymeCheckoutController {
 
 /** Public Payme Merchant API endpoint; Basic Auth is checked by the service. */
 @Controller('api/v1/payments/payme')
+@Public()
 export class PaymeCallbackController {
   constructor(private readonly payme: PaymePaymentsService) {}
 
