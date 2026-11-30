@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   useEffect,
@@ -7,14 +7,21 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
-} from 'react';
-import { useI18n } from '@/i18n';
-import { errorKey } from '@/lib/api';
-import type { FaqItem } from '@/lib/types';
-import { Button } from './ui/button';
-import { fieldClass, textareaClass } from './ui/fields';
-import { Icon } from './ui/icons';
-import { Select } from './ui/select';
+} from "react";
+import { useI18n } from "@/i18n";
+import { errorKey } from "@/lib/api";
+import type { FaqItem } from "@/lib/types";
+import { Button } from "./ui/button";
+import { fieldClass, textareaClass } from "./ui/fields";
+import { Icon } from "./ui/icons";
+import { Select } from "./ui/select";
+
+// Knowledge language is script-neutral; the label reuses the locale endonyms.
+export const LANGUAGE_OPTIONS = [
+  ["uz", "locale.uz-Latn"],
+  ["ru", "locale.ru"],
+  ["en", "locale.en"],
+] as const;
 
 export interface FaqDraft {
   question: string;
@@ -37,9 +44,9 @@ export function FaqDialog(props: {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [draft, setDraft] = useState<FaqDraft>({
-    question: '',
-    answer: '',
-    language: '',
+    question: "",
+    answer: "",
+    language: "",
     regulated: false,
   });
   const [consent, setConsent] = useState(false);
@@ -49,9 +56,9 @@ export function FaqDialog(props: {
     if (!dialog) return;
     if (props.open && !dialog.open) {
       setDraft({
-        question: props.item?.question ?? '',
-        answer: props.item?.answer ?? '',
-        language: props.item?.language ?? '',
+        question: props.item?.question ?? "",
+        answer: props.item?.answer ?? "",
+        language: props.item?.language ?? "",
         regulated: props.item?.regulated ?? false,
       });
       setConsent(false);
@@ -67,8 +74,8 @@ export function FaqDialog(props: {
   }
 
   const counter = (used: number, max: number): ReactNode => (
-    <span className={`text-xs ${used > max ? 'text-danger-fg' : 'text-muted'}`}>
-      {t('knowledge.counter', { used, max })}
+    <span className={`text-xs ${used > max ? "text-danger-fg" : "text-muted"}`}>
+      {t("knowledge.counter", { used, max })}
     </span>
   );
 
@@ -88,11 +95,11 @@ export function FaqDialog(props: {
     >
       <form onSubmit={submit} className="flex flex-col gap-4 p-5">
         <h2 id={titleId} className="text-lg font-semibold">
-          {props.item ? t('knowledge.dialogEdit') : t('knowledge.dialogAdd')}
+          {props.item ? t("knowledge.dialogEdit") : t("knowledge.dialogAdd")}
         </h2>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           <span className="flex items-center justify-between gap-2">
-            {t('knowledge.question')}
+            {t("knowledge.question")}
             {counter(draft.question.length, props.limits.question)}
           </span>
           <input
@@ -107,7 +114,7 @@ export function FaqDialog(props: {
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           <span className="flex items-center justify-between gap-2">
-            {t('knowledge.answer')}
+            {t("knowledge.answer")}
             {counter(draft.answer.length, props.limits.answer)}
           </span>
           <textarea
@@ -121,15 +128,15 @@ export function FaqDialog(props: {
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t('knowledge.language')}
+          {t("knowledge.language")}
           <Select
             value={draft.language}
             onChange={(e) => setDraft({ ...draft, language: e.target.value })}
           >
-            <option value="">{t('knowledge.languageAny')}</option>
-            {['uz', 'ru', 'en'].map((id) => (
+            <option value="">{t("knowledge.languageAny")}</option>
+            {LANGUAGE_OPTIONS.map(([id, key]) => (
               <option key={id} value={id}>
-                {id}
+                {t(key)}
               </option>
             ))}
           </Select>
@@ -144,8 +151,8 @@ export function FaqDialog(props: {
             className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
           <span className="flex flex-col gap-0.5">
-            <span className="font-medium">{t('knowledge.regulated')}</span>
-            <span className="text-muted">{t('knowledge.regulatedHint')}</span>
+            <span className="font-medium">{t("knowledge.regulated")}</span>
+            <span className="text-muted">{t("knowledge.regulatedHint")}</span>
           </span>
         </label>
         <label className="flex items-start gap-2.5 rounded-xl bg-surface-2 p-3 text-sm">
@@ -156,7 +163,7 @@ export function FaqDialog(props: {
             onChange={(e) => setConsent(e.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
-          <span>{t('knowledge.consent')}</span>
+          <span>{t("knowledge.consent")}</span>
         </label>
         {props.error ? (
           <p
@@ -170,7 +177,7 @@ export function FaqDialog(props: {
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={props.onCancel} data-testid="faq-cancel">
-            {t('confirm.cancel')}
+            {t("confirm.cancel")}
           </Button>
           <Button
             type="submit"
@@ -179,7 +186,7 @@ export function FaqDialog(props: {
             disabled={!consent}
             data-testid="faq-save"
           >
-            {props.busy ? t('knowledge.saving') : t('knowledge.save')}
+            {props.busy ? t("knowledge.saving") : t("knowledge.save")}
           </Button>
         </div>
       </form>
