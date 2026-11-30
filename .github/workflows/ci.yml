@@ -1,8 +1,15 @@
 name: CI
 
+# Owner 2026-11-30: no full run on every work-branch push. CI runs for pull
+# requests, the staging and main branches, and by hand; that one run gates the
+# staging deploy. Docs-only changes run nothing.
 on:
   push:
+    branches: [feat/production-pilot, main]
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the older run (a stack of docs-only
 # commits used to queue four full runs). The staging branch is never cancelled
@@ -36,8 +43,9 @@ jobs:
         run: |
           verified=false
           if [ "$EVENT" = push ] && [ "$REF" = refs/heads/feat/production-pilot ]; then
-            count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&event=push" \
-              --jq '[.workflow_runs[] | select(.head_branch != "feat/production-pilot")] | length')
+            # A green push or by-hand run of this commit on another branch.
+            count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success" \
+              --jq '[.workflow_runs[] | select(.head_branch != "feat/production-pilot" and (.event == "push" or .event == "workflow_dispatch"))] | length')
             if [ "${count:-0}" -gt 0 ]; then verified=true; fi
           fi
           echo "verified=$verified" | tee -a "$GITHUB_OUTPUT"
