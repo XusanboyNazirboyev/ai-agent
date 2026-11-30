@@ -23,10 +23,8 @@ import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
 export const GROUP_LINKED_TEXT =
   '✅ Operatorlar guruhi ulandi. Группа операторов подключена. Operator group connected.';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
-import { Public } from '../../http/public.decorator.js';
 
 @Controller('webhooks/telegram')
-@Public()
 export class TelegramWebhookController {
   private readonly logger = new Logger(TelegramWebhookController.name);
 

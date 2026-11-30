@@ -44,7 +44,6 @@ import {
   platformWebhookPathSecret,
   SIGNUP_TTL_MS,
 } from './signup-rules.js';
-import { Public } from '../http/public.decorator.js';
 
 const Squash = (max: number, min = 1): z.ZodType<string, string> =>
   z
@@ -86,7 +85,6 @@ function fail(
 
 /** Public signup API (ADR 080): no session, rate limited per address. */
 @Controller('api/v1/public/signups')
-@Public()
 export class SignupController {
   private readonly createLimiter: LoginRateLimiter;
   private readonly pollLimiter: LoginRateLimiter;
@@ -235,7 +233,6 @@ export class SignupController {
 
 /** The platform bot's webhook (ADR 080); the path and the header both carry a secret. */
 @Controller('webhooks/platform-telegram')
-@Public()
 export class PlatformTelegramWebhookController {
   constructor(
     private readonly signups: SignupService,

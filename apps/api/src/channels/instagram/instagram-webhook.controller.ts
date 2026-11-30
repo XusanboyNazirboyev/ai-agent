@@ -20,14 +20,12 @@ import {
 } from './instagram-signature.js';
 import { normalizeInstagramWebhook } from './instagram-normalizer.js';
 import { InstagramWebhookService } from './instagram-webhook.service.js';
-import { Public } from '../../http/public.decorator.js';
 
 /**
  * Meta verifies one callback URL per app. POST signatures are checked against
  * Nest's captured raw bytes before normalized events reach durable intake.
  */
 @Controller('webhooks/instagram')
-@Public()
 export class InstagramWebhookController {
   constructor(
     private readonly config: ConfigService<AppEnvironment, true>,

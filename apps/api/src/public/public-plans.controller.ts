@@ -12,7 +12,6 @@ import {
   type AddressedRequest,
 } from '../webinbox/client-address.js';
 import { LoginRateLimiter } from '../webinbox/auth.controller.js';
-import { Public } from '../http/public.decorator.js';
 
 export interface PublicPlanView {
   code: string;
@@ -47,7 +46,6 @@ const TTL_MS = 60_000;
  * normal connection, so this lives outside `src/platform`.
  */
 @Controller('api/v1/public')
-@Public()
 export class PublicPlansController {
   private readonly limiter = new LoginRateLimiter(60);
   private cache: { at: number; body: PublicPlansResponse } | undefined;

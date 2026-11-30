@@ -20,7 +20,6 @@ import {
   verifyMetaSignature,
 } from '../meta/meta-webhook-auth.js';
 import { normalizeFacebookWebhook } from './facebook-normalizer.js';
-import { Public } from '../../http/public.decorator.js';
 
 /**
  * Messenger webhooks (ADR 040, `object: "page"`). The same Meta app signs
@@ -30,7 +29,6 @@ import { Public } from '../../http/public.decorator.js';
  * anything reaches the shared durable intake.
  */
 @Controller('webhooks/facebook')
-@Public()
 export class FacebookWebhookController {
   constructor(
     private readonly config: ConfigService<AppEnvironment, true>,

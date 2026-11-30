@@ -24,7 +24,6 @@ import {
 import { SessionService } from '../webinbox/session.service.js';
 import { platformLoginReply } from './platform-auth.controller.js';
 import { PlatformSessionService } from './platform-session.service.js';
-import { Public } from '../http/public.decorator.js';
 
 const SignInBody = z.object({
   email: z.string().min(3).max(254),
@@ -49,7 +48,6 @@ const invalid = (locked: boolean): UnauthorizedException =>
  * platform directory may read platform admins.
  */
 @Controller('api/v1/auth')
-@Public()
 export class SignInController {
   private readonly limiter: LoginRateLimiter;
 
