@@ -172,12 +172,12 @@ export function SalesSite(): ReactNode {
               {t('site.nav.faq')}
             </a>
           </nav>
-          <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-1 sm:gap-2 lg:col-start-3">
+          <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-0 min-[360px]:gap-1 sm:gap-2 lg:col-start-3">
             <ThemeToggle showOnMobile />
             <LocaleSwitcher compact />
             <Link
               href="/login"
-              className="flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold hover:text-brand"
+              className="flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold hover:text-brand sm:px-2"
             >
               {t('site.signIn')}
             </Link>
