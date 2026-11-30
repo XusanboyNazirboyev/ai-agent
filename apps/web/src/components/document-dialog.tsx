@@ -19,6 +19,7 @@ import { errorKey } from '@/lib/api';
 import { Button } from './ui/button';
 import { fieldClass, textareaClass } from './ui/fields';
 import { Icon } from './ui/icons';
+import { LANGUAGE_OPTIONS } from './faq-dialog';
 import { Select } from './ui/select';
 
 export interface DocumentDraft {
@@ -228,9 +229,9 @@ export function DocumentDialog(props: {
               onChange={(e) => setDraft({ ...draft, language: e.target.value })}
             >
               <option value="">{t('knowledge.languageAny')}</option>
-              {['uz', 'ru', 'en'].map((id) => (
+              {LANGUAGE_OPTIONS.map(([id, key]) => (
                 <option key={id} value={id}>
-                  {id}
+                  {t(key)}
                 </option>
               ))}
             </Select>

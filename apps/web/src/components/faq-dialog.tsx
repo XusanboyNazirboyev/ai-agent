@@ -16,6 +16,13 @@ import { fieldClass, textareaClass } from './ui/fields';
 import { Icon } from './ui/icons';
 import { Select } from './ui/select';
 
+// Knowledge language is script-neutral; the label reuses the locale endonyms.
+export const LANGUAGE_OPTIONS = [
+  ['uz', 'locale.uz-Latn'],
+  ['ru', 'locale.ru'],
+  ['en', 'locale.en'],
+] as const;
+
 export interface FaqDraft {
   question: string;
   answer: string;
@@ -127,9 +134,9 @@ export function FaqDialog(props: {
             onChange={(e) => setDraft({ ...draft, language: e.target.value })}
           >
             <option value="">{t('knowledge.languageAny')}</option>
-            {['uz', 'ru', 'en'].map((id) => (
+            {LANGUAGE_OPTIONS.map(([id, key]) => (
               <option key={id} value={id}>
-                {id}
+                {t(key)}
               </option>
             ))}
           </Select>
