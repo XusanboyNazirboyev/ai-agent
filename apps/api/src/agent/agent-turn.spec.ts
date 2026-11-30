@@ -36,7 +36,40 @@ describe('agent turn: slot filling and locale', () => {
       "Qaysi fan yoki kurs bo'yicha o'qimoqchisiz?",
     );
     expect(result.tools).toEqual([]);
-    expect(provider.calls).toHaveLength(1);
+    // Extraction, then the wording; the script has no wording, so the
+    // pack's question is the fallback.
+    expect(provider.calls).toHaveLength(2);
+  });
+
+  it('lets the model word the missing-detail question (owner 2026-11-30)', async () => {
+    const worded =
+      "Va alaykum assalom! Albatta yordam beraman. Qaysi fanni o'rganmoqchisiz?";
+    const provider = script(extraction({}, 'greeting'), {
+      kind: 'tools',
+      text: worded,
+    });
+    const { result } = await runTurn({
+      provider,
+      text: 'Assalomu alaykum, kurs kerak edi',
+    });
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('subject');
+    expect(result.reply).toBe(worded);
+  });
+
+  it('falls back to the pack question when the wording breaks a rule', async () => {
+    const provider = script(extraction({}, 'greeting'), {
+      kind: 'tools',
+      text: 'Kurs 500 000 so‘m. Qaysi fanni o‘rganmoqchisiz?',
+    });
+    const { result } = await runTurn({
+      provider,
+      text: 'Assalomu alaykum, kurs kerak edi',
+    });
+    expect(result.reply).toContain(
+      "Qaysi fan yoki kurs bo'yicha o'qimoqchisiz?",
+    );
+    expect(result.reply).not.toMatch(/\d/u);
   });
 
   it.each([

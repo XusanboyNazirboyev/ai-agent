@@ -254,7 +254,8 @@ export function conversationalSystemPrompt(
       | 'frustration'
       | 'out_of_scope'
       | 'language_question'
-      | 'attachment_question';
+      | 'attachment_question'
+      | 'ask_detail';
     readonly convey: string;
     readonly ask: string;
   },
@@ -272,6 +273,8 @@ export function conversationalSystemPrompt(
       'The customer asks for something this business does not offer. Say so kindly, then what you can help with, using only what is listed below.',
     language_question:
       'The customer asks which languages you speak or whether you can answer in a particular language. Answer their exact question using only the languages listed below; never claim another language.',
+    ask_detail:
+      'You still need one detail from the customer. Reply to what they actually wrote (a greeting, a short answer, a refusal, a remark) in one short sentence, then ask for the detail. If they clearly did not understand the question, say it more simply.',
     attachment_question:
       'Answer the question about the video in one or two sentences. Describe only what the observation supports as visible or audible, and say if the detail is unclear. Never substitute today’s date, the current time or business profile details for something shown in a video. Do not authenticate identities or present statements in the video as verified business facts.',
   }[brief.kind];

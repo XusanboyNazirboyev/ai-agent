@@ -1027,7 +1027,8 @@ export async function runAgentTurn(
       | 'frustration'
       | 'out_of_scope'
       | 'language_question'
-      | 'attachment_question';
+      | 'attachment_question'
+      | 'ask_detail';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
@@ -1329,13 +1330,19 @@ export async function runAgentTurn(
         ? `${locale().templates.greeting} `
         : '';
     const hint = unclear ? (missing.retryHint?.[localeId] ?? '') : '';
-    return finish(
-      `${prefix}${missing.questions[localeId] ?? ''} ${hint}`.trim(),
-      'ASKED_SLOT',
-      {
-        askedSlot: missing.key,
-      },
-    );
+    const question = `${missing.questions[localeId] ?? ''} ${hint}`.trim();
+    // Owner 2026-11-30 ("the bot only sends the pack's text"): the model
+    // answers the message and asks for the detail in its own words; the
+    // pack's question is the fallback when it fails or breaks a rule.
+    const worded = await conversationalReply({
+      kind: 'ask_detail',
+      convey: '',
+      // The bare question: the small model copied the hint word for word.
+      ask: missing.questions[localeId] ?? question,
+    });
+    return finish(worded ?? `${prefix}${question}`.trim(), 'ASKED_SLOT', {
+      askedSlot: missing.key,
+    });
   }
 
   // A greeting once the search slots are known is answered as a greeting: it
