@@ -210,6 +210,34 @@ describe('connecting a Facebook Page for Messenger (ADR 040)', () => {
     expect(JSON.stringify(audit)).not.toContain(PAGE_TOKEN);
   });
 
+  it('two parallel connects of the same Page end in one row, each audited (AUD-04)', async () => {
+    const s = setup();
+    const t = await tenant();
+    const [a, b] = await Promise.all([
+      s.controller.complete(t.request, {
+        code: CODE,
+        state: stateOf(s, t.request),
+      }),
+      s.controller.complete(t.request, {
+        code: CODE,
+        state: stateOf(s, t.request),
+      }),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect(
+      await db.channelAccount.count({ where: { tenantId: t.tenantId } }),
+    ).toBe(1);
+    const actions = (
+      await db.auditEvent.findMany({ where: { tenantId: t.tenantId } })
+    )
+      .map((event) => event.action)
+      .sort();
+    expect(actions).toEqual([
+      'channel.facebook_connected',
+      'channel.facebook_reconnected',
+    ]);
+  });
+
   it('spends a state once and refuses a forged one, before calling Meta', async () => {
     const s = setup();
     const t = await tenant();

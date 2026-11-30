@@ -274,47 +274,68 @@ export class TelegramConnectController {
     // Another tenant's bot looks the same as an unusable one: no oracle.
     if (existing && existing.tenantId !== who.tenantId)
       throw refuse('ALREADY_CONNECTED');
-    let id = existing?.id;
-    if (!id) {
-      try {
-        id = (
-          await this.prisma.channelAccount.create({
-            data: {
-              tenantId: who.tenantId,
-              channelType: 'telegram',
-              externalAccountId: bot.id,
-              status: 'DISABLED',
-              displayName,
-            },
-            select: { id: true },
-          })
-        ).id;
-      } catch {
-        throw refuse('ALREADY_CONNECTED');
-      }
-    } else {
-      await this.prisma.channelAccount.update({
-        where: { id },
-        data: { displayName },
-      });
-    }
-    const owner = { tenantId: who.tenantId, channelAccountId: id };
-    await this.telegram(async () => {
-      await this.secrets.put(owner, 'bot_token', token);
-      // Keep the webhook secret on a reconnect: Telegram already knows it.
-      if (!(await this.secrets.exists(owner, 'webhook_secret')))
-        await this.secrets.put(
-          owner,
+    // AUD-04: the account row, its secrets and the audit entry are written
+    // together; a failure leaves either all of them or none.
+    const keepWebhookSecret =
+      existing !== null &&
+      (await this.telegram(() =>
+        this.secrets.exists(
+          { tenantId: who.tenantId, channelAccountId: existing.id },
           'webhook_secret',
-          randomBytes(32).toString('base64url'),
-        );
-    });
-    await this.audit(
-      who,
-      existing ? 'channel.telegram_reconnected' : 'channel.telegram_connected',
-      id,
-      { botId: bot.id },
-    );
+        ),
+      ));
+    let id: string;
+    try {
+      id = await this.telegram(() =>
+        this.prisma.$transaction(async (tx) => {
+          const rowId = existing
+            ? (
+                await tx.channelAccount.update({
+                  where: { id: existing.id, tenantId: who.tenantId },
+                  data: { displayName },
+                  select: { id: true },
+                })
+              ).id
+            : (
+                await tx.channelAccount.create({
+                  data: {
+                    tenantId: who.tenantId,
+                    channelType: 'telegram',
+                    externalAccountId: bot.id,
+                    status: 'DISABLED',
+                    displayName,
+                  },
+                  select: { id: true },
+                })
+              ).id;
+          const owner = { tenantId: who.tenantId, channelAccountId: rowId };
+          await this.secrets.put(owner, 'bot_token', token, tx);
+          // Keep the webhook secret on a reconnect: Telegram already knows it.
+          if (!keepWebhookSecret)
+            await this.secrets.put(
+              owner,
+              'webhook_secret',
+              randomBytes(32).toString('base64url'),
+              tx,
+            );
+          await this.audit(
+            who,
+            existing
+              ? 'channel.telegram_reconnected'
+              : 'channel.telegram_connected',
+            rowId,
+            { botId: bot.id },
+            tx,
+          );
+          return rowId;
+        }),
+      );
+    } catch (error) {
+      // A parallel connect of the same bot created the row first.
+      if ((error as { code?: unknown } | null)?.code === 'P2002')
+        throw refuse('ALREADY_CONNECTED');
+      throw error;
+    }
     return this.summary(who.tenantId, id);
   }
 

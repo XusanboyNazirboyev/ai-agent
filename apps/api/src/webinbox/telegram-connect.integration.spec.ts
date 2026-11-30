@@ -251,6 +251,26 @@ describe('connecting a Telegram bot from the web', () => {
     expect(JSON.stringify(audit)).not.toContain('AAH-test');
   });
 
+  it('connects atomically: a failed secret write leaves no row, no token and no audit (AUD-04)', async () => {
+    const { bots, controller, store } = setup();
+    const t = await tenant();
+    bots.set(TOKEN(RUN + 333), { id: RUN + 333, username: 'half_bot' });
+    const put = store.put.bind(store);
+    store.put = async (owner, purpose, value, tx): Promise<void> => {
+      if (purpose === 'webhook_secret') throw new Error('storage down');
+      return put(owner, purpose, value, tx);
+    };
+    await expect(
+      controller.connect(t.request, { botToken: TOKEN(RUN + 333) }),
+    ).rejects.toThrow('storage down');
+    for (const count of [
+      db.channelAccount.count({ where: { tenantId: t.tenantId } }),
+      db.channelSecret.count({ where: { tenantId: t.tenantId } }),
+      db.auditEvent.count({ where: { tenantId: t.tenantId } }),
+    ])
+      expect(await count).toBe(0);
+  });
+
   it('refuses a bot of another tenant, reconnects its own keeping the webhook secret', async () => {
     const { bots, controller, store } = setup();
     const a = await tenant();

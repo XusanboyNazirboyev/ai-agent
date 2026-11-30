@@ -385,6 +385,7 @@ export class InstagramConnectController {
     me: { readonly userId: string; readonly username: string | null },
     token: string,
     via: Via,
+    retried = false,
   ): Promise<ChannelAccountSummary> {
     const existing = await this.crossTenant.channelAccount.findUnique({
       where: {
@@ -405,42 +406,51 @@ export class InstagramConnectController {
         : (['instagram_access_token', 'instagram_system_user_token'] as const);
     // The account row, its token and the audit entry are written together
     // (AUD-04): a failure leaves either all of them or none.
-    const id = await this.prisma.$transaction(async (tx) => {
-      const row =
-        existing ??
-        (await tx.channelAccount.create({
+    let id: string;
+    try {
+      id = await this.prisma.$transaction(async (tx) => {
+        const row =
+          existing ??
+          (await tx.channelAccount.create({
+            data: {
+              tenantId: who.tenantId,
+              channelType: 'instagram',
+              externalAccountId: me.userId,
+              displayName,
+              status: 'DISABLED',
+            },
+            select: { id: true },
+          }));
+        if (existing)
+          await tx.channelAccount.update({
+            where: { id: existing.id },
+            data: { displayName },
+          });
+        const owner = { tenantId: who.tenantId, channelAccountId: row.id };
+        await this.secrets.put(owner, keep, token, tx);
+        await this.secrets.delete(owner, drop, tx);
+        await tx.auditEvent.create({
           data: {
             tenantId: who.tenantId,
-            channelType: 'instagram',
-            externalAccountId: me.userId,
-            displayName,
-            status: 'DISABLED',
+            actorType: 'OPERATOR',
+            actorId: who.operatorId,
+            action: existing
+              ? 'channel.instagram_reconnected'
+              : 'channel.instagram_connected',
+            entityType: 'channel_account',
+            entityId: row.id,
+            safeInputSummary: { igUserId: me.userId, via },
           },
-          select: { id: true },
-        }));
-      if (existing)
-        await tx.channelAccount.update({
-          where: { id: existing.id },
-          data: { displayName },
         });
-      const owner = { tenantId: who.tenantId, channelAccountId: row.id };
-      await this.secrets.put(owner, keep, token, tx);
-      await this.secrets.delete(owner, drop, tx);
-      await tx.auditEvent.create({
-        data: {
-          tenantId: who.tenantId,
-          actorType: 'OPERATOR',
-          actorId: who.operatorId,
-          action: existing
-            ? 'channel.instagram_reconnected'
-            : 'channel.instagram_connected',
-          entityType: 'channel_account',
-          entityId: row.id,
-          safeInputSummary: { igUserId: me.userId, via },
-        },
+        return row.id;
       });
-      return row.id;
-    });
+    } catch (error) {
+      // AUD-04: a parallel connect of the same account created the row
+      // first; once more, this one is its reconnect (or another tenant's).
+      if (!retried && (error as { code?: unknown } | null)?.code === 'P2002')
+        return this.save(who, me, token, via, true);
+      throw error;
+    }
     return this.summary(who.tenantId, id);
   }
 

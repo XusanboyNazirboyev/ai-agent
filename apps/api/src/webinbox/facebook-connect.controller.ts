@@ -296,49 +296,67 @@ export class FacebookConnectController {
     if (pages.length > 1) throw refuse('SEVERAL_FACEBOOK_PAGES');
     const page = pages[0]!;
 
-    const existing = await this.crossTenant.channelAccount.findUnique({
-      where: {
-        channelType_externalAccountId: {
-          channelType: 'facebook',
-          externalAccountId: page.pageId,
+    const find = (): Promise<{ id: string; tenantId: string } | null> =>
+      this.crossTenant.channelAccount.findUnique({
+        where: {
+          channelType_externalAccountId: {
+            channelType: 'facebook',
+            externalAccountId: page.pageId,
+          },
         },
-      },
-      select: { id: true, tenantId: true },
-    });
-    // Another tenant's Page: refuse without saying whose.
-    if (existing && existing.tenantId !== who.tenantId)
-      throw refuse('ALREADY_CONNECTED');
-    const id = await this.prisma.$transaction(async (tx) => {
-      const row = existing
-        ? await tx.channelAccount.update({
-            where: { id: existing.id, tenantId: who.tenantId },
-            data: { displayName: page.name },
-            select: { id: true },
-          })
-        : await tx.channelAccount.create({
-            data: {
-              tenantId: who.tenantId,
-              channelType: 'facebook',
-              externalAccountId: page.pageId,
-              displayName: page.name,
-              status: 'DISABLED',
-            },
-            select: { id: true },
-          });
-      await this.secrets.put(
-        { tenantId: who.tenantId, channelAccountId: row.id },
-        PAGE_TOKEN_PURPOSE,
-        page.pageToken,
-        tx,
-      );
-      return row.id;
-    });
-    await this.audit(
-      who,
-      existing ? 'channel.facebook_reconnected' : 'channel.facebook_connected',
-      id,
-      { pageId: page.pageId },
-    );
+        select: { id: true, tenantId: true },
+      });
+    // AUD-04: the row, its token and the audit entry commit together.
+    const write = async (
+      existing: { id: string; tenantId: string } | null,
+    ): Promise<string> => {
+      // Another tenant's Page: refuse without saying whose.
+      if (existing && existing.tenantId !== who.tenantId)
+        throw refuse('ALREADY_CONNECTED');
+      return this.prisma.$transaction(async (tx) => {
+        const row = existing
+          ? await tx.channelAccount.update({
+              where: { id: existing.id, tenantId: who.tenantId },
+              data: { displayName: page.name },
+              select: { id: true },
+            })
+          : await tx.channelAccount.create({
+              data: {
+                tenantId: who.tenantId,
+                channelType: 'facebook',
+                externalAccountId: page.pageId,
+                displayName: page.name,
+                status: 'DISABLED',
+              },
+              select: { id: true },
+            });
+        await this.secrets.put(
+          { tenantId: who.tenantId, channelAccountId: row.id },
+          PAGE_TOKEN_PURPOSE,
+          page.pageToken,
+          tx,
+        );
+        await this.audit(
+          who,
+          existing
+            ? 'channel.facebook_reconnected'
+            : 'channel.facebook_connected',
+          row.id,
+          { pageId: page.pageId },
+          tx,
+        );
+        return row.id;
+      });
+    };
+    let id: string;
+    try {
+      id = await write(await find());
+    } catch (error) {
+      // A parallel connect of the same Page created the row first: once
+      // more, this one is its reconnect (or another tenant's Page).
+      if ((error as { code?: unknown } | null)?.code !== 'P2002') throw error;
+      id = await write(await find());
+    }
     return this.summary(who.tenantId, id);
   }
 

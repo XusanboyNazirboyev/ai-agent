@@ -374,6 +374,31 @@ describe('connecting an Instagram professional account from the web API', () => 
     );
   });
 
+  it('two parallel connects of the same account end in one row, both answered (AUD-04)', async () => {
+    const s = setup();
+    const t = await tenant();
+    const [a, b] = await Promise.all([
+      s.controller.connect(t.request, { accessToken: TOKEN }),
+      s.controller.connect(t.request, { accessToken: TOKEN }),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect(
+      await db.channelAccount.count({ where: { tenantId: t.tenantId } }),
+    ).toBe(1);
+    const actions = (
+      await db.auditEvent.findMany({
+        where: { tenantId: t.tenantId },
+        select: { action: true },
+      })
+    )
+      .map((event) => event.action)
+      .sort();
+    expect(actions).toEqual([
+      'channel.instagram_connected',
+      'channel.instagram_reconnected',
+    ]);
+  });
+
   it('a failed reconnect keeps the old token, name and audit trail as they were (AUD-04)', async () => {
     const s = setup();
     const t = await tenant();
