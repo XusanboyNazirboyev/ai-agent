@@ -630,6 +630,7 @@
   "bot.intro": "Yordamchi har bir ulangan hisobdagi suhbatlarda qanday qatnashishini tanlang.",
   "bot.empty": "Avval messenjer hisobini ulang; shundan so‘ng yordamchini shu yerda yoqa olasiz.",
   "bot.readOnly": "Buni faqat egasi yoki administrator o‘zgartira oladi.",
+  "bot.accountNamed": "{name} · {account}",
   "bot.account": "{name} · hisob {number}",
   "bot.modeGroup": "Yordamchi rejimi",
   "botMode.OFF": "O‘chiq",

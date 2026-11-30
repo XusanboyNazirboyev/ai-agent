@@ -630,6 +630,7 @@
   "bot.intro": "Choose how the assistant takes part in conversations on each connected account.",
   "bot.empty": "Connect a messenger account first; then you can switch the assistant on here.",
   "bot.readOnly": "Only an owner or admin can change this.",
+  "bot.accountNamed": "{name} · {account}",
   "bot.account": "{name} · account {number}",
   "bot.modeGroup": "Assistant mode",
   "botMode.OFF": "Off",

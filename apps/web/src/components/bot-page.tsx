@@ -181,10 +181,17 @@ export function BotPage(): ReactNode {
                   <Icon name="bot" className="h-5 w-5" />
                 </span>
                 <span className="truncate">
-                  {t('bot.account', {
-                    name: channelName(account.channelType),
-                    number: index + 1,
-                  })}
+                  {/* The account's own name (@shop_bot) stays the same when
+                      another channel is switched off; the number does not. */}
+                  {account.displayName
+                    ? t('bot.accountNamed', {
+                        name: channelName(account.channelType),
+                        account: account.displayName,
+                      })
+                    : t('bot.account', {
+                        name: channelName(account.channelType),
+                        number: index + 1,
+                      })}
                 </span>
               </h2>
               <span data-testid="bot-current" data-mode={account.agentMode}>
