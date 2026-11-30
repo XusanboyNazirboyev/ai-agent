@@ -116,7 +116,7 @@ test('a visitor can override the system theme and keep the choice after reload',
   expect(await findOverflow(page)).toEqual([]);
 });
 
-test('pilot rows cover the viewport, move in opposite directions and can pause', async ({
+test('pilot rows cover the viewport, move in opposite directions and stop under the pointer', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -149,12 +149,18 @@ test('pilot rows cover the viewport, move in opposite directions and can pause',
       tracks.first().evaluate((element) => getComputedStyle(element).transform),
     )
     .not.toBe(before);
-  await pilots.getByRole('button', { name: 'Pause animation' }).click();
+  // Resting the pointer on an agency stops both rows; leaving starts them.
+  // force: a moving card never counts as stable for Playwright.
+  await pilots.getByRole('listitem').first().hover({ force: true });
   await expect(tracks.first()).toHaveCSS('animation-play-state', 'paused');
   await expect(tracks.last()).toHaveCSS('animation-play-state', 'paused');
-  await pilots.getByRole('button', { name: 'Resume animation' }).click();
+  await page.mouse.move(0, 0);
   await expect(tracks.first()).toHaveCSS('animation-play-state', 'running');
   await expect(tracks.last()).toHaveCSS('animation-play-state', 'running');
+  // Each agency shows the logo it supplied.
+  await expect(
+    pilots.locator('img[src="/clients/sm-travel.jpg"]').first(),
+  ).toBeVisible();
 
   if (SCRATCH) await pilots.screenshot({ path: `${SCRATCH}/pilots.png` });
 

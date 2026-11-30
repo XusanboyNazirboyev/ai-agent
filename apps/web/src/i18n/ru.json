@@ -66,8 +66,6 @@
   "site.preview.handoffAlt": "Входящие tezda с заявкой на тур, которую может взять менеджер",
   "site.preview.handoffCaption": "Менеджер может взять диалог прямо здесь. Пример переписки.",
   "site.clients.intro": "Эти агентства используют tezda для работы с заявками на туры.",
-  "site.clients.pause": "Приостановить движение",
-  "site.clients.resume": "Продолжить движение",
   "site.audience.title": "Кому помогает tezda",
   "site.audience.travel.title": "Турагентства",
   "site.audience.travel.body": "Уточняет направление, даты и количество путешественников.",

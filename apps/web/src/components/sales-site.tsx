@@ -62,7 +62,6 @@ function useSessionRedirect(): void {
 
 function PilotClients(): ReactNode {
   const { t } = useI18n();
-  const [paused, setPaused] = useState(false);
   const middle = Math.ceil(SITE_CLIENTS.length / 2);
   const rows = [SITE_CLIENTS.slice(0, middle), SITE_CLIENTS.slice(middle)];
 
@@ -72,26 +71,13 @@ function PilotClients(): ReactNode {
       data-testid="site-clients"
       className="flex min-w-0 flex-col gap-5"
     >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h2 id="site-clients" className={HEADING}>
-            {t('site.clients.title')}
-          </h2>
-          <p className="text-base text-muted">{t('site.clients.intro')}</p>
-        </div>
-        <Button
-          aria-controls="site-client-rows"
-          className="motion-reduce:hidden"
-          onClick={() => setPaused((current) => !current)}
-        >
-          {t(paused ? 'site.clients.resume' : 'site.clients.pause')}
-        </Button>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h2 id="site-clients" className={HEADING}>
+          {t('site.clients.title')}
+        </h2>
+        <p className="text-base text-muted">{t('site.clients.intro')}</p>
       </div>
-      <div
-        id="site-client-rows"
-        className="site-client-rows"
-        data-paused={paused}
-      >
+      <div className="site-client-rows">
         {rows.map((row, index) => (
           <div key={index} className="site-client-window">
             <div className="site-marquee" data-testid="site-client-track">
@@ -101,8 +87,20 @@ function PilotClients(): ReactNode {
                   aria-hidden={copy || undefined}
                   role="list"
                 >
-                  {row.map((name) => (
-                    <li key={name}>{name}</li>
+                  {row.map(({ name, logo }) => (
+                    <li key={name}>
+                      {/* The name is the label; the logo only shows the brand. */}
+                      <img
+                        src={logo}
+                        alt=""
+                        width={96}
+                        height={96}
+                        loading="lazy"
+                        decoding="async"
+                        className="site-client-logo"
+                      />
+                      <span>{name}</span>
+                    </li>
                   ))}
                 </ul>
               ))}

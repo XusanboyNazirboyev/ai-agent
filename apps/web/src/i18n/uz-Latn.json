@@ -66,8 +66,6 @@
   "site.preview.handoffAlt": "tezda yozishmalar oynasida menejer javobini kutayotgan tur so‘rovi",
   "site.preview.handoffCaption": "Menejer shu oynadan suhbatni o‘z qo‘liga oladi. Namuna suhbat.",
   "site.clients.intro": "Bu agentliklar tur so‘rovlariga javob berishda tezda’dan foydalanmoqda.",
-  "site.clients.pause": "Harakatni to‘xtatish",
-  "site.clients.resume": "Harakatni davom ettirish",
   "site.audience.title": "tezda kimga qanday yordam beradi?",
   "site.audience.travel.title": "Turagentliklar",
   "site.audience.travel.body": "Sayohat yo‘nalishi, sana va yo‘lovchilar sonini aniqlaydi.",

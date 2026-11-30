@@ -160,7 +160,13 @@ describe('SalesSite', () => {
     const pilots = screen.getByTestId('site-clients');
     expect(pilots).toHaveTextContent('SM Travel');
     expect(pilots).toHaveTextContent('Flyfartravel');
-    expect(pilots.querySelector('img, a')).toBeNull();
+    expect(pilots.querySelector('a')).toBeNull();
+    // Each agency shows its logo beside its name; the name is the label.
+    const logos = [...pilots.querySelectorAll('img')];
+    expect(logos.map((img) => img.getAttribute('src'))).toContain(
+      '/clients/sm-travel.jpg',
+    );
+    expect(logos.every((img) => img.getAttribute('alt') === '')).toBe(true);
     expect(
       screen.getByRole('heading', {
         name: 'What if the AI gives the wrong answer?',
