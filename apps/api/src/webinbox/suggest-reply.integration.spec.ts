@@ -308,9 +308,12 @@ describe('assistant suggestion for an operator (ADR 066)', () => {
       new SuggestReplyController(
         service(
           new ScriptedLlmProvider(
-            Array.from({ length: 24 }, () =>
+            // Each greeting asks for the missing detail: an extraction,
+            // then an empty wording (the pack's question is sent).
+            Array.from({ length: 24 }, (): ScriptStep[] => [
               extraction({}, 'greeting', 'en', 'Latn'),
-            ),
+              { kind: 'tools', text: '' },
+            ]).flat(),
           ),
         ),
         database,

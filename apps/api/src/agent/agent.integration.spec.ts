@@ -138,6 +138,9 @@ describe('AgentConversationService', () => {
     const ids = await fixture();
     const steps: ScriptStep[] = [
       extraction({}, 'greeting', 'uz', 'Cyrl'),
+      // The model's wording of the missing-detail question: empty, so the
+      // pack's question is sent.
+      { kind: 'tools', text: '' },
       extraction({ subject: 'IELTS' }, 'search', 'uz', 'Cyrl'),
       {
         kind: 'tools',
@@ -186,6 +189,7 @@ describe('AgentConversationService', () => {
     });
     expect(usage.map((row) => `${row.turnKey}:${row.purpose}`)).toEqual([
       'msg-1:extract',
+      'msg-1:respond',
       'msg-2:extract',
       'msg-2:respond',
     ]);

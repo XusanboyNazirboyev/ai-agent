@@ -214,8 +214,18 @@ async function fixture(options: {
   const values = { ...settings, ...options.overrides };
   const cfg = config(values);
   const database = limited as unknown as PrismaService;
+  const custom = options.responder;
   const provider = new GatedProvider(
-    options.responder ??
+    // Responders that answer every call with an extraction predate the
+    // model-worded question: their wording call gets an empty draft, so the
+    // code's question is sent, as before.
+    (custom &&
+      ((call): ScriptStep => {
+        const step = custom(call);
+        return call.type === 'tools' && step.kind === 'structured'
+          ? { kind: 'tools', text: '' }
+          : step;
+      })) ??
       ((call): ScriptStep =>
         call.type === 'structured'
           ? extraction({ subject: 'IELTS' })
