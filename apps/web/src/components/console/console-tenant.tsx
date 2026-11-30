@@ -65,7 +65,10 @@ export function ConsoleTenant(): ReactNode {
   const detail = query.data;
   const tenant = detail.tenant;
   const channelCounts = new Map<string, number>();
-  for (const { channelType } of detail.channels) {
+  // Switched-off and disconnected accounts are not channels in use (owner
+  // 2026-11-30: a disabled bot still showed as "Telegram ×2").
+  for (const { channelType, status } of detail.channels) {
+    if (status !== 'ACTIVE') continue;
     channelCounts.set(channelType, (channelCounts.get(channelType) ?? 0) + 1);
   }
   const channelSummary = Array.from(channelCounts, ([type, count]) =>

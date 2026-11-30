@@ -52,6 +52,8 @@ it('shows Telegram and Instagram totals for the company', async () => {
       { id: 'bot-1', channelType: 'telegram', status: 'ACTIVE' },
       { id: 'bot-2', channelType: 'telegram', status: 'ACTIVE' },
       { id: 'ig-1', channelType: 'instagram', status: 'ACTIVE' },
+      // Switched off: neither listed nor counted.
+      { id: 'bot-3', channelType: 'telegram', status: 'DISABLED' },
     ],
     invites: [],
   };
