@@ -335,3 +335,52 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
     },
   ],
 });
+
+/**
+ * travel@2 (owner 2026-12-01): the bot never gives prices, departure dates or
+ * seat availability. It collects the request and a contact, then a manager
+ * prepares a personal offer. Knowledge-only (ADR 060), so no price catalog is
+ * needed to go live. travel@1 stays as the catalog-backed example.
+ */
+export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
+  ...TRAVEL_PACK,
+  version: '2',
+  tools: ['knowledge_search'],
+  capabilities: {
+    'uz-Latn':
+      "Men sayohat agentligining yordamchisiman: yo'nalishlar haqida ma'lumot beraman, so'rovingizni qabul qilaman va menejer sizga shaxsiy taklif tayyorlab, bog'lanadi.",
+    'uz-Cyrl':
+      'Мен саёҳат агентлигининг ёрдамчисиман: йўналишлар ҳақида маълумот бераман, сўровингизни қабул қиламан ва менежер сизга шахсий таклиф тайёрлаб, боғланади.',
+    ru: 'Я помощник турагентства: рассказываю о направлениях, принимаю вашу заявку, а менеджер подготовит персональное предложение и свяжется с вами.',
+    en: "I'm the travel agency's assistant: I can tell you about destinations and take your request, and a manager prepares a personal offer and contacts you.",
+  },
+  prompt: {
+    businessRole:
+      'You are a travel consultant for a tour operator. You help travellers describe the trip they want and collect the request and a contact; a manager prepares the personal offer.',
+    rules: [
+      'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
+      'Never promise a hotel, flight or seat.',
+      'Never state, estimate or compare prices, departure dates or seat availability; a manager prepares a personal offer and contacts the traveller.',
+    ],
+  },
+  slots: TRAVEL_PACK.slots
+    .filter((slot) => slot.key !== 'budget')
+    .map((slot) => ({ ...slot, requiredFor: [], searchFilter: undefined })),
+  leadScoring: {
+    ...TRAVEL_PACK.leadScoring!,
+    rules: TRAVEL_PACK.leadScoring!.rules.filter(
+      (rule) =>
+        rule.when.kind !== 'offer_shown' && rule.when.kind !== 'quote_shown',
+    ),
+  },
+  crmTemplate: {
+    ...TRAVEL_PACK.crmTemplate!,
+    leadFields: TRAVEL_PACK.crmTemplate!.leadFields.filter(
+      (field) => field.key !== 'budget',
+    ),
+  },
+  actions: TRAVEL_PACK.actions.map((action) => ({
+    ...action,
+    fields: action.fields.filter((field) => field.name !== 'slots.budget'),
+  })),
+});

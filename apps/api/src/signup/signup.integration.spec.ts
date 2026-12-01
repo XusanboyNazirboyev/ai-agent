@@ -10,6 +10,7 @@ import {
   appModuleEnvironment,
   ownerClient,
 } from '../persistence/testing/test-clients.js';
+import { packByKey } from '../packs/registry.js';
 import { platformWebhookPathSecret } from './signup-rules.js';
 
 /** ADR 080 over HTTP on the real AppModule and database; Telegram is a local fake. */
@@ -267,7 +268,10 @@ describe('self-serve signup (ADR 080)', () => {
       const tenant = await db.tenant.findUniqueOrThrow({
         where: { id: pending.createdTenantId },
       });
-      expect(tenant).toMatchObject({ packKey, packVersion: '1' });
+      expect(tenant).toMatchObject({
+        packKey,
+        packVersion: packByKey(packKey)?.version,
+      });
     },
   );
 
