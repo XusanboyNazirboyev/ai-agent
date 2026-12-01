@@ -2133,6 +2133,7 @@
   "notify.markAll": "Отметить все прочитанными",
   "notify.slaBreached": "Срок ответа клиенту истёк",
   "crm.tab.leads": "Лиды",
+  "crm.tab.people": "Люди",
   "crm.tab.tasks": "Задачи",
   "crm.tab.calls": "Звонки",
   "crm.tab.report": "Отчёт",

@@ -2133,6 +2133,7 @@
   "notify.markAll": "Mark all as read",
   "notify.slaBreached": "The reply deadline for a customer has passed",
   "crm.tab.leads": "Leads",
+  "crm.tab.people": "People",
   "crm.tab.tasks": "Tasks",
   "crm.tab.calls": "Calls",
   "crm.tab.report": "Report",

@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n';
 import { canManageTeam } from '@/lib/roles';
 import { useShell } from './app-shell';
 
-export type CrmSection = 'leads' | 'tasks' | 'calls' | 'report';
+export type CrmSection = 'leads' | 'people' | 'tasks' | 'calls' | 'report';
 
 /**
  * Owner 2026-11-24: one CRM section, like the reference CRM: leads, tasks,
@@ -19,6 +19,7 @@ export const CRM_SECTIONS: readonly {
   managers?: boolean;
 }[] = [
   { key: 'leads', href: '/leads' },
+  { key: 'people', href: '/leads?view=list' },
   { key: 'tasks', href: '/tasks' },
   { key: 'calls', href: '/calls', managers: true },
   { key: 'report', href: '/analytics', managers: true },

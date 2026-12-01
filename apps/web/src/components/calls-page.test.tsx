@@ -47,12 +47,14 @@ describe('CRM section (owner 2026-11-24)', () => {
   it('shows calls and the report to managers only', () => {
     expect(visibleCrmSections(true).map((s) => s.key)).toEqual([
       'leads',
+      'people',
       'tasks',
       'calls',
       'report',
     ]);
     expect(visibleCrmSections(false).map((s) => s.key)).toEqual([
       'leads',
+      'people',
       'tasks',
     ]);
   });
