@@ -126,7 +126,13 @@ export interface TenantAccess {
 }
 
 export interface Me {
-  operator: { id: string; displayName: string; role: Role } | null;
+  operator: {
+    id: string;
+    displayName: string;
+    role: Role;
+    /** Absent on an older API. */
+    createdAt?: string;
+  } | null;
   tenant: { timezone: string; defaultLocale: string; packKey?: string } | null;
   /** Absent on an API older than ADR 047. */
   access?: TenantAccess;

@@ -40,6 +40,7 @@ import { BrandMark } from './ui/brand';
 import { Button } from './ui/button';
 import { Icon, type IconName } from './ui/icons';
 import { useToast } from './ui/toast';
+import { dateFormat } from '@/lib/date-format';
 
 interface ShellValue {
   operator: { id: string; displayName: string; role: Role };
@@ -242,7 +243,12 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
       new Notification(tRef.current('notify.newHandover'), { tag: 'handover' });
   };
   const feed = useNotificationFeed(me.data?.operator?.id);
-  const updates = useAppUpdates(me.data?.operator?.id, pathname);
+  const updates = useAppUpdates(
+    me.data?.operator?.id,
+    pathname,
+    'tenant',
+    me.data?.operator?.createdAt,
+  );
   const bellItems = [...updates.items, ...feed.items].sort((a, b) =>
     b.at.localeCompare(a.at),
   );
@@ -571,7 +577,7 @@ export function AccessBanner(props: {
   const expired = notice === 'expired';
   const shown = notice === 'ending-soon' ? access.periodEnd : access.graceUntil;
   const date = shown
-    ? new Intl.DateTimeFormat(locale === 'uz-Latn' ? 'uz-Latn' : locale, {
+    ? dateFormat(locale, {
         dateStyle: 'medium',
       }).format(new Date(shown))
     : '';

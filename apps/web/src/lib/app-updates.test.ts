@@ -27,6 +27,15 @@ describe('release notes (owner 2026-11-25)', () => {
     expect(ids('2026-12-10T10:00:00Z')).toEqual([]);
   });
 
+  it('shows a newcomer only releases after the day they joined', () => {
+    const ids = (joined: string): string[] =>
+      freshUpdates(new Date('2026-11-26T10:00:00Z'), SAMPLE, joined).map(
+        (u) => u.id,
+      );
+    expect(ids('2026-11-20T08:00:00Z')).toEqual(['new']);
+    expect(ids('2026-11-25T08:00:00Z')).toEqual([]);
+  });
+
   it('finds the menu item of a page, including pages kept under another item', () => {
     expect(navKeyOf('/agent/knowledge')).toBe('agent');
     expect(navKeyOf('/knowledge')).toBe('agent');

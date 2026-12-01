@@ -17,6 +17,7 @@ export interface AppUpdate {
 }
 
 export const APP_UPDATES: readonly AppUpdate[] = [
+  { id: 'priceListColumnsUz', date: '2026-12-01', href: '/agent/prices' },
   { id: 'priceListSteps', date: '2026-12-01', href: '/agent/prices' },
   { id: 'teamDelete', date: '2026-12-01', href: '/settings/team' },
   { id: 'voiceOnly', date: '2026-12-01', href: '/agent' },
@@ -38,10 +39,15 @@ export const FRESH_DAYS = 14;
 export function freshUpdates(
   now: Date,
   updates: readonly AppUpdate[] = APP_UPDATES,
+  joinedAt?: string,
 ): AppUpdate[] {
   const since = now.getTime() - FRESH_DAYS * 24 * 60 * 60 * 1000;
+  // A newcomer never saw the old version: only releases from their first day on.
+  const joinedDay = joinedAt ? joinedAt.slice(0, 10) : '';
   return updates.filter(
-    (update) => new Date(`${update.date}T00:00:00Z`).getTime() >= since,
+    (update) =>
+      new Date(`${update.date}T00:00:00Z`).getTime() >= since &&
+      update.date > joinedDay,
   );
 }
 
@@ -106,6 +112,7 @@ export function useAppUpdates(
   operatorId: string | undefined,
   pathname: string,
   scope: 'tenant' | 'console' = 'tenant',
+  joinedAt?: string,
 ): {
   items: FeedItem[];
   freshNav: NavKey[];
@@ -127,12 +134,12 @@ export function useAppUpdates(
   );
   const fresh = useMemo(
     () =>
-      freshUpdates(new Date()).filter(
+      freshUpdates(new Date(), APP_UPDATES, joinedAt).filter(
         ({ href }) =>
           (href === '/console' || href.startsWith('/console/')) ===
           (scope === 'console'),
       ),
-    [scope],
+    [scope, joinedAt],
   );
   const loaded = seen !== undefined;
   // Opening the place that changed is reading the news.

@@ -2,6 +2,17 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-01 (feat/super-master-journey)
+
+- SUPER_MASTER phase 3 (self-service journey), day 0, driven as a new uz-Latn customer through the real UI on the e2e stack (fake Telegram, mock LLM, test DB): sign-up and Telegram phone check, guide, business profile, price list, FAQ, test chat, Telegram bot, assistant LIVE, two customer messages, bot reply delivered, operator reply delivered, lead created. Found and fixed:
+  - Chrome has no Uzbek calendar data, so every date read "2026 M12 1" and weekdays "Tue": `lib/date-format.ts` writes Uzbek month and weekday names; all user-facing dates use it.
+  - A new account saw 12 "new" notifications and red dots on every menu: release notes from before the person joined are no longer news (`/auth/me` returns `operator.createdAt`).
+  - Price list with a "Xizmat" (service) column: the name column was not recognised and Save stayed disabled. Added uz/ru/uz-Cyrl name and price headers ("Xizmat", "Taklif nomi", "Наименование", "Хизмат номи", "Нархи").
+  - Phone "More" page showed raw keys `more.desc.agent` / `more.desc.billing`; a test now covers every item.
+  - Wording: the OFF mode still described the retired echo; two look-alike Telegram buttons (now "bot" vs "my own account"); go-live warning asked for "Google Sheets or CRM" only; billing said "answering customers" with no channel; the empty inbox now links to channel setup.
+  - Test stack: customer replies and operator-group calls ignored `TELEGRAM_API_BASE_URL` and went to api.telegram.org with fake tokens (401); they now use the test double, so delivery is verifiable.
+  - Not fixed yet (noted): the mock LLM cannot show reply quality or phone capture (phase 4, real model); leads toolbar wraps on 1280 px; Settings has "Umumiy" as both group and tab; UZS amounts use "150,000".
+
 ## 2026-12-01 (fix/tool-loop-options)
 
 - Customer photos (owner approved paid Gemini, medium resolution): ADR 101. Instagram `image` attachments and Telegram photos (until now ignored) are described once and reach the turn as untrusted context; inbox shows a Photo label. Off until `IMAGE_ANALYSIS_ENABLED=true` with a paid Gemini key (the current key is rejected, 401). Not live-verified.

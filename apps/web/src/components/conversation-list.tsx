@@ -1,6 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import {
   useEffect,
   useRef,
@@ -355,6 +356,15 @@ export function ConversationList(props: {
               <Icon name={filtered ? 'search' : 'inbox'} className="h-6 w-6" />
             </span>
             <p>{filtered ? t('list.emptyFiltered') : t('list.empty')}</p>
+            {!filtered && accounts.data?.items.length === 0 ? (
+              <Link
+                href="/channels"
+                className="text-sm font-medium text-primary-fg underline"
+                data-testid="list-connect-channel"
+              >
+                {t('list.connectChannel')}
+              </Link>
+            ) : null}
           </li>
         ) : null}
         {(accounts.isPending ? [] : items).map((item) => (

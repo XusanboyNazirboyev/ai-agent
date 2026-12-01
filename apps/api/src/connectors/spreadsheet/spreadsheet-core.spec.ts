@@ -161,6 +161,20 @@ describe('column suggestion', () => {
     expect(missingRequiredFields(mapping)).toEqual([]);
   });
 
+  it('finds the name column of an everyday shop or salon list', () => {
+    for (const header of [
+      ['Xizmat', 'Narx', 'Valyuta', 'Izoh'],
+      ['Taklif nomi', 'Narxi'],
+      ['Наименование', 'Цена'],
+      ['Хизмат номи', 'Нархи'],
+    ])
+      expect(suggestMapping(header).title, header[0]).toBe(0);
+    expect(missingRequiredFields(suggestMapping(['Xizmat', 'Narx']))).toEqual(
+      [],
+    );
+    expect(suggestMapping(['Хизмат номи', 'Нархи']).price).toBe(1);
+  });
+
   it('maps Russian and Uzbek headers and reports what is missing', () => {
     const ru = suggestMapping([
       'Направление',

@@ -440,7 +440,8 @@ export class AuthController {
     const principal = request.principal!;
     const operator = await this.prisma.operator.findFirst({
       where: { tenantId: principal.tenantId, id: principal.operatorId },
-      select: { id: true, displayName: true, role: true },
+      // createdAt: release notes from before someone joined are not news to them.
+      select: { id: true, displayName: true, role: true, createdAt: true },
     });
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: principal.tenantId },

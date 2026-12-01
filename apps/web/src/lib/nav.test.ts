@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavKey } from './nav';
 import type { Role } from './types';
+import { PRIMARY } from '@/components/app-shell';
 import { NAV, visibleNav } from './nav';
 
 const ROLES: Role[] = ['OWNER', 'ADMIN', 'OPERATOR', 'VIEWER'];
@@ -42,5 +43,22 @@ describe('visibleNav', () => {
 
   it('keeps every nav item allowed for at least one role', () => {
     for (const item of NAV) expect(item.roles.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the phone "More" page', () => {
+  it('has a description for every menu item in every language', async () => {
+    const catalogs = await Promise.all(
+      ['en', 'ru', 'uz-Latn'].map(
+        async (locale) =>
+          (await import(`../i18n/${locale}.json`)).default as Record<
+            string,
+            string
+          >,
+      ),
+    );
+    for (const catalog of catalogs)
+      for (const item of NAV.filter((i) => !PRIMARY.includes(i.key)))
+        expect(catalog[`more.desc.${item.key}`], item.key).toBeTruthy();
   });
 });
