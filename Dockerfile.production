@@ -32,7 +32,11 @@ RUN pnpm --filter @agentcore/api deploy --prod --legacy /prod/api \
 # The migration runner keeps the Prisma CLI (a dev dependency).
 FROM build AS migrate
 WORKDIR /app/apps/api
-CMD ["pnpm", "db:migrate"]
+# The Prisma CLI is called directly, so the image needs no pnpm: corepack's
+# cached pnpm bundles an old cross-spawn that the image scan refuses
+# (CVE-2026-137199, 2026-12-01).
+RUN rm -rf /root/.cache/node/corepack
+CMD ["node_modules/.bin/prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"]
 
 FROM node:24-alpine AS api
 ENV NODE_ENV=production PORT=4000 API_HOST=0.0.0.0
