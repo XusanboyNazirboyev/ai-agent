@@ -207,7 +207,7 @@ export function mergeSlots(
 export function firstMissing(
   pack: DomainPack,
   state: SlotState,
-  stage: 'search' | 'quote',
+  stage: 'search' | 'quote' | 'handover',
 ): SlotDefinition | undefined {
   return pack.slots.find(
     (slot) => slot.requiredFor.includes(stage) && state[slot.key] === undefined,

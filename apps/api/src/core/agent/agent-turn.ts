@@ -1408,8 +1408,34 @@ export async function runAgentTurn(
     // Commercial facts (price, availability, booking) exist only as catalog
     // or offer facts, which this tool set has none of: a person answers them.
     // The intent comes from the classifier, never from the customer's words.
-    if (intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent))
+    // A pack may opt in (slots with requiredFor 'handover') to be asked its
+    // request details, then once for a phone number, before the hand-over.
+    const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
+    const answeredHandoverSlot = pack.slots.some(
+      (slot) =>
+        slot.key === lastAsked &&
+        slot.requiredFor.includes('handover') &&
+        slots[slot.key] !== undefined,
+    );
+    if (
+      (intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent)) ||
+      answeredHandoverSlot
+    ) {
+      const detail = firstMissing(pack, slots, 'handover');
+      // Asked once and still missing: never loop, a person takes it from here.
+      const question = detail?.questions[localeId];
+      if (detail && question && lastAsked !== detail.key)
+        return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
+      if (
+        input.contact &&
+        !input.contact.hasPhone &&
+        !input.contact.phoneRequested
+      )
+        return finish(locale().templates.phoneRequest, 'ANSWERED', {
+          phoneRequested: true,
+        });
       return handover('NO_DATA');
+    }
     try {
       knowledgeOutcome = await stopwatch.time('search', () =>
         tools.searchKnowledge(input.customerText),

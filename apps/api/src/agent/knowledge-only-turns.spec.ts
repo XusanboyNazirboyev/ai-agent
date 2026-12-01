@@ -259,3 +259,92 @@ describe('knowledge turn (ADR 060)', () => {
     expect(result.outcome).toBe('ANSWERED');
   });
 });
+
+describe('knowledge turn: request details and phone before hand-over', () => {
+  const pack = DomainPackSchema.parse({
+    ...KNOWLEDGE_ONLY_PACK,
+    slots: KNOWLEDGE_ONLY_PACK.slots.map((slot) =>
+      slot.key === 'subject' ? { ...slot, requiredFor: ['handover'] } : slot,
+    ),
+  });
+  const turn = (
+    intent: string,
+    slots: Record<string, string | null>,
+    input: Record<string, unknown> = {},
+  ): ReturnType<typeof ask> =>
+    ask('Antalya', [extraction(slots, intent, 'en', 'Latn', pack)], found(), {
+      pack,
+      input,
+    });
+  const noPhone = { hasPhone: false, phoneRequested: false };
+
+  it('asks the missing detail before handing a price question over', async () => {
+    const { result } = await turn('price', {}, { contact: noPhone });
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('subject');
+  });
+
+  it('continues after the answer: asks for a phone once', async () => {
+    const { result } = await turn(
+      'other',
+      { subject: 'Antalya' },
+      {
+        contact: noPhone,
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'ASKED_SLOT',
+              askedSlot: 'subject',
+              slotsFilled: 0,
+              textFingerprint: 'x',
+              completedAt: NOW,
+            },
+          ],
+        },
+      },
+    );
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('asks a detail only once: still missing, it moves on to the phone', async () => {
+    const { result } = await turn(
+      'price',
+      {},
+      {
+        contact: noPhone,
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'ASKED_SLOT',
+              askedSlot: 'subject',
+              slotsFilled: 0,
+              textFingerprint: 'x',
+              completedAt: NOW,
+            },
+          ],
+        },
+      },
+    );
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('hands over after the phone was requested, with or without a phone', async () => {
+    const { result } = await turn(
+      'price',
+      { subject: 'Antalya' },
+      { contact: { hasPhone: false, phoneRequested: true } },
+    );
+    expect(result.handover).toBe('NO_DATA');
+  });
+
+  it('hands over right away when the contact already has a phone', async () => {
+    const { result } = await turn(
+      'price',
+      { subject: 'Antalya' },
+      { contact: { hasPhone: true, phoneRequested: false } },
+    );
+    expect(result.handover).toBe('NO_DATA');
+  });
+});

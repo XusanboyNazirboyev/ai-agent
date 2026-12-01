@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-01 (feat/travel-no-price)
+
+- ADR 102: new tour agencies get travel@2. It never gives prices and needs no catalog to go live. On a price, availability or booking question it asks the missing request details (destination, month, travellers) once each, then once for a phone, then hands over. Generic opt-in in core: slot purpose `handover`. travel@1 tenants are unchanged. Unit tests 3554/3554 for agent, core and packs, plus integration for signup, go-live, crm-template and business-profile (30/30, Step A). Not done: storing the Telegram username, a separate hand-over reason, hiding the price-list page for travel@2.
+
 ## 2026-12-01 (feat/super-master-journey)
 
 - SUPER_MASTER phase 3 (self-service journey), day 0, driven as a new uz-Latn customer through the real UI on the e2e stack (fake Telegram, mock LLM, test DB): sign-up and Telegram phone check, guide, business profile, price list, FAQ, test chat, Telegram bot, assistant LIVE, two customer messages, bot reply delivered, operator reply delivered, lead created. Found and fixed:

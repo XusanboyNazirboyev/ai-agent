@@ -365,7 +365,15 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   },
   slots: TRAVEL_PACK.slots
     .filter((slot) => slot.key !== 'budget')
-    .map((slot) => ({ ...slot, requiredFor: [], searchFilter: undefined })),
+    .map((slot) => ({
+      ...slot,
+      requiredFor: ['destination', 'travelMonth', 'partySize'].includes(
+        slot.key,
+      )
+        ? ['handover']
+        : [],
+      searchFilter: undefined,
+    })),
   leadScoring: {
     ...TRAVEL_PACK.leadScoring!,
     rules: TRAVEL_PACK.leadScoring!.rules.filter(

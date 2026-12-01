@@ -60,7 +60,7 @@ export const SlotDefinitionSchema = z
     max: z.number().int().optional(),
     maxLength: z.number().int().min(1).max(200).default(80),
     /** Stages that cannot proceed without this slot. */
-    requiredFor: z.array(z.enum(['search', 'quote'])).default([]),
+    requiredFor: z.array(z.enum(['search', 'quote', 'handover'])).default([]),
     searchFilter: SearchFilterSchema.optional(),
     /** One clarifying question per locale, asked when the slot is missing. */
     questions: z.record(LocaleIdSchema, z.string().min(1).max(300)),

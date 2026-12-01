@@ -17,6 +17,11 @@ describe('travel@2 (no prices, owner 2026-12-01)', () => {
       'travelMonth',
       'partySize',
     ]);
+    expect(TRAVEL_PACK_V2.slots.map((s) => s.requiredFor)).toEqual([
+      ['handover'],
+      ['handover'],
+      ['handover'],
+    ]);
     const codes = TRAVEL_PACK_V2.leadScoring!.rules.map((r) => r.code);
     expect(codes).not.toContain('OFFER_SHOWN');
     expect(codes).not.toContain('QUOTE_SHOWN');
