@@ -1225,7 +1225,11 @@ describe('platform overview', () => {
     const m0 = keys[11]!;
     const m1 = keys[10]!;
     const lastMonth = new Date(`${m1}-15T07:00:00Z`);
-    const thisMonth = new Date(`${m0}-02T07:00:00Z`);
+    // Never in the future: on the 1st of a month the 2nd is still ahead and
+    // would outrank the events this test creates "now" (failed 2026-12-01).
+    const thisMonth = new Date(
+      Math.min(Date.parse(`${m0}-02T07:00:00Z`), Date.now() - 60_000),
+    );
     const planA = await db.subscriptionPlan.create({
       data: {
         code: `ov-a-${suffix}`,

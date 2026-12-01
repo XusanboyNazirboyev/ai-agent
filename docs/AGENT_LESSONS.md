@@ -30,3 +30,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-11-28
 
 - **Leaving the Phase 2 Telegram echo in OFF mode.** The owner connected an ordinary Telegram bot and received their own text back before turning on the assistant. **Rule:** test each customer-facing channel with the assistant OFF after connecting it. Keep the inbound message visible to operators and verify that no automatic send is recorded, even if the owner enables AI before the queued event runs.
+
+## 2026-12-01
+
+- **A test date "this month" that was in the future on the 1st.** `platform-console.integration.spec.ts` dated its "this month" events on the 2nd at 07:00 UTC; on 1 December they outranked the event the test created "now" and CI failed. **Rule:** a fixed calendar date in a test is clamped to the past (`Math.min(fixed, Date.now() - 60_000)`) or derived from now; check a date-based test against the first and last day of a month.
