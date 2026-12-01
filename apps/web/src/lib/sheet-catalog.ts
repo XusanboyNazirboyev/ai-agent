@@ -67,6 +67,9 @@ export interface SheetRowError {
   code: string;
   message: string;
   field?: SheetField;
+  /** The row's name and the cell in question (plain text). */
+  title?: string;
+  value?: string;
 }
 
 export interface SheetPreview {

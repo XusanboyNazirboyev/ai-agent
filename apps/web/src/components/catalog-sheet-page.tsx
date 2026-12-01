@@ -33,6 +33,7 @@ import { useShell } from './app-shell';
 import { AgentSubPage } from './agent-section-nav';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
+import { ConfirmDialog } from './ui/confirm-dialog';
 import { fieldClass } from './ui/fields';
 import { Icon } from './ui/icons';
 import { FilePicker } from './ui/file-picker';
@@ -172,6 +173,37 @@ export function CatalogSheetPage(): ReactNode {
       });
     },
   });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = useMutation({
+    mutationFn: () =>
+      api<{ deleted: boolean }>('/api/v1/catalog/sheet', { method: 'DELETE' }),
+    onSuccess: () => {
+      setConfirmDelete(false);
+      setBound(null);
+      toast(t('sheet.deleted'));
+      void qc.invalidateQueries({ queryKey: ['sheet-status'] });
+    },
+  });
+
+  /** A file with the columns already named, which the server maps itself. */
+  function downloadTemplate(): void {
+    const lines = [
+      t('sheet.template.cols'),
+      t('sheet.template.row1'),
+      t('sheet.template.row2'),
+    ];
+    // The BOM lets Excel open the Cyrillic and Uzbek letters correctly.
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = t('sheet.template.file');
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const refresh = useMutation({
     mutationFn: () =>
       api<{ accepted: number; rejected: number }>(
@@ -382,6 +414,26 @@ export function CatalogSheetPage(): ReactNode {
                 ) : null}
               </>
             ) : null}
+            {status.data?.uploaded ? (
+              <p
+                className="text-sm text-muted"
+                data-testid="sheet-replace-hint"
+              >
+                {t('sheet.replaceHint')}
+              </p>
+            ) : null}
+            {status.data?.uploaded ? (
+              <div className="border-t border-line pt-2">
+                <Button
+                  variant="ghost"
+                  onClick={() => setConfirmDelete(true)}
+                  data-testid="sheet-delete"
+                >
+                  <Icon name="trash" />
+                  {t('sheet.delete.button')}
+                </Button>
+              </div>
+            ) : null}
             {bound ? (
               <p className="text-sm" data-testid="sheet-bound">
                 {bound.catalogBound
@@ -392,9 +444,19 @@ export function CatalogSheetPage(): ReactNode {
           </section>
 
           <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-            <h3 className="text-sm font-medium">
-              {file ? t('sheet.chooseAnother') : t('sheet.choose')}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">
+                {file ? t('sheet.chooseAnother') : t('sheet.choose')}
+              </h3>
+              <Button
+                variant="ghost"
+                onClick={downloadTemplate}
+                data-testid="sheet-template"
+              >
+                <Icon name="note" />
+                {t('sheet.template.button')}
+              </Button>
+            </div>
             <FilePicker
               id={fileId}
               accept={`.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,${DOCUMENT_ACCEPT}`}
@@ -712,19 +774,50 @@ export function CatalogSheetPage(): ReactNode {
                     <h4 className="text-sm font-medium">
                       {t('sheet.skipped.title')}
                     </h4>
-                    <ul className="flex flex-col gap-1 text-sm text-danger-fg">
-                      {data.errors.map((error, index) => (
-                        <li
-                          key={`${error.line}-${index}`}
-                          data-testid="sheet-skipped-row"
-                        >
-                          {t('sheet.skipped.row', {
-                            line: error.line,
-                            reason: t(`sheet.rowError.${error.code}`),
-                          })}
-                        </li>
-                      ))}
-                    </ul>
+                    <p className="text-sm text-muted">
+                      {t('sheet.skipped.note', { count: data.rejected })}
+                    </p>
+                    <div
+                      role="region"
+                      tabIndex={0}
+                      aria-label={t('sheet.skipped.title')}
+                      className="overflow-x-auto"
+                    >
+                      <table className="w-full min-w-[28rem] text-left text-sm">
+                        <thead className="text-xs text-muted">
+                          <tr>
+                            <th className="py-1 pr-3">{t('sheet.col.line')}</th>
+                            <th className="py-1 pr-3">{t('sheet.col.name')}</th>
+                            <th className="py-1 pr-3">
+                              {t('sheet.skipped.value')}
+                            </th>
+                            <th className="py-1">{t('sheet.skipped.fix')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.errors.map((error, index) => (
+                            <tr
+                              key={`${error.line}-${index}`}
+                              data-testid="sheet-skipped-row"
+                              className="border-t border-line align-top"
+                            >
+                              <td className="py-1 pr-3 text-muted">
+                                {error.line}
+                              </td>
+                              <td className="py-1 pr-3">
+                                {error.title ?? '—'}
+                              </td>
+                              <td className="py-1 pr-3">
+                                {error.value ?? '—'}
+                              </td>
+                              <td className="py-1 text-danger-fg">
+                                {t(`sheet.rowError.${error.code}`)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                     {data.errorsTruncated ? (
                       <p className="text-xs text-muted">
                         {t('sheet.skipped.more')}
@@ -782,6 +875,17 @@ export function CatalogSheetPage(): ReactNode {
           ) : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('sheet.delete.title')}
+        body={t('sheet.delete.body')}
+        confirmLabel={t('sheet.delete.confirm')}
+        cancelLabel={t('confirm.cancel')}
+        tone="danger"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </AgentSubPage>
   );
 }

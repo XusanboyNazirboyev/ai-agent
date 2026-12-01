@@ -369,7 +369,15 @@ describe('Preview rendering', () => {
   it('renders one skipped row per error with line and reason key, and the more-rows note only when truncated', async () => {
     const truncated = {
       ...previewOk,
-      errors: [{ line: 3, code: 'PRICE_INVALID', message: 'x' }],
+      errors: [
+        {
+          line: 3,
+          code: 'PRICE_INVALID',
+          message: 'x',
+          title: 'AI chatbot',
+          value: 'kelishilgan',
+        },
+      ],
       errorsTruncated: true,
     };
     mockApi((path, opts) => {
@@ -390,9 +398,13 @@ describe('Preview rendering', () => {
     const input = screen.getByTestId('sheet-file');
     chooseFile(input, fakeFile('prices.csv', CSV));
     await waitFor(() => screen.getByTestId('sheet-skipped-row'));
-    expect(
-      screen.getByText('sheet.skipped.row|3,sheet.rowError.PRICE_INVALID'),
-    ).toBeVisible();
+    // Owner 2026-12-01: the row's name, its cell and what to do, not just
+    // a line number.
+    const row = screen.getByTestId('sheet-skipped-row');
+    expect(row).toHaveTextContent('3');
+    expect(row).toHaveTextContent('AI chatbot');
+    expect(row).toHaveTextContent('kelishilgan');
+    expect(row).toHaveTextContent('sheet.rowError.PRICE_INVALID');
     expect(screen.getByText('sheet.skipped.more')).toBeVisible();
     expect(screen.getAllByTestId('sheet-skipped-row')).toHaveLength(1);
   });
@@ -623,5 +635,68 @@ describe('Stale status', () => {
     await waitFor(() => screen.getByText('sheet.fresh.badge'));
     expect(screen.getByText(/sheet\.fresh\.body\|/)).toBeVisible();
     expect(screen.queryByText('sheet.stale.badge')).toBeNull();
+  });
+});
+
+describe('Deleting and the sample file (owner 2026-12-01)', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(): void {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close(): void {
+      this.open = false;
+    };
+  });
+
+  it('deletes the saved list only after the confirmation', async () => {
+    mockApi((path, opts) => {
+      const options = opts as { method?: string } | undefined;
+      if (path === '/api/v1/catalog/sheet' && options?.method === 'DELETE')
+        return Promise.resolve({ deleted: true });
+      if (path === '/api/v1/catalog/sheet') return Promise.resolve(statusFresh);
+      return Promise.resolve({});
+    });
+    renderSheet('OWNER');
+    await waitFor(() => screen.getByTestId('sheet-delete'));
+    expect(screen.getByTestId('sheet-replace-hint')).toHaveTextContent(
+      'sheet.replaceHint',
+    );
+    const deletes = (): number =>
+      vi
+        .mocked(api)
+        .mock.calls.filter(
+          ([, opts]) => (opts as { method?: string })?.method === 'DELETE',
+        ).length;
+    fireEvent.click(screen.getByTestId('sheet-delete'));
+    expect(deletes()).toBe(0);
+    fireEvent.click(screen.getByText('sheet.delete.confirm'));
+    await waitFor(() => expect(deletes()).toBe(1));
+  });
+
+  it('offers a sample file with the columns the server recognises', async () => {
+    const parts: BlobPart[][] = [];
+    const OriginalBlob = globalThis.Blob;
+    vi.stubGlobal(
+      'Blob',
+      class extends OriginalBlob {
+        constructor(content: BlobPart[], options?: BlobPropertyBag) {
+          super(content, options);
+          parts.push(content);
+        }
+      },
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:sample');
+    URL.revokeObjectURL = vi.fn();
+    // jsdom cannot navigate; the download link is only clicked.
+    const clicked = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    renderSheet('OWNER');
+    fireEvent.click(screen.getByTestId('sheet-template'));
+    expect(clicked).toHaveBeenCalledTimes(1);
+    clicked.mockRestore();
+    vi.unstubAllGlobals();
+    expect(String(parts.at(-1)?.[0])).toContain('sheet.template.cols');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:sample');
   });
 });
