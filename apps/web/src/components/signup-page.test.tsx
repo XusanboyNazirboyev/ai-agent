@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
 import { SetupGuide } from './setup-guide';
-import { SignupPage } from './signup-page';
+import { ConfirmStep, SignupPage } from './signup-page';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
@@ -27,6 +27,7 @@ const checklist = {
 let statuses: unknown[] = [];
 let posts: unknown[] = [];
 let optionsStatus = 200;
+let pollFailure = false;
 const businessTypes = [
   ['travel', 'Travel agency'],
   ['home-appliances', 'Home appliance shop'],
@@ -47,6 +48,7 @@ beforeEach(() => {
   statuses = [{ status: 'PENDING' }];
   posts = [];
   optionsStatus = 200;
+  pollFailure = false;
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: { method?: string; body?: string }) => {
@@ -74,6 +76,8 @@ beforeEach(() => {
           expiresAt: new Date(Date.now() + 600_000).toISOString(),
         });
       }
+      if (url.includes('/public/signups/') && pollFailure)
+        return reply(503, { code: 'TEMPORARY_ERROR' });
       return reply(200, statuses.length > 1 ? statuses.shift() : statuses[0]);
     }),
   );
@@ -147,6 +151,32 @@ describe('SignupPage', () => {
       await screen.findByTestId('signup-refused', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
   }, 10000);
+
+  it('shows a polling error and clears it after a successful retry', async () => {
+    pollFailure = true;
+    view(
+      <ConfirmStep
+        created={{
+          id: '11111111-1111-4111-8111-111111111111',
+          telegramUrl: 'https://t.me/tezda_bot?start=tok',
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        }}
+        onSignedIn={vi.fn()}
+        onRestart={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByTestId('signup-poll-error', undefined, {
+        timeout: 3500,
+      }),
+    ).toBeInTheDocument();
+
+    pollFailure = false;
+    await waitFor(
+      () => expect(screen.queryByTestId('signup-poll-error')).toBeNull(),
+      { timeout: 3500 },
+    );
+  }, 8000);
 });
 
 describe('SignupPage business type (owner 2026-11-23)', () => {

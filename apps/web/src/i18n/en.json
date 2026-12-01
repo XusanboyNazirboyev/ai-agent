@@ -578,6 +578,7 @@
   "signup.confirm.step3": "Come back to this page. It opens your account by itself.",
   "signup.confirm.open": "Open Telegram",
   "signup.confirm.waiting": "Waiting for you to confirm in Telegram…",
+  "signup.confirm.retrying": "We couldn't check the confirmation. Retrying automatically.",
   "signup.confirm.expired": "This took too long. Start again.",
   "signup.confirm.refused": "This phone number or Telegram account already used the free trial. Sign in to your account.",
   "signup.confirm.signin": "Your account is ready. Sign in with your e-mail and password.",

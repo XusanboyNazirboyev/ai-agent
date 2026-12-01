@@ -578,6 +578,7 @@
   "signup.confirm.step3": "Shu sahifaga qayting. Hisobingiz o‘zi ochiladi.",
   "signup.confirm.open": "Telegram’ni ochish",
   "signup.confirm.waiting": "Telegram’da tasdiqlashingiz kutilmoqda…",
+  "signup.confirm.retrying": "Tasdiqni tekshira olmadik. Avtomatik qayta urinib ko‘ramiz.",
   "signup.confirm.expired": "Vaqt tugadi. Qaytadan boshlang.",
   "signup.confirm.refused": "Bu raqam yoki Telegram hisobi bepul sinovdan allaqachon foydalangan. Hisobingizga kiring.",
   "signup.confirm.signin": "Hisobingiz tayyor. E-pochta va parol bilan kiring.",

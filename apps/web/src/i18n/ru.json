@@ -578,6 +578,7 @@
   "signup.confirm.step3": "Вернитесь на эту страницу. Аккаунт откроется сам.",
   "signup.confirm.open": "Открыть Telegram",
   "signup.confirm.waiting": "Ждём подтверждения в Telegram…",
+  "signup.confirm.retrying": "Не удалось проверить подтверждение. Повторяем попытку автоматически.",
   "signup.confirm.expired": "Время вышло. Начните заново.",
   "signup.confirm.refused": "Этот номер или аккаунт Telegram уже использовал бесплатный период. Войдите в свой аккаунт.",
   "signup.confirm.signin": "Аккаунт готов. Войдите с вашим e-mail и паролем.",

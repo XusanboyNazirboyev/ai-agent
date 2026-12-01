@@ -269,6 +269,7 @@ export function ConfirmStep(props: {
   const [state, setState] = useState<'wait' | 'expired' | 'refused' | 'signin'>(
     'wait',
   );
+  const [pollError, setPollError] = useState(false);
 
   useEffect(() => {
     if (state !== 'wait') return;
@@ -283,11 +284,12 @@ export function ConfirmStep(props: {
           `/api/v1/public/signups/${encodeURIComponent(created.id)}`,
         );
         if (stopped) return;
+        setPollError(false);
         const action = pollAction(status);
         if (action === 'welcome') onSignedIn();
         else if (action !== 'wait') setState(action);
       } catch {
-        /* a failed poll is tried again on the next tick */
+        if (!stopped) setPollError(true);
       }
     }
     const timer = setInterval(() => void tick(), SIGNUP_POLL_MS);
@@ -326,6 +328,15 @@ export function ConfirmStep(props: {
             >
               {t('signup.confirm.waiting')}
             </p>
+            {pollError ? (
+              <p
+                role="status"
+                data-testid="signup-poll-error"
+                className="text-sm text-danger-fg"
+              >
+                {t('signup.confirm.retrying')}
+              </p>
+            ) : null}
           </>
         ) : (
           <>
