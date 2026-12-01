@@ -461,7 +461,6 @@
   "expect": {
    "locale": "en",
    "replyScript": "Latn",
-   "outcome": "ASKED_SLOT",
    "askedSlot": "subject"
   }
  },

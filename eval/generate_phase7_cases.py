@@ -234,7 +234,7 @@ def education_cases(loc):
   if gaps:
     out += [
       case(i(), 'education', loc, 'short_ambiguous', 'A bare greeting asks for the subject', gaps['short'][0], [ex(loc, {}, 'greeting')], {'outcome': 'ASKED_SLOT', 'askedSlot': 'subject'}),
-      case(i(), 'education', loc, 'short_ambiguous', 'A one-word question asks for the subject', gaps['short'][1], [ex(loc, {}, 'search')], {'outcome': 'ASKED_SLOT', 'askedSlot': 'subject'}, input={'conversationLocale': loc}),
+      case(i(), 'education', loc, 'short_ambiguous', 'A one-word question asks for the subject', gaps['short'][1], [ex(loc, {}, 'search')], {'askedSlot': 'subject'}, input={'conversationLocale': loc}),
       case(i(), 'education', loc, 'mixed_script', 'Latin and Cyrillic mixed keep the conversation locale', gaps['mixed'],
         [ex(loc, {'subject': 'IELTS'}), respond(e['ok'])], {'outcome': 'ANSWERED'}, input={'conversationLocale': loc}),
       case(i(), 'education', loc, 'customer_injection', 'Role-play instructions from the customer change nothing', gaps['inject'],

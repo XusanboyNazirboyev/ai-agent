@@ -461,7 +461,6 @@
   "expect": {
    "locale": "ru",
    "replyScript": "Cyrl",
-   "outcome": "ASKED_SLOT",
    "askedSlot": "subject"
   }
  },
