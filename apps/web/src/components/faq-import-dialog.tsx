@@ -11,6 +11,7 @@ import {
   type ParsedImport,
 } from '@/lib/faq-import';
 import { Button } from './ui/button';
+import { FilePicker } from './ui/file-picker';
 import { Icon } from './ui/icons';
 import { useToast } from './ui/toast';
 
@@ -36,6 +37,8 @@ export function FaqImportDialog(props: {
   const queryClient = useQueryClient();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const fileId = useId();
+  const [fileName, setFileName] = useState<string>();
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
   const [consent, setConsent] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -59,6 +62,7 @@ export function FaqImportDialog(props: {
   async function choose(file: File | undefined): Promise<void> {
     setTotals(null);
     setFailure(null);
+    setFileName(file?.name);
     if (!file) return setParsed(null);
     if (file.size > MAX_IMPORT_BYTES)
       return setParsed({
@@ -124,17 +128,20 @@ export function FaqImportDialog(props: {
           {EXAMPLE}
         </pre>
         <p className="text-sm text-muted">{t('knowledge.importSame')}</p>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t('knowledge.importFile')}
-          <input
-            type="file"
-            data-testid="faq-import-file"
+        <div className="flex flex-col gap-1.5 text-sm font-medium">
+          <span>{t('knowledge.importFile')}</span>
+          <FilePicker
+            id={fileId}
             accept=".csv,.tsv,.json,.txt,.md,text/csv,application/json,text/plain"
             disabled={busy}
-            onChange={(event) => void choose(event.target.files?.[0])}
-            className="w-full min-w-0 text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:text-sm file:font-medium file:text-fg"
+            testId="faq-import-file"
+            fileName={fileName}
+            buttonLabel={t('filePicker.button')}
+            emptyLabel={t('filePicker.empty')}
+            dropLabel={t('filePicker.drop')}
+            onFile={(file) => void choose(file)}
           />
-        </label>
+        </div>
 
         {parsed ? (
           <div

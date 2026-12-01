@@ -278,9 +278,9 @@ describe('Choosing a file', () => {
   it('labels the file input with the chosen name', async () => {
     renderSheet('OWNER');
     // A button in the UI language, not the browser's "Choose File".
-    screen.getByLabelText(/sheet\.pick\.button/);
+    screen.getByLabelText(/filePicker\.button/);
     expect(screen.getByTestId('sheet-file-name')).toHaveTextContent(
-      'sheet.pick.empty',
+      'filePicker.empty',
     );
     const input = screen.getByTestId('sheet-file');
     chooseFile(input, fakeFile('prices.csv', CSV));
@@ -453,7 +453,7 @@ describe('Save', () => {
     expect(upConfig.freshnessDays).toBe(30);
     expect(upConfig).not.toHaveProperty('mapping');
     // File cleared and preview gone.
-    expect(screen.getByLabelText(/sheet\.pick\.button/)).toBeTruthy();
+    expect(screen.getByLabelText(/filePicker\.button/)).toBeTruthy();
     expect(screen.queryByTestId('sheet-counts')).toBeNull();
     // Status query refetched after save.
     await waitFor(() => {

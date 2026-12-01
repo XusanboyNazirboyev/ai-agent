@@ -17,6 +17,7 @@ import type { BoardStageView } from '@/lib/types';
 import { stageLabel } from './lead-board-utils';
 import { Button } from './ui/button';
 import { FormDialog } from './ui/form-dialog';
+import { FilePicker } from './ui/file-picker';
 import { Select } from './ui/select';
 
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
@@ -65,6 +66,7 @@ export function LeadsImportDialog(props: {
   const { t } = useI18n();
   const qc = useQueryClient();
   const fileId = useId();
+  const [fileName, setFileName] = useState<string>();
   const progressId = useId();
   const openStages = props.stages.filter((s) => s.kind === 'OPEN');
   const fields = IMPORT_FIELDS.filter(
@@ -100,6 +102,7 @@ export function LeadsImportDialog(props: {
     setFileError(null);
     setFailure(null);
     if (!file) return;
+    setFileName(file.name);
     if (file.size > IMPORT_MAX_BYTES) {
       setFileError('leadsImport.fileTooLarge');
       return;
@@ -269,19 +272,19 @@ export function LeadsImportDialog(props: {
         ) : (
           <>
             <div className="flex flex-col gap-1 text-sm font-medium">
-              <label htmlFor={fileId}>{t('leadsImport.file')}</label>
-              <input
+              <span>{t('leadsImport.file')}</span>
+              <FilePicker
                 id={fileId}
-                type="file"
                 accept=".csv,text/csv"
                 disabled={importing}
-                onChange={(e) => void onFile(e.target.files?.[0])}
-                className="text-sm font-normal file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:text-sm"
-                data-testid="leads-import-file"
+                testId="leads-import-file"
+                fileName={fileName}
+                buttonLabel={t('filePicker.button')}
+                emptyLabel={t('filePicker.empty')}
+                dropLabel={t('filePicker.drop')}
+                hint={t('leadsImport.fileHint')}
+                onFile={(file) => void onFile(file)}
               />
-              <span className="text-xs font-normal text-muted">
-                {t('leadsImport.fileHint')}
-              </span>
             </div>
             {fileError ? (
               <p role="alert" className="text-sm text-danger-fg">

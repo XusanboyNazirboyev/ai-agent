@@ -18,6 +18,7 @@ import {
 import { errorKey } from '@/lib/api';
 import { Button } from './ui/button';
 import { fieldClass, textareaClass } from './ui/fields';
+import { FilePicker } from './ui/file-picker';
 import { Icon } from './ui/icons';
 import { LANGUAGE_OPTIONS } from './faq-dialog';
 import { Select } from './ui/select';
@@ -51,6 +52,8 @@ export function DocumentDialog(props: {
   const ref = useRef<HTMLDialogElement>(null);
   const selection = useRef(0);
   const titleId = useId();
+  const fileId = useId();
+  const [fileName, setFileName] = useState<string>();
   const [draft, setDraft] = useState<DocumentDraft>(EMPTY);
   const [consent, setConsent] = useState(false);
   const [fileProblem, setFileProblem] = useState<
@@ -84,6 +87,7 @@ export function DocumentDialog(props: {
 
   async function choose(file: File | undefined): Promise<void> {
     if (!file) return;
+    setFileName(file.name);
     const id = ++selection.current;
     setFileProblem(null);
     setReading(true);
@@ -144,24 +148,21 @@ export function DocumentDialog(props: {
         <h2 id={titleId} className="text-lg font-semibold">
           {t('documents.dialogTitle')}
         </h2>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t('documents.file')}
-          <input
-            type="file"
-            data-testid="document-file"
+        <div className="flex flex-col gap-1.5 text-sm font-medium">
+          <span>{t('documents.file')}</span>
+          <FilePicker
+            id={fileId}
             accept={`.txt,.md,.markdown,text/plain,text/markdown,${DOCUMENT_ACCEPT}`}
             disabled={reading || props.busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              void choose(file);
-            }}
-            className="w-full min-w-0 text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:text-sm file:font-medium file:text-fg"
+            testId="document-file"
+            fileName={fileName}
+            buttonLabel={t('filePicker.button')}
+            emptyLabel={t('filePicker.empty')}
+            dropLabel={t('filePicker.drop')}
+            hint={t('documents.fileHint')}
+            onFile={(file) => void choose(file)}
           />
-          <span className="text-xs font-normal text-muted">
-            {t('documents.fileHint')}
-          </span>
-        </label>
+        </div>
         {reading ? (
           <p role="status" className="text-sm text-muted">
             {t('documentImport.reading')}

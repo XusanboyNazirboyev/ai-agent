@@ -401,9 +401,9 @@ export function CatalogSheetPage(): ReactNode {
               disabled={reading || loadLink.isPending || upload.isPending}
               testId="sheet-file"
               fileName={file?.name}
-              buttonLabel={t('sheet.pick.button')}
-              emptyLabel={t('sheet.pick.empty')}
-              dropLabel={t('sheet.pick.drop')}
+              buttonLabel={t('filePicker.button')}
+              emptyLabel={t('filePicker.empty')}
+              dropLabel={t('filePicker.drop')}
               hint={t('sheet.chooseHint')}
               onFile={(picked) => void pick(picked)}
             />
