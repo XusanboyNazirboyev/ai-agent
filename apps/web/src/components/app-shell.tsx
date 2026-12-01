@@ -25,6 +25,7 @@ import {
 import { usePreferences } from '@/lib/preferences';
 import { canManageTeam } from '@/lib/roles';
 import type { Me, Role, TenantAccess } from '@/lib/types';
+import { onSessionChange, announceSessionChange } from '@/lib/session-sync';
 import { useNow } from '@/lib/use-now';
 import { LeadLimitBanner } from './lead-limit-banner';
 import { accessNotice } from '@/lib/access-notice';
@@ -216,6 +217,16 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
     if (me.error instanceof ApiError && me.error.status === 401)
       router.replace('/login');
   }, [me.error, router]);
+  // Someone signed in or out in another tab of this browser: this tab acts
+  // as whoever holds the cookie now, so it starts over as that person.
+  useEffect(
+    () =>
+      onSessionChange(() => {
+        queryClient.clear();
+        window.location.reload();
+      }),
+    [queryClient],
+  );
 
   const tRef = useRef(t);
   tRef.current = t;
@@ -296,6 +307,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
       await api('/api/v1/auth/logout', { method: 'POST' });
     } finally {
       queryClient.clear();
+      announceSessionChange();
       router.replace('/login');
     }
   }

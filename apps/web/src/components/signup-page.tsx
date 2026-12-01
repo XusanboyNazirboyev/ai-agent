@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
+import { announceSessionChange } from '@/lib/session-sync';
 import { api, errorKey } from '@/lib/api';
 import type { PublicPlans } from '@/lib/public-site';
 import {
@@ -122,6 +123,7 @@ export function SignupPage(): ReactNode {
         created={created}
         onSignedIn={() => {
           queryClient.clear();
+          announceSessionChange();
           router.replace('/today?welcome=1');
         }}
         onRestart={() => {

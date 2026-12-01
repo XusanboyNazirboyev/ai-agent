@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { announceSessionChange } from '@/lib/session-sync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -49,10 +50,10 @@ export function LoginForm(): ReactNode {
   const [codes, setCodes] = useState<string[]>([]);
 
   function finish(opened: Panel): void {
-    if (opened === 'console') {
-      queryClient.removeQueries({ queryKey: ['platform'] });
-      router.replace('/console');
-    } else router.replace('/today');
+    // Another person may have used this browser: nothing of theirs stays.
+    queryClient.clear();
+    announceSessionChange();
+    router.replace(opened === 'console' ? '/console' : '/today');
   }
 
   async function run(work: () => Promise<void>): Promise<void> {
