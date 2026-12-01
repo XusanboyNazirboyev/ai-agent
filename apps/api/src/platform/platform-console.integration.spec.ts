@@ -1644,14 +1644,19 @@ describe('available plans for customer creation', () => {
     expect(cursor).toBeNull();
     expect(seen).toEqual(expected);
     expect(new Set(seen).size).toBe(205);
+    // A unique code that was not the deactivated boundary (expected[24]);
+    // rows[0] alone was that boundary about once in 200 runs.
+    const probe = [rows[0]!, rows[203]!].find(
+      (row) => row.id !== expected[24],
+    )!;
     const byCode = await call(
       'GET',
-      `/api/v1/platform/plans/available?q=${rows[0]!.code.toUpperCase()}`,
+      `/api/v1/platform/plans/available?q=${probe.code.toUpperCase()}`,
       { session },
     );
     expect(
       (byCode.body.plans as { id: string }[]).map((plan) => plan.id),
-    ).toContain(rows[0]!.id);
+    ).toContain(probe.id);
     const newest = await call(
       'GET',
       `/api/v1/platform/plans/available?q=${prefix}&limit=1`,
