@@ -468,6 +468,27 @@ export class SheetCatalogService {
     };
   }
 
+  /** Deletes the saved price list (and its link); audited, counts only. */
+  async remove(actor: {
+    tenantId: string;
+    operatorId: string;
+  }): Promise<boolean> {
+    const removed = await this.store.remove(actor.tenantId);
+    if (!removed) return false;
+    await this.prisma.auditEvent.create({
+      data: {
+        tenantId: actor.tenantId,
+        actorType: 'OPERATOR',
+        actorId: actor.operatorId,
+        action: 'catalog.sheet.deleted',
+        entityType: 'sheet_catalog',
+        entityId: removed,
+        safeInputSummary: {},
+      },
+    });
+    return true;
+  }
+
   async status(tenantId: string, now: Date = new Date()): Promise<SheetStatus> {
     const meta = await this.store.meta(tenantId);
     if (!meta) return { uploaded: false };

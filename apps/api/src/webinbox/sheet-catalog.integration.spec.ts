@@ -216,6 +216,52 @@ describe('price list upload API (ADR 064)', () => {
     ).toBe(0);
   });
 
+  it('deletes the price list for an owner or admin only, audited (owner 2026-12-01)', async () => {
+    const w = await world();
+    await controller.upload(w.as.OWNER, SAMPLE, undefined, 'tours.csv');
+    for (const role of ['OPERATOR', 'VIEWER'] as Role[])
+      expect((await call(() => controller.remove(w.as[role]))).status).toBe(
+        403,
+      );
+    expect(await controller.remove(w.as.ADMIN)).toEqual({ deleted: true });
+    expect(await controller.status(w.as.ADMIN)).toEqual({ uploaded: false });
+    for (const count of [
+      db.sheetCatalog.count({ where: { tenantId: w.tenantId } }),
+      db.sheetCatalogItem.count({ where: { tenantId: w.tenantId } }),
+      db.sheetCatalogOffer.count({ where: { tenantId: w.tenantId } }),
+    ])
+      expect(await count).toBe(0);
+    expect(
+      await db.auditEvent.count({
+        where: { tenantId: w.tenantId, action: 'catalog.sheet.deleted' },
+      }),
+    ).toBe(1);
+    // Nothing left to delete: no error, no second audit row.
+    expect(await controller.remove(w.as.OWNER)).toEqual({ deleted: false });
+  });
+
+  it('names the row of each skipped line with its own cell', async () => {
+    const w = await world();
+    const preview = controller.preview(
+      w.as.ADMIN,
+      'Name,Price,Currency\nSofa,abc,USD\nChair,100,USD\nChair,120,USD\n',
+    );
+    expect(preview.errors).toEqual([
+      expect.objectContaining({
+        line: 2,
+        code: 'PRICE_INVALID',
+        title: 'Sofa',
+        value: 'abc',
+      }),
+      expect.objectContaining({
+        line: 4,
+        code: 'DUPLICATE_KEY',
+        title: 'Chair',
+        value: '120',
+      }),
+    ]);
+  });
+
   it('refuses bad input with a clear code and saves nothing', async () => {
     const w = await world();
     const upload = (body: unknown, config?: string) =>

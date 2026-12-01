@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Post,
@@ -151,6 +152,12 @@ export class SheetCatalogController {
       catalogBound: done.catalogBound,
       boundTo: done.boundTo,
     };
+  }
+
+  /** Removes the saved price list; the bot then quotes no prices from it. */
+  @Delete()
+  async remove(@Req() request: InboxRequest): Promise<{ deleted: boolean }> {
+    return { deleted: await this.sheets.remove(this.manager(request)) };
   }
 
   /** Reads a shared Google Sheets link on the server; nothing is saved. */

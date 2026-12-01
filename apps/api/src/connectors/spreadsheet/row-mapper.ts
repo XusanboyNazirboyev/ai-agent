@@ -80,7 +80,12 @@ export interface RowError {
   readonly message: string;
   /** The mapped field the problem is about. */
   readonly field?: FieldKey;
+  /** The row's name and the cell in question, so a person finds the row. */
+  readonly title?: string;
+  readonly value?: string;
 }
+
+const SHOWN_CHARS = 120;
 
 export interface SheetMapResult {
   readonly items: readonly MappedItem[];
@@ -251,7 +256,15 @@ export function mapSheet(
     if (title === '') fail('TITLE_MISSING', 'The row has no item name');
 
     if (problems.length > 0 || amount === null || currency === null) {
-      errors.push(...problems);
+      errors.push(
+        ...problems.map((problem) => ({
+          ...problem,
+          ...(title !== '' ? { title: title.slice(0, SHOWN_CHARS) } : {}),
+          ...(problem.field && cell(problem.field) !== ''
+            ? { value: cell(problem.field).slice(0, SHOWN_CHARS) }
+            : {}),
+        })),
+      );
       continue;
     }
 
@@ -271,6 +284,10 @@ export function mapSheet(
         code: 'DUPLICATE_KEY',
         message: `The key "${offerKey}" was already used by an earlier row`,
         field: code !== '' ? 'code' : undefined,
+        title: title.slice(0, SHOWN_CHARS),
+        ...(cell('price') !== ''
+          ? { value: cell('price').slice(0, SHOWN_CHARS) }
+          : {}),
       });
       continue;
     }

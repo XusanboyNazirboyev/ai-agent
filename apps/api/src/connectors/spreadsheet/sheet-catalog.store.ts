@@ -329,6 +329,25 @@ export class PrismaSheetCatalogStore implements SheetCatalogReader {
    * Replaces the tenant's price list in ONE transaction (ADR 064 decision 6):
    * either the whole new file is live or the old one stays.
    */
+  /** Owner 2026-12-01: remove the price list; the bot then has no prices. */
+  async remove(tenantId: string): Promise<string | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const catalog = await tx.sheetCatalog.findFirst({
+        where: { tenantId },
+        select: { id: true },
+      });
+      if (!catalog) return null;
+      await tx.sheetCatalogOffer.deleteMany({
+        where: { tenantId, catalogId: catalog.id },
+      });
+      await tx.sheetCatalogItem.deleteMany({
+        where: { tenantId, catalogId: catalog.id },
+      });
+      await tx.sheetCatalog.deleteMany({ where: { tenantId, id: catalog.id } });
+      return catalog.id;
+    });
+  }
+
   async replace(
     tenantId: string,
     input: SheetCatalogInput,

@@ -216,6 +216,23 @@ describe('column suggestion', () => {
   });
 });
 
+describe('the downloadable template (web sheet.template.cols)', () => {
+  it.each([
+    ['uz-Latn', 'Nomi;Narxi;Valyuta;Qoldiq;Izoh'],
+    ['ru', 'Название;Цена;Валюта;Остаток;Примечание'],
+    ['en', 'Name;Price;Currency;Stock;Notes'],
+  ])('%s headers map to every field without a choice', (_locale, header) => {
+    const sheet = parseSheet(`${header}\nDivan;4 500 000;UZS;3;Kulrang\n`);
+    expect(suggestMapping(sheet.header)).toMatchObject({
+      title: 0,
+      price: 1,
+      currency: 2,
+      seats: 3,
+      notes: 4,
+    });
+  });
+});
+
 describe('rows that are not offers (owner PDF 2026-12-01)', () => {
   it('leaves out a PDF page footer and a total line, not reported as errors', () => {
     const sheet = parseSheet(
