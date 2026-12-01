@@ -116,6 +116,7 @@ export function platformLoginReply(
       displayName: result.admin.displayName,
       role: result.admin.role,
     },
+    ...(result.mfaSuggested ? { mfaSuggested: true } : {}),
     ...extra,
   };
 }

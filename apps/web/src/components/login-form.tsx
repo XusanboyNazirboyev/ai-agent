@@ -22,12 +22,14 @@ import {
 import { PasswordInput } from './ui/password-input';
 
 type Panel = 'app' | 'console';
-type Step = 'password' | 'choose' | 'code' | 'enroll' | 'recovery';
+type Step = 'password' | 'choose' | 'code' | 'enroll' | 'recovery' | 'suggest';
 
 interface SignInAnswer {
   panel: Panel | 'choose';
   mfaRequired?: boolean;
   mfaEnrollmentRequired?: boolean;
+  /** Signed in without a second factor; offer it (owner 2026-12-01). */
+  mfaSuggested?: boolean;
   challenge?: string;
 }
 
@@ -93,6 +95,12 @@ export function LoginForm(): ReactNode {
           }),
         );
         setStep('enroll');
+        return;
+      }
+      if (result.mfaSuggested) {
+        queryClient.clear();
+        announceSessionChange();
+        setStep('suggest');
         return;
       }
       finish(result.panel);
@@ -198,6 +206,28 @@ export function LoginForm(): ReactNode {
             </>
           ) : step === 'recovery' ? (
             <RecoveryCodes codes={codes} onDone={() => finish('console')} />
+          ) : step === 'suggest' ? (
+            <div
+              data-testid="login-mfa-suggest"
+              className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-card"
+            >
+              <p className="text-sm font-medium">{t('mfa.suggest.title')}</p>
+              <p className="text-sm text-muted">{t('mfa.suggest.body')}</p>
+              <Button
+                variant="primary"
+                onClick={() => router.replace('/console/security')}
+                data-testid="login-mfa-suggest-on"
+              >
+                {t('mfa.suggest.on')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => router.replace('/console')}
+                data-testid="login-mfa-suggest-later"
+              >
+                {t('mfa.suggest.later')}
+              </Button>
+            </div>
           ) : step === 'choose' ? (
             <div
               data-testid="login-choose"

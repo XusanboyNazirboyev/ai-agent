@@ -32,6 +32,8 @@ for (const key of [
 }
 Object.assign(process.env, appModuleEnvironment());
 process.env.NODE_ENV = 'test';
+// These specs cover the enforced console rule (ADR 048).
+process.env.PLATFORM_MFA_REQUIRED = 'true';
 process.env.SECRETS_MASTER_KEY = randomBytes(32).toString('base64');
 process.env.LOGIN_RATE_LIMIT_PER_MINUTE = '1000';
 process.env.WEB_ORIGINS = 'http://localhost:3000';

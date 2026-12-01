@@ -32,6 +32,8 @@ export type PlatformLoginResult =
         readonly displayName: string;
         readonly role: PlatformRoleName;
       };
+      /** Signed in without a second factor: offer to turn it on. */
+      readonly mfaSuggested?: boolean;
     }
   | { readonly ok: false; readonly code: 'INVALID_CREDENTIALS' | 'LOCKED' }
   /** ADR 048: correct password, no session yet; a code (or first enrolment) is owed. */
@@ -139,9 +141,16 @@ export class PlatformSessionService {
       // keyring neither step is possible, so sign-in is refused (fail closed).
       // The failure counter is not reset here: wrong codes must keep counting.
       if (!this.mfa) return { ok: false, code: 'INVALID_CREDENTIALS' };
-      if (!this.mfa.available) return { ok: false, code: 'MFA_NOT_AVAILABLE' };
       const subject: MfaSubject = { kind: 'PLATFORM', adminId: admin.id };
       const enrolled = admin.totpEnabledAt !== null;
+      // Owner 2026-12-01: without the enforced rule, an admin who has not
+      // turned on the second factor signs in and is offered it.
+      if (!enrolled && !this.mfa.platformRequired)
+        return {
+          ...(await this.openForSubject(subject, now)),
+          mfaSuggested: true,
+        };
+      if (!this.mfa.available) return { ok: false, code: 'MFA_NOT_AVAILABLE' };
       return {
         ok: false,
         code: enrolled ? 'MFA_REQUIRED' : 'MFA_ENROLLMENT_REQUIRED',

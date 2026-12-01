@@ -21,3 +21,7 @@ Both principal types (tenant `Operator` with `OperatorCredential`, and `Platform
 
 ## Verification
 Unit: RFC 6238 test vectors (Appendix B, SHA-1), window and replay, base32, recovery code hashing. Integration (real DB): enable/disable, two-step login for both principal types, replay refused, challenge expiry and attempt limit, recovery code single use, platform enforcement, lockout interaction. e2e: enrol from the Security page, log out, log in with a code computed in the test from the shown secret; console forced enrolment.
+
+## Amendment (2026-12-01): console admins are offered MFA, not forced
+
+Owner decision: a platform admin without a second factor signs in with the password and is asked "Turn on two-step sign-in?" (turn on now → Security, or later). An admin who has turned it on still needs a code at every sign-in, and may turn it off like an operator. `PLATFORM_MFA_REQUIRED=true` restores the enforced rule (fresh admins must enrol before a session; disabling refused). Risk accepted by the owner: platform admins see every tenant, so a leaked password alone now opens the console for an admin who skipped the offer. Specs that cover the enforced rule set the flag; `platform-mfa-optional.integration.spec.ts` and `e2e/mfa.spec.ts` cover the offer.

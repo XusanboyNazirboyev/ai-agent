@@ -5,7 +5,8 @@ import { fixtures, nextClientAddress } from './helpers';
 /**
  * ADR 048 end to end: an operator turns on two-step sign-in from Settings →
  * Security and then needs a code to sign in; a console admin without a second
- * factor is forced to enrol before getting a session. Codes are computed here
+ * factor signs in and is offered one (owner 2026-12-01, PLATFORM_MFA_REQUIRED
+ * off). Codes are computed here
  * from the secret the page shows (an independent RFC 6238 implementation).
  */
 
@@ -123,7 +124,7 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   await expect(direct.getByTestId('mfa-form')).toHaveCount(0);
 });
 
-test('a console admin without a second factor must enrol before getting a session', async ({
+test('a console admin without a second factor signs in and is offered it (owner 2026-12-01)', async ({
   browser,
 }) => {
   const f = fixtures();
@@ -132,20 +133,19 @@ test('a console admin without a second factor must enrol before getting a sessio
   await page.getByLabel('Email').fill(f.platform.fresh.email);
   await page.getByLabel('Password').fill(f.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByTestId('mfa-enroll')).toBeVisible();
-  await page.goto('/console');
-  await page.waitForURL(/\/login/u);
+  await expect(page.getByTestId('login-mfa-suggest')).toBeVisible();
+  await expect(page.getByTestId('mfa-enroll')).toHaveCount(0);
+  // "Later" opens the console: the session already exists.
+  await page.getByTestId('login-mfa-suggest-later').click();
+  await page.waitForURL(/\/console$/u);
 
-  await page.getByLabel('Email').fill(f.platform.fresh.email);
-  await page.getByLabel('Password').fill(f.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  // Turning it on from Security works as before.
+  await page.goto('/console/security');
+  await page.getByTestId('mfa-start').click();
   const secret = await page.getByTestId('mfa-secret').inputValue();
   await page.getByTestId('mfa-enroll-code').fill(code(secret));
   await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.getByTestId('mfa-recovery')).toBeVisible();
   await page.getByTestId('mfa-recovery-done').click();
-  await page.waitForURL(/\/console$/u);
-  await page.goto('/console/security');
   await expect(page.getByTestId('mfa-state')).toContainText('is on');
-  await expect(page.getByTestId('mfa-disable')).toHaveCount(0);
 });

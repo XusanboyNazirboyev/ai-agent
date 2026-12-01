@@ -257,6 +257,14 @@ const environmentSchema = postgresEnvironmentSchema
      * paid-tier key (the free tier may use content to improve products).
      */
     GEMINI_API_KEY: z.string().min(1).optional(),
+    /**
+     * ADR 048 amendment (owner 2026-12-01): console admins are offered two-
+     * step sign-in instead of being forced; `true` restores the old rule.
+     */
+    PLATFORM_MFA_REQUIRED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     INSTAGRAM_VIDEO_ANALYSIS_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

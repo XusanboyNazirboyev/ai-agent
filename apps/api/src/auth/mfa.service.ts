@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppEnvironment } from '../config/environment.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
@@ -80,9 +82,21 @@ export class MfaService {
     // Optional only so specs can build the service by hand; Nest always
     // provides it, next to PrismaService, from PersistenceModule.
     @Optional() privileged?: PrivilegedDatabase,
+    @Optional() private readonly config?: ConfigService<AppEnvironment, true>,
   ) {
     this.db = privileged?.db ?? prisma;
     this.store = new MfaStore(this.db);
+  }
+
+  /**
+   * Whether console admins must use a second factor (ADR 048). Owner
+   * 2026-12-01: offered, not forced, unless PLATFORM_MFA_REQUIRED=true.
+   * A service built without configuration (specs) keeps the strict rule.
+   */
+  get platformRequired(): boolean {
+    return this.config
+      ? this.config.get('PLATFORM_MFA_REQUIRED', { infer: true })
+      : true;
   }
 
   /** False without the keyring: enrolment and verification are refused, never done in clear. */
@@ -129,7 +143,7 @@ export class MfaService {
       pending: row.enabledAt === null && row.sealed !== undefined,
       enabledAt: row.enabledAt,
       recoveryCodesRemaining: row.recoveryHashes.length,
-      required: subject.kind === 'PLATFORM',
+      required: subject.kind === 'PLATFORM' && this.platformRequired,
     };
   }
 
@@ -207,7 +221,7 @@ export class MfaService {
     factor: SecondFactor,
     now = new Date(),
   ): Promise<void> {
-    if (subject.kind === 'PLATFORM')
+    if (subject.kind === 'PLATFORM' && this.platformRequired)
       throw new MfaError('MFA_REQUIRED_BY_POLICY');
     const row = await this.mustLoad(subject);
     if (!row.enabledAt) throw new MfaError('MFA_NOT_ENABLED');
