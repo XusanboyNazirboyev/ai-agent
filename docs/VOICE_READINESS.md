@@ -1,33 +1,36 @@
 # Voice readiness (Open Question 8)
 
-Status: **port and policy only. No provider is chosen or integrated.** Voice messages are currently not processed by the Telegram intake. No Uzbek (or any) speech-to-text quality has been measured, so no language support is claimed.
+Last source review: 2026-12-01. Voice-note transcription and optional spoken replies are implemented in the current source for Telegram and Instagram. This does **not** establish that STT or TTS is enabled in a deployed environment, that current provider credentials work, or that Uzbek voice quality is production-ready. Runtime environment values were not inspected.
 
 ## What exists
-- `core/speech/speech-to-text.ts`: provider-neutral `SpeechToText` port, `NotConfiguredSpeechToText` default (always `NOT_CONFIGURED`), clip limits (`checkClip`, checked before any audio leaves the server), outcome policy (`decideVoice`), cost bound (`worstCaseTranscriptionNano`).
-- Defaults (changeable): 5 MiB, 60 s, `audio/ogg|mpeg|mp4|wav`, 20 s timeout, transcript of at least 2 characters, confirm when confidence is unknown or below 0.6, handover after 2 consecutive failures.
-- Rule enforced by tests: a failed, timed-out, unsupported or empty transcription is never a customer message. It becomes "ask to type", then a handover recommendation. A transcript is untrusted customer text.
 
-## Decision required from the owner
-| Decision | Options | Needed before |
-|---|---|---|
-| Provider | A hosted STT API, a hosted multimodal LLM, or a self-hosted open model | any integration |
-| Uzbek evidence | Measured word error rate on our own recordings per language and script | claiming support |
-| Data protection | Is customer audio allowed to leave the country/provider region; retention; whether the provider trains on it | sending any real audio |
-| Budget | Per-minute price; monthly tenant cap for voice | enabling for a tenant |
-| Behaviour | Confirm low-confidence transcripts ("did you mean ...?"), or always | design freeze |
+- Telegram and Instagram voice messages enter the inbound pipeline as pending messages. `VoiceTranscriptionService` applies clip checks, bounded downloads, tenant-budget reservation and typed outcomes before the agent can use a transcript.
+- The shared clip policy is 5 MiB, 60 seconds, OGG/MPEG/MP4/AAC/WAV, a 20-second provider timeout and a two-character minimum. After two consecutive failures the core policy recommends handover.
+- `STT_PROVIDER` supports `none`, `gemini`, `groq`, `deepgram` and `ovozai`; the configured primary and available fallback keys determine the chain. The source default is `none`, so a fresh environment asks the customer to type unless configured.
+- The default digit policy is `VOICE_DIGITS_POLICY=typed`: a phone number heard in a transcript is not accepted as typed contact data.
+- Spoken replies are optional and default to `VOICE_REPLIES=off`; voice output requires a configured TTS mode and provider credentials. Since 2026-12-01 (owner, ADR 042 amendment) a reply that is delivered as voice is not also sent as text; the text goes only when no voice could be made or delivered.
+- Provider calls, deployed settings and real-channel behavior were not tested during this review. No customer audio or paid provider call was used.
+- `TranscriptionResult` may include confidence, and the core policy can mark low/unknown-confidence text for confirmation. The live inbound path currently stores usable transcript text without passing that confidence or confirmation state into the agent. This remains a correctness gap; the phone-number policy does not confirm other extracted slots or intent.
 
-Trade-offs (no vendor claims are made here; every price, language list and limit must be taken from the provider's official documentation, with URL and date, before use):
-- Hosted STT API: least work; cost per minute; audio leaves our infrastructure; Uzbek quality unknown until measured.
-- Hosted multimodal LLM: one vendor for text and audio; per-token audio cost; same data-leaving issue; quality unknown until measured.
-- Self-hosted open model: audio stays with us; needs GPU/CPU capacity and operations; Uzbek quality unknown until measured.
+## Uzbek quality evidence and limits
 
-## Test plan (run once a provider is approved)
-Own recordings, consented or synthetic, no production customer audio. For each: expected transcript, expected slots.
-1. Uzbek Latin; 2. Uzbek Cyrillic (where used); 3. Russian; 4. mixed Uzbek/Russian in one sentence; 5. noisy audio (street, car); 6. short and long clips at the limits; 7. silence; 8. slot cases: missing slot (agent must ask), wrong slot (agent must not act on a low-confidence number or date without confirmation).
-Acceptance: per-language error rate and slot accuracy recorded in `docs/` with date; a language is marked supported only after the same stable/beta rule as text (D18).
+- The historical nine-recording comparison in `docs/PROGRESS.md` measured Gemini `gemini-3.5-transcribe` at roughly 35–37% WER overall and 47% for Uzbek Latin; the Russian subset was roughly 9–18%. This was a small, single-speaker sample and is not a current-head provider benchmark.
+- The current source comment and commit `d5f35ba5` record an owner decision to use OvozAI first after a sample comparison. A reproducible current OvozAI WER report is not present in the repository, so that comparison and any claim of word-for-word Uzbek accuracy remain unverified here.
+- No Uzbek Cyrillic, mixed-language, noise-stratified or current-provider acceptance result is available in this audit. No voice language is promoted to stable by this document.
 
-## Required behaviour when integrating
-- Tenant budget: reserve worst case before the call, settle after; unknown billing counts as unknown-usage exposure (as for LLM and embeddings); add a `transcribe` purpose.
-- Privacy: audio is not stored after transcription unless a retention rule is approved; no audio or transcript text in logs (only ids, durations, codes).
-- Limits: `checkClip` before download/upload; Telegram file download with size cap; abort on `timeoutMs`.
-- Idempotency: one transcription per inbound channel message id.
+## Required before claiming support
+
+1. Re-run the versioned comparison against consented or synthetic recordings, recording provider/model, language, script, noise, exact references, WER, slot accuracy, latency and cost.
+2. Verify each provider's current API behavior, data handling, retention and pricing from its official documentation; record source URLs and access dates before changing provider configuration.
+3. Confirm the deployment's selected provider and fallback configuration without exposing secret values, then run a controlled test account flow. Do not send test messages to real customers.
+4. Keep failed, timed-out, empty or unsupported transcriptions out of the customer-message text; verify typed fallback and handover behavior.
+
+## Owner decisions still needed
+
+| Decision | Needed before |
+|---|---|
+| Approved current recording set and budget for a new provider comparison | Publishing current WER or latency claims |
+| Data-region, retention and provider-training requirements for each configured STT/TTS service | Enabling a provider for customer audio |
+| Per-tenant voice budget and rollout threshold | Enabling voice broadly |
+
+The earlier statement that no provider was selected or that voice notes were not implemented is stale and superseded by the current source. Runtime enablement and production-quality verification remain open.

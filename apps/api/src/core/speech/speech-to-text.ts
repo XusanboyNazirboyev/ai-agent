@@ -1,9 +1,7 @@
 /**
- * Provider-neutral speech-to-text port (Phase 6, Open Question 8). No
- * provider is chosen or integrated yet: the first implementation waits for an
- * owner decision and for measured Uzbek quality. Everything a provider
- * adapter must obey (limits, failure semantics, accounting) is fixed here
- * and tested without any provider.
+ * Provider-neutral speech-to-text port. Provider adapters and runtime
+ * selection live outside core. Limits, failure semantics and accounting are
+ * defined here and tested independently of provider calls.
  */
 export interface AudioClip {
   readonly data: Uint8Array;

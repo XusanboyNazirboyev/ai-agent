@@ -235,11 +235,22 @@ export class VoiceTranscriptionService {
       },
     });
     for (const message of pending) {
-      const outcome = await this.transcribeOne(
-        tenantId,
-        conversationId,
-        message,
-      );
+      const started = Date.now();
+      let outcome: TranscriptionResult | { ok: false; code: string };
+      try {
+        outcome = await this.transcribeOne(tenantId, conversationId, message);
+      } catch (error) {
+        this.logger.warn(
+          JSON.stringify({
+            event: 'voice.transcription_failed',
+            messageId: message.id,
+            reason: 'PROCESSING_ERROR',
+            provider: this.stt.providerId,
+            durationMs: Date.now() - started,
+          }),
+        );
+        throw error;
+      }
       const text = outcome.ok ? outcome.text.slice(0, 4_000) : '';
       const usable =
         outcome.ok && text.length >= DEFAULT_VOICE_POLICY.minTranscriptChars;
@@ -257,6 +268,16 @@ export class VoiceTranscriptionService {
             messageId: message.id,
             reason: outcome.ok ? 'UNINTELLIGIBLE' : outcome.code,
             provider: this.stt.providerId,
+            durationMs: Date.now() - started,
+          }),
+        );
+      else
+        this.logger.log(
+          JSON.stringify({
+            event: 'voice.transcription_completed',
+            messageId: message.id,
+            provider: this.stt.providerId,
+            durationMs: Date.now() - started,
           }),
         );
     }
@@ -289,10 +310,34 @@ export class VoiceTranscriptionService {
       !this.telegram
     )
       return { ok: false, code: 'UNSUPPORTED_TYPE' };
-    const data = await this.telegram.downloadFile(
-      message.mediaRef,
-      DEFAULT_VOICE_POLICY.maxBytes,
-      message.channelAccountId,
+    const downloadStarted = Date.now();
+    let data: Uint8Array | null;
+    try {
+      data = await this.telegram.downloadFile(
+        message.mediaRef,
+        DEFAULT_VOICE_POLICY.maxBytes,
+        message.channelAccountId,
+      );
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'voice.download_failed',
+          channel: 'telegram',
+          messageId: message.id,
+          durationMs: Date.now() - downloadStarted,
+        }),
+      );
+      throw error;
+    }
+    this.logger.log(
+      JSON.stringify({
+        event: 'voice.download_completed',
+        channel: 'telegram',
+        messageId: message.id,
+        downloaded: data !== null,
+        outcome: data === null ? 'empty' : 'ok',
+        durationMs: Date.now() - downloadStarted,
+      }),
     );
     if (!data) return { ok: false, code: 'PROVIDER_ERROR' };
     const checked = checkClip({
@@ -316,10 +361,34 @@ export class VoiceTranscriptionService {
     if (this.stt.providerId === 'none')
       return { ok: false, code: 'NOT_CONFIGURED' };
     if (!message.mediaRef) return { ok: false, code: 'UNSUPPORTED_TYPE' };
-    const downloaded = await this.downloadMedia(message.mediaRef, {
-      maxBytes: INSTAGRAM_MAX_BYTES,
-      timeoutMs: INSTAGRAM_DOWNLOAD_TIMEOUT_MS,
-    });
+    const downloadStarted = Date.now();
+    let downloaded: MediaDownload;
+    try {
+      downloaded = await this.downloadMedia(message.mediaRef, {
+        maxBytes: INSTAGRAM_MAX_BYTES,
+        timeoutMs: INSTAGRAM_DOWNLOAD_TIMEOUT_MS,
+      });
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'voice.download_failed',
+          channel: 'instagram',
+          messageId: message.id,
+          durationMs: Date.now() - downloadStarted,
+        }),
+      );
+      throw error;
+    }
+    this.logger.log(
+      JSON.stringify({
+        event: 'voice.download_completed',
+        channel: 'instagram',
+        messageId: message.id,
+        downloaded: downloaded.ok,
+        outcome: downloaded.ok ? 'ok' : downloaded.code,
+        durationMs: Date.now() - downloadStarted,
+      }),
+    );
     // The specific download failure is the reason (never the URL).
     if (!downloaded.ok)
       return { ok: false, code: `DOWNLOAD_${downloaded.code}` };
@@ -359,7 +428,41 @@ export class VoiceTranscriptionService {
     messageId: string,
     clip: AudioClip,
   ): Promise<TranscriptionResult | { ok: false; code: string }> {
-    if (!this.ledger) return this.stt.transcribe(clip);
+    if (!this.ledger) {
+      const started = Date.now();
+      this.logger.log(
+        JSON.stringify({
+          event: 'voice.stt_started',
+          messageId,
+          provider: this.stt.providerId,
+        }),
+      );
+      let result: TranscriptionResult;
+      try {
+        result = await this.stt.transcribe(clip);
+      } catch (error) {
+        this.logger.warn(
+          JSON.stringify({
+            event: 'voice.stt_failed',
+            messageId,
+            provider: this.stt.providerId,
+            outcome: 'error',
+            durationMs: Date.now() - started,
+          }),
+        );
+        throw error;
+      }
+      this.logger.log(
+        JSON.stringify({
+          event: 'voice.stt_completed',
+          messageId,
+          provider: this.stt.providerId,
+          outcome: result.ok ? 'ok' : result.code,
+          durationMs: Date.now() - started,
+        }),
+      );
+      return result;
+    }
     // The same caps as model calls: tenant month and conversation lifetime.
     const monthlyCapNano = monthlyLlmBudgetNano(
       await openPlanLimits(this.prisma, tenantId),
@@ -386,10 +489,26 @@ export class VoiceTranscriptionService {
     });
     if (!reservation.granted) return { ok: false, code: 'BUDGET_EXHAUSTED' };
     const started = Date.now();
+    this.logger.log(
+      JSON.stringify({
+        event: 'voice.stt_started',
+        messageId,
+        provider: this.stt.providerId,
+      }),
+    );
     let result: TranscriptionResult;
     try {
       result = await this.stt.transcribe(clip);
     } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'voice.stt_failed',
+          messageId,
+          provider: this.stt.providerId,
+          outcome: 'error',
+          durationMs: Date.now() - started,
+        }),
+      );
       await this.ledger.markUnknown(
         tenantId,
         reservation.reservationId,
@@ -401,6 +520,15 @@ export class VoiceTranscriptionService {
       );
       throw error;
     }
+    this.logger.log(
+      JSON.stringify({
+        event: 'voice.stt_completed',
+        messageId,
+        provider: this.stt.providerId,
+        outcome: result.ok ? 'ok' : result.code,
+        durationMs: Date.now() - started,
+      }),
+    );
     const usage = result.usage;
     const entry = this.usageEntry(tenantId, conversationId, turnKey, {
       worstCaseNano,

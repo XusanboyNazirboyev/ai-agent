@@ -211,9 +211,23 @@ export class InboundProcessor {
     const typing = await agent
       ?.typingIfAnswering(event.tenantId, conversationId)
       .catch(() => undefined);
+    const voiceStarted = Date.now();
+    let voiceOutcome: 'ok' | 'error' = 'error';
     try {
       await this.voice?.resolvePending(event.tenantId, conversationId);
+      voiceOutcome = 'ok';
     } finally {
+      if (this.voice) {
+        this.logger.log(
+          JSON.stringify({
+            event: 'voice.resolve_finished',
+            channel: 'telegram',
+            conversationId,
+            outcome: voiceOutcome,
+            durationMs: Date.now() - voiceStarted,
+          }),
+        );
+      }
       typing?.();
     }
     if (await this.held(event, inboundEventId, conversationId, access)) return;
@@ -251,12 +265,48 @@ export class InboundProcessor {
         conversationId,
         access,
       ));
-    if (event.type === 'instagram.inbound')
-      await this.fillInstagramName(event.tenantId, conversationId);
+    let profileMs = 0;
+    let voiceMs = 0;
+    const profileStarted = Date.now();
+    const profile =
+      event.type === 'instagram.inbound'
+        ? this.fillInstagramName(event.tenantId, conversationId).finally(() => {
+            profileMs = Date.now() - profileStarted;
+          })
+        : Promise.resolve();
     // ADR 042: a voice message becomes text (or FAILED) before the agent
     // reads the batch. Only Instagram stores one today; for any other
     // channel nothing is pending and this does nothing.
-    await this.voice?.resolvePending(event.tenantId, conversationId);
+    const voiceStarted = Date.now();
+    const voice = this.voice
+      ?.resolvePending(event.tenantId, conversationId)
+      .finally(() => {
+        voiceMs = Date.now() - voiceStarted;
+      });
+    let preProcessingOutcome: 'ok' | 'error' = 'error';
+    try {
+      const results = await Promise.allSettled([
+        profile,
+        voice ?? Promise.resolve(),
+      ]);
+      const failed = results.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === 'rejected',
+      );
+      if (failed) throw failed.reason;
+      preProcessingOutcome = 'ok';
+    } finally {
+      this.logger.log(
+        JSON.stringify({
+          event: 'inbound.pre_processing_finished',
+          channel: event.type.replace('.inbound', ''),
+          conversationId,
+          outcome: preProcessingOutcome,
+          profileMs,
+          voiceMs,
+        }),
+      );
+    }
     if (await this.held(event, inboundEventId, conversationId, access)) return;
     if (this.agent) {
       const mode = await this.agent.modeFor(event.tenantId, conversationId);
@@ -413,6 +463,7 @@ export class InboundProcessor {
     message: {
       readonly id: string;
       readonly text: string;
+      readonly conversationId: string;
       readonly providerChatId: string;
       readonly channelAccountId: string;
       readonly authorType: 'CUSTOMER' | 'BOT' | 'OPERATOR' | 'SYSTEM';
@@ -476,6 +527,7 @@ export class InboundProcessor {
     }
 
     const sent: string[] = [];
+    const deliveryStarted = Date.now();
     try {
       for (const part of parts) {
         const result = await sender.sendText(
@@ -487,6 +539,22 @@ export class InboundProcessor {
         sent.push(result.messageId);
       }
     } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'channel.delivery_failed',
+          channel: kind,
+          conversationId: message.conversationId,
+          messageId: message.id,
+          partsSent: sent.length,
+          outcome:
+            error instanceof InstagramAmbiguousSendError
+              ? 'ambiguous'
+              : error instanceof InstagramApiError
+                ? `${kind}_api_${error.kind}`
+                : 'error',
+          durationMs: Date.now() - deliveryStarted,
+        }),
+      );
       if (sent.length > 0) {
         // Part of the reply reached the customer: resending would repeat it.
         await this.failMessage(
@@ -528,6 +596,7 @@ export class InboundProcessor {
       );
       return;
     }
+    const deliveryDurationMs = Date.now() - deliveryStarted;
     await this.prisma.message.updateMany({
       where: { id: message.id, tenantId, deliveryState: 'UNKNOWN' },
       data: {
@@ -536,6 +605,16 @@ export class InboundProcessor {
         deliveryErrorCode: null,
       },
     });
+    this.logger.log(
+      JSON.stringify({
+        event: 'channel.delivery_completed',
+        channel: kind,
+        conversationId: message.conversationId,
+        messageId: message.id,
+        parts: parts.length,
+        durationMs: deliveryDurationMs,
+      }),
+    );
     if (kind === 'instagram')
       await this.sendCarousel(tenantId, message, message.richContent);
     await this.afterDelivery(tenantId, message.id);
@@ -614,6 +693,7 @@ export class InboundProcessor {
       select: {
         id: true,
         text: true,
+        conversationId: true,
         providerChatId: true,
         channelAccountId: true,
         deliveryState: true,
@@ -675,12 +755,17 @@ export class InboundProcessor {
       return;
     }
 
+    const deliveryStarted = Date.now();
+    let deliveryDurationMs = 0;
+    let sendCompleted = false;
     try {
       const result = await this.sender.sendMessage(
         message.providerChatId,
         message.text,
         message.channelAccountId,
       );
+      deliveryDurationMs = Date.now() - deliveryStarted;
+      sendCompleted = true;
       await this.prisma.message.updateMany({
         where: {
           id: message.id,
@@ -693,8 +778,38 @@ export class InboundProcessor {
           deliveryErrorCode: null,
         },
       });
+      this.logger.log(
+        JSON.stringify({
+          event: 'channel.delivery_completed',
+          channel: 'telegram',
+          conversationId: message.conversationId,
+          messageId: message.id,
+          parts: 1,
+          durationMs: deliveryDurationMs,
+        }),
+      );
       await this.afterDelivery(event.tenantId, message.id);
     } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: sendCompleted
+            ? 'channel.delivery_followup_failed'
+            : 'channel.delivery_failed',
+          channel: 'telegram',
+          conversationId: message.conversationId,
+          messageId: message.id,
+          outcome: sendCompleted
+            ? 'post_send_error'
+            : error instanceof TelegramAmbiguousSendError
+              ? 'ambiguous'
+              : error instanceof TelegramApiError
+                ? `telegram_api_${error.errorCode}`
+                : 'error',
+          durationMs: sendCompleted
+            ? deliveryDurationMs
+            : Date.now() - deliveryStarted,
+        }),
+      );
       if (error instanceof TelegramAmbiguousSendError) {
         await this.prisma.message.updateMany({
           where: { id: message.id, tenantId: event.tenantId },

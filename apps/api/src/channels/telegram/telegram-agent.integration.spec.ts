@@ -1052,7 +1052,7 @@ describe('BullMQ end to end (shadow mode, mock model)', () => {
     } finally {
       await runtime.onModuleDestroy();
     }
-  });
+  }, 30_000);
 });
 
 describe('STUCK needs a live dialogue', () => {

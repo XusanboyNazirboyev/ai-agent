@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { config as loadEnv } from 'dotenv';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -134,6 +135,7 @@ async function fixture(options: {
   meta?: Meta;
   storeToken?: boolean;
   profile?: { status: number; body: unknown };
+  profileDelayMs?: number;
   /** The model's extraction slots and reply draft (default: IELTS, F1). */
   script?: { slots: Record<string, string>; text: string };
   video?: {
@@ -203,6 +205,10 @@ async function fixture(options: {
       /\/[0-9]+\?fields=name%2Cusername/u.test(String(url))
     ) {
       profileCalls.push(String(url));
+      if (options.profileDelayMs)
+        await new Promise((resolve) =>
+          setTimeout(resolve, options.profileDelayMs),
+        );
       const profile = options.profile ?? {
         status: 400,
         body: { error: { code: 230, message: 'User consent is required' } },
@@ -1179,6 +1185,40 @@ describe('Instagram voice messages (ADR 042)', () => {
     data: new Uint8Array(4_096),
     contentType: 'audio/x-m4a',
   };
+
+  it('records profile and voice processing durations independently', async () => {
+    const speech = stt({ ok: true, text: 'IELTS kursi kerak' });
+    const f = await fixture({
+      mode: 'OFF',
+      profileDelayMs: 250,
+      voice: { stt: speech, download: downloads(audio).fn },
+    });
+    const messages: string[] = [];
+    const logger = vi
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation((message) => {
+        if (typeof message === 'string') messages.push(message);
+      });
+
+    try {
+      await f.processor.process((await receiveVoice(f, VOICE_URL)).event);
+    } finally {
+      logger.mockRestore();
+    }
+
+    const record = messages.find((message) =>
+      message.includes('"event":"inbound.pre_processing_finished"'),
+    );
+    expect(record).toBeDefined();
+    const timing = JSON.parse(record!) as {
+      outcome: string;
+      profileMs: number;
+      voiceMs: number;
+    };
+    expect(timing.outcome).toBe('ok');
+    expect(timing.profileMs).toBeGreaterThanOrEqual(200);
+    expect(timing.voiceMs).toBeLessThan(timing.profileMs / 2);
+  });
 
   it('stores the voice message as PENDING with its URL, then answers its transcript', async () => {
     const speech = stt({ ok: true, text: 'IELTS kursi kerak' });
