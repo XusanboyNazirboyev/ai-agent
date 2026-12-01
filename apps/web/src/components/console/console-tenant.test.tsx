@@ -47,7 +47,16 @@ it('shows Telegram and Instagram totals for the company', async () => {
       newLeadsThisMonth: 0,
       monthlyLlmBudgetUsd: null,
     },
-    operators: [],
+    operators: [
+      {
+        id: 'op-1',
+        displayName: 'Owner',
+        role: 'OWNER',
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        email: 'owner@example.test',
+      },
+    ],
     channels: [
       { id: 'bot-1', channelType: 'telegram', status: 'ACTIVE' },
       { id: 'bot-2', channelType: 'telegram', status: 'ACTIVE' },
@@ -68,4 +77,7 @@ it('shows Telegram and Instagram totals for the company', async () => {
     'Telegram ×2, Instagram',
   );
   expect(screen.getByTestId('usage-channels')).toHaveTextContent('3 / 3');
+  expect(screen.getByTestId('operator-email')).toHaveTextContent(
+    'owner@example.test',
+  );
 });

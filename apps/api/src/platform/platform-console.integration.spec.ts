@@ -402,6 +402,18 @@ describe('tenant lifecycle from the console', () => {
       ).status,
     ).toBe(409);
 
+    // Before the invite is accepted, the console shows the typed e-mail.
+    const pendingList = await call(
+      'GET',
+      '/api/v1/platform/tenants?q=' + slug,
+      { session: platform },
+    );
+    expect(
+      (pendingList.body.tenants as { id: string; ownerEmail: string }[]).find(
+        (t) => t.id === tenantId,
+      )?.ownerEmail,
+    ).toBe(ownerEmail);
+
     const preview = await call('GET', `/api/v1/auth/invites/${invite.token}`);
     expect(preview.body).toMatchObject({
       email: ownerEmail,
@@ -425,6 +437,26 @@ describe('tenant lifecycle from the console', () => {
     );
     expect(again.status).toBe(404);
     expect((await tenantLogin(ownerEmail, ownerPassword)).status).toBe(200);
+
+    // After it, the owner's login e-mail; customers can be found by it.
+    const byEmail = await call(
+      'GET',
+      '/api/v1/platform/tenants?q=' + encodeURIComponent(ownerEmail),
+      { session: platform },
+    );
+    expect(
+      (byEmail.body.tenants as { id: string; ownerEmail: string }[]).map(
+        (t) => [t.id, t.ownerEmail],
+      ),
+    ).toEqual([[tenantId, ownerEmail]]);
+    const ownerDetail = await call(
+      'GET',
+      `/api/v1/platform/tenants/${tenantId}`,
+      { session: platform },
+    );
+    expect(ownerDetail.body.operators).toEqual([
+      expect.objectContaining({ role: 'OWNER', email: ownerEmail }),
+    ]);
 
     const list = await call('GET', '/api/v1/platform/tenants?q=' + slug, {
       session: platform,

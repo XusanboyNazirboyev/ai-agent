@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-01 (feat/console-owner-email)
+
+- Owner: the console shows each customer's e-mail. `GET /platform/tenants` returns `ownerEmail` (first owner's login, else the pending owner invite's typed address) and finds customers by e-mail; the customer page lists each operator's login e-mail. Integration test (19/19) and web unit test cover it.
+
 ## 2026-12-01 (feat/super-master-journey)
 
 - SUPER_MASTER phase 3 (self-service journey), day 0, driven as a new uz-Latn customer through the real UI on the e2e stack (fake Telegram, mock LLM, test DB): sign-up and Telegram phone check, guide, business profile, price list, FAQ, test chat, Telegram bot, assistant LIVE, two customer messages, bot reply delivered, operator reply delivered, lead created. Found and fixed:

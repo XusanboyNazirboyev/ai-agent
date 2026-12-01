@@ -140,6 +140,8 @@ export interface TenantRow {
   packKey: string;
   packVersion: string;
   createdAt: Date;
+  /** The owner's login e-mail, else the e-mail of the pending owner invite. */
+  ownerEmail: string | null;
   /** Newest inbound customer message over all conversations; null = none yet. */
   lastInboundAt: Date | null;
   /** Matches the overview's "churned this month" definition. */
@@ -198,6 +200,13 @@ export class PlatformTenantsController {
               OR: [
                 { name: { contains: filter.q, mode: 'insensitive' } },
                 { slug: { contains: filter.q, mode: 'insensitive' } },
+                {
+                  operatorCredentials: {
+                    some: {
+                      email: { contains: filter.q, mode: 'insensitive' },
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -218,7 +227,7 @@ export class PlatformTenantsController {
     });
     const ids = tenants.map((tenant) => tenant.id);
     const now = new Date();
-    const [usage, subscriptions, activity, churnedThisMonth] =
+    const [usage, subscriptions, activity, churnedThisMonth, ownerEmails] =
       await Promise.all([
         this.usage(ids, now),
         this.currentSubscriptions(ids),
@@ -231,6 +240,7 @@ export class PlatformTenantsController {
         filter.segment === 'CHURNED_THIS_MONTH'
           ? this.churnedThisMonth(ids, now)
           : Promise.resolve(new Set<string>()),
+        this.ownerEmails(ids),
       ]);
     const lastInbound = new Map(
       activity.map((row) => [row.tenantId, row._max.lastInboundAt]),
@@ -238,6 +248,7 @@ export class PlatformTenantsController {
     return {
       tenants: tenants.map((tenant) => ({
         ...tenant,
+        ownerEmail: ownerEmails.get(tenant.id) ?? null,
         lastInboundAt: lastInbound.get(tenant.id) ?? null,
         churnedThisMonth: churnedThisMonth.has(tenant.id),
         subscription: subscriptions.get(tenant.id) ?? null,
@@ -299,6 +310,7 @@ export class PlatformTenantsController {
           role: true,
           isActive: true,
           createdAt: true,
+          credentials: { select: { email: true } },
         },
       }),
       this.prisma.channelAccount.findMany({
@@ -345,7 +357,10 @@ export class PlatformTenantsController {
           ),
         ),
       },
-      operators,
+      operators: operators.map(({ credentials, ...operator }) => ({
+        ...operator,
+        email: credentials[0]?.email ?? null,
+      })),
       channels,
       // RLS plan S5b: the invite service runs on the main pool, so the
       // console reads one tenant's invites under that tenant.
@@ -783,6 +798,38 @@ export class PlatformTenantsController {
             AND s.status IN ('TRIAL', 'ACTIVE', 'PAST_DUE')
         )`;
     return new Set(rows.map((row) => row.tenantId));
+  }
+
+  /**
+   * Owner 2026-12-01: the console shows each customer's e-mail. The first
+   * owner's login wins; before the invite is accepted, the newest unrevoked
+   * owner invite's address (the one typed in the "new customer" form).
+   */
+  private async ownerEmails(
+    ids: readonly string[],
+  ): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const [logins, invites] = await Promise.all([
+      this.prisma.operatorCredential.findMany({
+        where: { tenantId: { in: [...ids] }, operator: { role: 'OWNER' } },
+        orderBy: { createdAt: 'asc' },
+        select: { tenantId: true, email: true },
+      }),
+      this.prisma.operatorInvite.findMany({
+        where: {
+          tenantId: { in: [...ids] },
+          role: 'OWNER',
+          acceptedAt: null,
+          revokedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { tenantId: true, email: true },
+      }),
+    ]);
+    const emails = new Map<string, string>();
+    for (const row of [...logins, ...invites])
+      if (!emails.has(row.tenantId)) emails.set(row.tenantId, row.email);
+    return emails;
   }
 
   private async usage(

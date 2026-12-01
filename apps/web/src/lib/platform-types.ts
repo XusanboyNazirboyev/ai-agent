@@ -46,6 +46,8 @@ export interface TenantRow {
   packKey: string;
   packVersion: string;
   createdAt: string;
+  /** Owner's login e-mail, else the pending owner invite's; null = none. */
+  ownerEmail: string | null;
   /** Newest inbound customer message; null when none yet. */
   lastInboundAt: string | null;
   /** Matches the overview's current-month churn KPI. */
@@ -84,6 +86,8 @@ export interface TenantDetail {
     role: Role;
     isActive: boolean;
     createdAt: string;
+    /** Login e-mail; null for an operator without a web login. */
+    email: string | null;
   }[];
   channels: { id: string; channelType: string; status: string }[];
   invites: PendingInvite[];
