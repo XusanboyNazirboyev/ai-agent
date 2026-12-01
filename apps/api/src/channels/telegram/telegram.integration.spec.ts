@@ -20,6 +20,7 @@ import {
   TelegramApiError,
   type TelegramSender,
 } from './telegram-sender.js';
+import type { VoiceReplyService } from '../voice/voice-reply.service.js';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
 import { normalizeTelegramUpdate } from './telegram-normalizer.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -336,6 +337,68 @@ describe('Telegram persistence and processing integration', () => {
       }),
     ).toEqual([{ status: 'PROCESSED' }]);
     expect(sender.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('a reply delivered as voice sends no text; without voice the text goes (owner 2026-12-01)', async () => {
+    const fixture = await fixtures();
+    const normalized = update({
+      updateId: 3_101,
+      messageId: 31,
+      chatId: 703,
+      text: 'hello',
+    });
+    if (normalized.kind !== 'text') throw new Error('Expected normalized text');
+    await fixture.service.accept(fixture.channelAccountId, normalized);
+    const processorWith = (
+      voice: { providerMessageId: string | null } | null,
+      sender: TelegramSender,
+    ) =>
+      tenantScoped(
+        new TelegramProcessor(
+          app,
+          sender,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            deliverAsVoice: vi.fn(async () => voice),
+          } as unknown as VoiceReplyService,
+        ),
+      );
+
+    const voiced = await enqueueReply(fixture, '703', 'Narxi 189 000');
+    const quiet = { sendMessage: vi.fn() } as unknown as TelegramSender;
+    await processorWith({ providerMessageId: '555' }, quiet).process(voiced);
+    expect(quiet.sendMessage).not.toHaveBeenCalled();
+    expect(
+      await prisma.message.findUniqueOrThrow({
+        where: { id: voiced.payload.messageId },
+      }),
+    ).toMatchObject({ deliveryState: 'SENT', providerMessageId: '555' });
+
+    // A second customer: each conversation holds one queued reply here.
+    const other = update({
+      updateId: 3_102,
+      messageId: 32,
+      chatId: 704,
+      text: 'hello',
+    });
+    if (other.kind !== 'text') throw new Error('Expected normalized text');
+    await fixture.service.accept(fixture.channelAccountId, other);
+    const texted = await enqueueReply(fixture, '704', 'Narxi 189 000');
+    const loud = {
+      sendMessage: vi.fn(async () => ({ messageId: '556' })),
+    } as unknown as TelegramSender;
+    await processorWith(null, loud).process(texted);
+    expect(loud.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('does not replay an ambiguous remote send after a network failure', async () => {

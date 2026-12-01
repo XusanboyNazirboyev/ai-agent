@@ -462,6 +462,19 @@ export class InboundProcessor {
     });
     if (claimed.count !== 1) return;
 
+    const voiced =
+      kind === 'instagram'
+        ? await this.voiceReplies?.deliverAsVoice(tenantId, message.id)
+        : null;
+    if (voiced) {
+      await this.markSent(
+        tenantId,
+        message.id,
+        voiced.providerMessageId && storedMetaId(voiced.providerMessageId),
+      );
+      return;
+    }
+
     const sent: string[] = [];
     try {
       for (const part of parts) {
@@ -526,8 +539,23 @@ export class InboundProcessor {
     if (kind === 'instagram')
       await this.sendCarousel(tenantId, message, message.richContent);
     await this.afterDelivery(tenantId, message.id);
-    if (kind === 'instagram')
-      await this.voiceReplies?.afterTextSent(tenantId, message.id);
+  }
+
+  /** A reply delivered as voice instead of text (owner 2026-12-01). */
+  private async markSent(
+    tenantId: string,
+    messageId: string,
+    providerMessageId: string | null,
+  ): Promise<void> {
+    await this.prisma.message.updateMany({
+      where: { id: messageId, tenantId, deliveryState: 'UNKNOWN' },
+      data: {
+        deliveryState: 'SENT',
+        providerMessageId,
+        deliveryErrorCode: null,
+      },
+    });
+    await this.afterDelivery(tenantId, messageId);
   }
 
   /**
@@ -636,6 +664,17 @@ export class InboundProcessor {
     });
     if (claimed.count !== 1) return;
 
+    // Owner 2026-12-01: a voice note is answered with voice only; the text
+    // goes when no voice could be made or delivered.
+    const voiced = await this.voiceReplies?.deliverAsVoice(
+      event.tenantId,
+      message.id,
+    );
+    if (voiced) {
+      await this.markSent(event.tenantId, message.id, voiced.providerMessageId);
+      return;
+    }
+
     try {
       const result = await this.sender.sendMessage(
         message.providerChatId,
@@ -655,7 +694,6 @@ export class InboundProcessor {
         },
       });
       await this.afterDelivery(event.tenantId, message.id);
-      await this.voiceReplies?.afterTextSent(event.tenantId, message.id);
     } catch (error) {
       if (error instanceof TelegramAmbiguousSendError) {
         await this.prisma.message.updateMany({

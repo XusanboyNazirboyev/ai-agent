@@ -31,7 +31,7 @@ function setup(options: {
   reply?: typeof reply | null;
   lastInbound?: { type: string } | null;
   tts?: ReplyTts;
-  sendVoice?: () => Promise<void>;
+  sendVoice?: () => Promise<{ messageId: string | null }>;
 }): Setup {
   const findFirst = vi
     .fn()
@@ -46,7 +46,9 @@ function setup(options: {
         };
   const findMany = vi.fn().mockResolvedValue(last ? [last] : []);
   const sendVoice = vi.fn(
-    options.sendVoice ?? ((): Promise<void> => Promise.resolve()),
+    options.sendVoice ??
+      ((): Promise<{ messageId: string | null }> =>
+        Promise.resolve({ messageId: '901' })),
   );
   const synthesize = vi.fn((): Promise<Uint8Array | null> =>
     Promise.resolve(audio),
@@ -63,7 +65,10 @@ function setup(options: {
 describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
   it('speaks a bot reply to a customer whose last message was a voice note', async () => {
     const { service, sendVoice, synthesize, findFirst, findMany } = setup({});
-    await service.afterTextSent('t1', 'm1');
+    // Owner 2026-12-01: the caller sends no text when the voice went out.
+    expect(await service.deliverAsVoice('t1', 'm1')).toEqual({
+      providerMessageId: '901',
+    });
     expect(synthesize).toHaveBeenCalledWith(reply.text, 'uz');
     expect(sendVoice).toHaveBeenCalledWith('42', audio, 'acc');
     // Only bot replies, and the inbound looked up before this reply.
@@ -83,24 +88,24 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
       { reply: null },
     ]) {
       const { service, sendVoice, synthesize } = setup(options);
-      await service.afterTextSent('t1', 'm1');
+      await service.deliverAsVoice('t1', 'm1');
       expect(synthesize).not.toHaveBeenCalled();
       expect(sendVoice).not.toHaveBeenCalled();
     }
   });
 
-  it('never throws: a failed synthesis or send leaves the text reply alone', async () => {
+  it('never throws: a failed synthesis or send returns null so the text goes', async () => {
     const noAudio = setup({ tts: { synthesize: () => Promise.resolve(null) } });
     await expect(
-      noAudio.service.afterTextSent('t1', 'm1'),
-    ).resolves.toBeUndefined();
+      noAudio.service.deliverAsVoice('t1', 'm1'),
+    ).resolves.toBeNull();
     expect(noAudio.sendVoice).not.toHaveBeenCalled();
     const sendFails = setup({
       sendVoice: () => Promise.reject(new Error('403')),
     });
     await expect(
-      sendFails.service.afterTextSent('t1', 'm1'),
-    ).resolves.toBeUndefined();
+      sendFails.service.deliverAsVoice('t1', 'm1'),
+    ).resolves.toBeNull();
   });
 
   it('logs why Telegram refused the voice, without customer text', async () => {
@@ -117,7 +122,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
           ),
         ),
     });
-    await refused.service.afterTextSent('t1', 'm1');
+    await refused.service.deliverAsVoice('t1', 'm1');
     const line = JSON.parse(String(warn.mock.calls.at(-1)?.[0])) as object;
     expect(line).toEqual({
       event: 'voice_reply.skipped',
@@ -138,7 +143,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
         get: (key: string) => (key === 'VOICE_REPLIES' ? 'off' : undefined),
       } as never,
     );
-    await service.afterTextSent('t1', 'm1');
+    await service.deliverAsVoice('t1', 'm1');
     expect(findFirst).not.toHaveBeenCalled();
   });
 
@@ -151,7 +156,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
         .mockResolvedValue([
           { direction: 'INBOUND', type: 'VOICE', text: null },
         ]);
-      const sendVoice = vi.fn(() => Promise.resolve());
+      const sendVoice = vi.fn(() => Promise.resolve({ messageId: '902' }));
       const synthesize = vi.fn(() => Promise.resolve(audio));
       const ledger = {
         reserve: vi.fn(() =>
@@ -185,7 +190,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
 
     it('reserves the speech cost on the tenant and conversation caps, then records it', async () => {
       const { service, sendVoice, ledger } = metered(true);
-      await service.afterTextSent('t1', 'm1');
+      await service.deliverAsVoice('t1', 'm1');
       // ElevenLabs rate: $0.04 per 1K characters.
       const cost = Math.ceil(reply.text.length * 40_000);
       expect(ledger.reserve).toHaveBeenCalledWith({
@@ -212,7 +217,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
 
     it('sends text only, without calling the speech provider, when the budget refuses', async () => {
       const { service, sendVoice, synthesize, ledger } = metered(false);
-      await service.afterTextSent('t1', 'm1');
+      await service.deliverAsVoice('t1', 'm1');
       expect(synthesize).not.toHaveBeenCalled();
       expect(sendVoice).not.toHaveBeenCalled();
       expect(ledger.settle).not.toHaveBeenCalled();
@@ -221,7 +226,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
     it('releases the reservation when no engine produced audio', async () => {
       const { service, synthesize, ledger, sendVoice } = metered(true);
       synthesize.mockResolvedValueOnce(null as never);
-      await service.afterTextSent('t1', 'm1');
+      await service.deliverAsVoice('t1', 'm1');
       expect(ledger.release).toHaveBeenCalledWith('t1', 'r1');
       expect(ledger.settle).not.toHaveBeenCalled();
       expect(sendVoice).not.toHaveBeenCalled();
@@ -240,7 +245,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
         .mockResolvedValue([
           { direction: 'INBOUND', type: 'VOICE', text: null },
         ]);
-      const sendVoice = vi.fn(() => Promise.resolve());
+      const sendVoice = vi.fn(() => Promise.resolve({ messageId: '902' }));
       const synthesize = vi.fn(() => Promise.resolve(audio));
       const sendAudio = vi.fn(() => Promise.resolve({ messageId: 'mid' }));
       const put = vi.fn(() =>
@@ -260,7 +265,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
 
     it('answers an Instagram voice note with an AAC audio attachment by URL', async () => {
       const { service, sendAudio, put, sendVoice } = instagram({});
-      await service.afterTextSent('t1', 'm1');
+      await service.deliverAsVoice('t1', 'm1');
       expect(put).toHaveBeenCalledWith(new Uint8Array([0xff, 0xf1]));
       expect(sendAudio).toHaveBeenCalledWith(
         't1',
@@ -274,7 +279,7 @@ describe('VoiceReplyService (voice replies, owner 2026-11-21)', () => {
     it('spends nothing on speech it cannot deliver (no media store, or another channel)', async () => {
       for (const options of [{ media: false }, { channelType: 'facebook' }]) {
         const { service, synthesize, sendAudio } = instagram(options);
-        await service.afterTextSent('t1', 'm1');
+        await service.deliverAsVoice('t1', 'm1');
         expect(synthesize).not.toHaveBeenCalled();
         expect(sendAudio).not.toHaveBeenCalled();
       }

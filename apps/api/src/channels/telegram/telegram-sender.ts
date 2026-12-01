@@ -118,7 +118,7 @@ export class TelegramSender {
     chatId: string,
     mp3: Uint8Array,
     channelAccountId?: string,
-  ): Promise<void> {
+  ): Promise<{ readonly messageId: string | null }> {
     const { token, businessConnectionId } = await this.target(channelAccountId);
     if (!token) throw new Error('Telegram sender is not configured');
     const form = new FormData();
@@ -143,6 +143,7 @@ export class TelegramSender {
       ok?: unknown;
       error_code?: unknown;
       description?: unknown;
+      result?: { message_id?: unknown };
     } | null;
     if (!response.ok || body?.ok !== true)
       throw new TelegramApiError(
@@ -154,6 +155,8 @@ export class TelegramSender {
           ? body.description.slice(0, 200)
           : undefined,
       );
+    const id = body.result?.message_id;
+    return { messageId: typeof id === 'number' ? String(id) : null };
   }
 
   /** `channelAccountId` selects that account's bot; without it the environment bot is used. */

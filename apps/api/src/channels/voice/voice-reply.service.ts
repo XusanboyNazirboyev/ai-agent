@@ -96,13 +96,12 @@ export function wantsVoice(
 }
 
 /**
- * Voice replies (owner 2026-11-21; Instagram 2026-11-23): after a bot text
- * reply reached Telegram or Instagram,
- * a customer whose message was a voice note, or who asked for voice in that
- * message (owner 2026-11-23), also gets that reply as speech. The text stays (prices and dates remain readable and were checked
- * by the guardrail). Best effort: any failure (quota, network, Telegram)
- * leaves the text reply alone; it runs once per reply because the caller
- * claims the message before sending it.
+ * Voice replies (owner 2026-11-21; Instagram 2026-11-23): a customer whose
+ * message was a voice note, or who asked for voice in that message, gets the
+ * reply as speech. Owner 2026-12-01: speech instead of the text, not after
+ * it; the text is sent only when no voice could be made or delivered
+ * (quota, budget, network, a customer who refuses voice). The caller has
+ * claimed the message, so it runs once per reply.
  */
 @Injectable()
 export class VoiceReplyService {
@@ -156,8 +155,11 @@ export class VoiceReplyService {
           : null);
   }
 
-  async afterTextSent(tenantId: string, messageId: string): Promise<void> {
-    if (!this.tts) return;
+  async deliverAsVoice(
+    tenantId: string,
+    messageId: string,
+  ): Promise<{ readonly providerMessageId: string | null } | null> {
+    if (!this.tts) return null;
     try {
       const reply = await this.prisma.message.findFirst({
         where: { id: messageId, tenantId, authorType: 'BOT' },
@@ -171,7 +173,7 @@ export class VoiceReplyService {
           channelAccount: { select: { channelType: true } },
         },
       });
-      if (!reply?.text) return;
+      if (!reply?.text) return null;
       const channel = reply.channelAccount.channelType;
       // Telegram and Instagram speak (owner 2026-11-23); Instagram needs a
       // public URL for the audio, so nothing is synthesized without one.
@@ -179,7 +181,7 @@ export class VoiceReplyService {
         channel !== 'telegram' &&
         !(channel === 'instagram' && this.instagram && this.media)
       )
-        return;
+        return null;
       const recent = await this.prisma.message.findMany({
         where: {
           tenantId,
@@ -190,7 +192,7 @@ export class VoiceReplyService {
         take: 20,
         select: { direction: true, type: true, text: true },
       });
-      if (!wantsVoice(currentTurn(recent))) return;
+      if (!wantsVoice(currentTurn(recent))) return null;
       const language = reply.conversation.language?.split('-')[0];
       const audio = await this.meteredSynthesize(
         tenantId,
@@ -203,13 +205,13 @@ export class VoiceReplyService {
         this.logger.warn(
           JSON.stringify({ event: 'voice_reply.skipped', reason: 'budget' }),
         );
-        return;
+        return null;
       }
       if (!audio) {
         this.logger.warn(
           JSON.stringify({ event: 'voice_reply.skipped', reason: 'tts' }),
         );
-        return;
+        return null;
       }
       if (channel === 'instagram') {
         const aac = await encodeToAac(audio);
@@ -218,21 +220,22 @@ export class VoiceReplyService {
           this.logger.warn(
             JSON.stringify({ event: 'voice_reply.skipped', reason: 'media' }),
           );
-          return;
+          return null;
         }
-        await this.instagram!.sendAudio(
+        const sent = await this.instagram!.sendAudio(
           tenantId,
           reply.channelAccountId,
           reply.providerChatId,
           url,
         );
-        return;
+        return { providerMessageId: sent.messageId };
       }
-      await this.sender.sendVoice(
+      const voice = await this.sender.sendVoice(
         reply.providerChatId,
         audio,
         reply.channelAccountId,
       );
+      return { providerMessageId: voice.messageId };
     } catch (error) {
       // The provider's code and reason (no customer data) say why it failed,
       // e.g. a customer who does not accept voice messages.
@@ -247,6 +250,7 @@ export class VoiceReplyService {
         }),
       );
     }
+    return null;
   }
 
   /**
