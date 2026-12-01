@@ -561,6 +561,14 @@ export function ConversationViewPane(props: {
                         {t('message.videoAttachment')}
                       </p>
                     ) : null}
+                    {message.photoAttachment ? (
+                      <p
+                        data-testid="photo-attachment-label"
+                        className="text-xs font-medium"
+                      >
+                        {t('message.photoAttachment')}
+                      </p>
+                    ) : null}
                     {message.storyReply ? (
                       <p
                         data-testid="story-reply-label"

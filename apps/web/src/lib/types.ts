@@ -290,6 +290,7 @@ export interface ConversationView {
     /** ADR 090: a reply to one of the business's Instagram stories. */
     storyReply?: boolean;
     videoAttachment?: boolean;
+    photoAttachment?: boolean;
     deliveryState: 'PENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
     createdAt: string;
   }[];

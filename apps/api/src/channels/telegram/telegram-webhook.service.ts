@@ -22,6 +22,7 @@ import {
 } from '../../retention/retention-settings.js';
 import type { NormalizedTelegramText } from './telegram-normalizer.js';
 import { TelegramCredentials } from './telegram-credentials.js';
+import { pendingTelegramPhoto } from './telegram-photo.js';
 import { upsertContactWithPerson } from '../../persons/ensure-contact.js';
 import {
   groupLinkKey,
@@ -350,7 +351,9 @@ export class TelegramWebhookService {
                   mediaMimeType: update.voice.mimeType,
                   mediaDurationSeconds: update.voice.durationSeconds,
                 }
-              : {}),
+              : update.photo
+                ? { richContent: pendingTelegramPhoto(update.photo.fileId) }
+                : {}),
             sequence: (latest?.sequence ?? 0) + 1,
             providerChatId: update.chatId,
             providerMessageId: update.messageId,

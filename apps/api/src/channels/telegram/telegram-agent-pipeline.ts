@@ -1,5 +1,6 @@
 import { buildCarousel } from '../instagram/instagram-carousel.js';
 import { InstagramVideoContext } from '../instagram/instagram-video-context.js';
+import { TelegramPhotoContext } from './telegram-photo-context.js';
 import { botOnDuty, botScheduleOf } from '../../agent/bot-schedule.js';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -57,6 +58,7 @@ interface Claim {
   /** The text contains a voice-note transcript (ADR 042). */
   readonly fromSpeech: boolean;
   readonly instagramMessages?: InboundBatch['messages'];
+  readonly telegramMessages?: InboundBatch['messages'];
 }
 
 type ClaimResult =
@@ -123,6 +125,7 @@ export class TelegramAgentPipeline {
     @Optional() private readonly actions?: ActionService,
     @Optional() private readonly bot?: TelegramBotApi,
     @Optional() private readonly video?: InstagramVideoContext,
+    @Optional() private readonly photo?: TelegramPhotoContext,
   ) {
     this.handoverService = handovers ?? new HandoverService(prisma);
     this.leadService = leads ?? new LeadService(prisma);
@@ -270,15 +273,21 @@ export class TelegramAgentPipeline {
           ? await this.typing(event.tenantId, input.conversationId)
           : undefined;
       try {
-        const attachment =
-          claim.instagramMessages &&
-          (await this.video?.forTurn({
-            tenantId: event.tenantId,
-            conversationId: input.conversationId,
-            channelAccountId: claim.channelAccountId,
-            firstSequence: claim.firstSequence,
-            messages: claim.instagramMessages,
-          }));
+        const attachment = claim.instagramMessages
+          ? await this.video?.forTurn({
+              tenantId: event.tenantId,
+              conversationId: input.conversationId,
+              channelAccountId: claim.channelAccountId,
+              firstSequence: claim.firstSequence,
+              messages: claim.instagramMessages,
+            })
+          : claim.telegramMessages &&
+            (await this.photo?.forTurn({
+              tenantId: event.tenantId,
+              conversationId: input.conversationId,
+              channelAccountId: claim.channelAccountId,
+              messages: claim.telegramMessages,
+            }));
         computed = await this.agent.compute({
           tenantId: event.tenantId,
           conversationId: input.conversationId,
@@ -594,7 +603,9 @@ export class TelegramAgentPipeline {
           fromSpeech: batch.fromSpeech,
           ...(event.type === 'instagram.inbound'
             ? { instagramMessages: batch.messages }
-            : {}),
+            : event.type === 'telegram.inbound'
+              ? { telegramMessages: batch.messages }
+              : {}),
         },
       };
     });

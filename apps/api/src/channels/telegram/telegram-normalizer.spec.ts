@@ -51,6 +51,42 @@ describe('normalizeTelegramUpdate', () => {
     ).toEqual({ kind: 'unsupported', updateId: '3' });
   });
 
+  it('keeps a photo with its caption and picks the largest small size', () => {
+    const message = {
+      message_id: 46,
+      date: 1,
+      chat: { id: 7, type: 'private' },
+      from: { id: 7 },
+      photo: [
+        { file_id: 'small', width: 90, height: 60, file_size: 1_000 },
+        { file_id: 'medium', width: 1_280, height: 853, file_size: 90_000 },
+        { file_id: 'huge', width: 4_000, height: 2_667 },
+      ],
+    };
+    expect(
+      normalizeTelegramUpdate({
+        update_id: 6,
+        message: { ...message, caption: 'Shu bormi?' },
+      }),
+    ).toMatchObject({
+      kind: 'text',
+      text: 'Shu bormi?',
+      photo: { fileId: 'medium' },
+    });
+    expect(normalizeTelegramUpdate({ update_id: 7, message })).toMatchObject({
+      kind: 'text',
+      text: '',
+      photo: { fileId: 'medium' },
+    });
+    // A malformed photo is ignored like a malformed voice note.
+    expect(
+      normalizeTelegramUpdate({
+        update_id: 8,
+        message: { ...message, photo: [{ width: 1 }] },
+      }),
+    ).toEqual({ kind: 'unsupported', updateId: '8' });
+  });
+
   it('turns a voice note into an empty-text update carrying the voice (ADR 042)', () => {
     expect(
       normalizeTelegramUpdate({

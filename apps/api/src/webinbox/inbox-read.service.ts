@@ -1,5 +1,6 @@
 import { isStoryReply } from '../channels/instagram/instagram-story.js';
 import { readInstagramVideo } from '../channels/instagram/instagram-video.js';
+import { readTelegramPhoto } from '../channels/telegram/telegram-photo.js';
 import { Injectable } from '@nestjs/common';
 import { MANUAL_CHANNEL_TYPE } from '../leads/manual-lead-rules.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -177,6 +178,18 @@ function decode(value: string | undefined): Cursor | undefined {
 }
 
 /** Read side of the inbox. Every query is scoped by the session's tenant. */
+/** A label flag only: no media link or observation reaches the inbox. */
+export function attachmentFlag(
+  richContent: unknown,
+): { photoAttachment: true } | { videoAttachment: true } | object {
+  if (readTelegramPhoto(richContent)) return { photoAttachment: true };
+  const media = readInstagramVideo(richContent);
+  if (!media) return {};
+  return media.media === 'image'
+    ? { photoAttachment: true }
+    : { videoAttachment: true };
+}
+
 @Injectable()
 export class InboxReadService {
   constructor(private readonly prisma: PrismaService) {}
@@ -633,9 +646,7 @@ export class InboxReadService {
       messages: messages.map(({ richContent, ...message }) => ({
         ...message,
         storyReply: isStoryReply(richContent),
-        ...(message.type === 'TEXT' && readInstagramVideo(richContent)
-          ? { videoAttachment: true }
-          : {}),
+        ...(message.type === 'TEXT' ? attachmentFlag(richContent) : {}),
       })),
       notes,
       shownOffers,

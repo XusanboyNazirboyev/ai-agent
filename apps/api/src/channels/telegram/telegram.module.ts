@@ -7,6 +7,7 @@ import { ActionsModule } from '../../actions/actions.module.js';
 import { InstagramModule } from '../instagram/instagram.module.js';
 import { InstagramVideoAnalyzer } from '../instagram/instagram-video-analyzer.js';
 import { InstagramVideoContext } from '../instagram/instagram-video-context.js';
+import { TelegramPhotoContext } from './telegram-photo-context.js';
 import { PersistenceModule } from '../../persistence/persistence.module.js';
 import { TelegramCredentialsModule } from './telegram-credentials.js';
 import { TelegramAgentPipeline } from './telegram-agent-pipeline.js';
@@ -43,6 +44,7 @@ import { TelegramBusinessService } from './telegram-business.service.js';
     VoiceTranscriptionService,
     InstagramVideoAnalyzer,
     InstagramVideoContext,
+    TelegramPhotoContext,
     TelegramBusinessService,
   ],
   exports: [TelegramBusinessService],

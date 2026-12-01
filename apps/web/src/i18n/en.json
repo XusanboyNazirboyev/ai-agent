@@ -1035,6 +1035,7 @@
   "fbCallback.invalid": "This page opens after signing in to Facebook. Start again from the Channels page.",
   "fbCallback.enabled": "The Page is enabled. Messenger messages now reach the inbox.",
   "voice.transcript": "Voice message (transcript)",
+  "message.photoAttachment": "Photo",
   "message.videoAttachment": "Shared video or post",
   "voice.pending": "Voice message, transcribing…",
   "voice.failed": "Voice message, could not be understood",

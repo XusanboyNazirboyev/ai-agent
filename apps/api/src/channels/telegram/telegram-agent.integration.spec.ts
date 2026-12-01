@@ -1124,6 +1124,43 @@ describe('STUCK needs a live dialogue', () => {
   });
 });
 
+describe('customer photos (owner 2026-12-01)', () => {
+  it('stores a photo as a pending description with its caption, never the file', async () => {
+    const f = await fixture({ mode: 'SHADOW' });
+    const updateId = ++nextUpdate;
+    const normalized = normalizeTelegramUpdate({
+      update_id: updateId,
+      message: {
+        message_id: updateId,
+        date: Math.floor(Date.now() / 1_000),
+        chat: { id: 4_242 },
+        from: { id: 77 },
+        caption: 'Shu bormi?',
+        photo: [{ file_id: `photo-${updateId}`, width: 800, height: 600 }],
+      },
+    });
+    if (normalized.kind !== 'text') throw new Error('expected text');
+    expect(
+      await runWithTenant(f.tenantId, () =>
+        f.webhook.accept(f.channelAccountId, normalized),
+      ),
+    ).toBe('accepted');
+    const stored = await prisma.message.findFirstOrThrow({
+      where: { tenantId: f.tenantId, providerMessageId: String(updateId) },
+    });
+    expect(stored).toMatchObject({
+      type: 'TEXT',
+      text: 'Shu bormi?',
+      mediaRef: null,
+      richContent: {
+        kind: 'telegram_photo',
+        state: 'pending',
+        fileId: `photo-${updateId}`,
+      },
+    });
+  });
+});
+
 describe('voice notes (ADR 042)', () => {
   const voiceTurn = async (
     f: Fixture,

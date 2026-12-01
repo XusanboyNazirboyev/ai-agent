@@ -200,6 +200,31 @@ describe('ConversationView draft ownership (AUD-11)', () => {
     ).toHaveTextContent('message.videoAttachment');
   });
 
+  it('labels a customer photo without showing it (owner 2026-12-01)', async () => {
+    mockApiFor({
+      conversationA: {
+        ...conversationA,
+        messages: [
+          {
+            id: 'incoming-photo',
+            authorType: 'CUSTOMER',
+            direction: 'INBOUND',
+            type: 'TEXT',
+            text: 'Shu bormi?',
+            deliveryState: 'SENT',
+            photoAttachment: true,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    renderPane('conv-a');
+    expect(
+      await screen.findByTestId('photo-attachment-label'),
+    ).toHaveTextContent('message.photoAttachment');
+    expect(screen.queryByTestId('video-attachment-label')).toBeNull();
+  });
+
   it('keeps B draft when A send resolves after id switched to B', async () => {
     mockApiFor();
     renderPane('conv-a');

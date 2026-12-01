@@ -93,9 +93,13 @@ export class InstagramVideoContext {
           richContent: { path: ['state'], equals: 'pending' },
         },
         data: {
-          richContent: observation
-            ? { kind: 'instagram_video', state: 'analyzed', observation }
-            : { kind: 'instagram_video', state: 'unavailable' },
+          richContent: {
+            kind: 'instagram_video',
+            ...(observation
+              ? { state: 'analyzed', observation }
+              : { state: 'unavailable' }),
+            ...(image ? { media: 'image' } : {}),
+          },
         },
       });
       return observation ? { observation } : {};

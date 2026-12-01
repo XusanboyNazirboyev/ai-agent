@@ -1035,6 +1035,7 @@
   "fbCallback.invalid": "Bu sahifa Facebook’ga kirgandan keyin ochiladi. Kanallar sahifasidan qaytadan boshlang.",
   "fbCallback.enabled": "Sahifa yoqildi. Messenger xabarlari endi Inbox’ga keladi.",
   "voice.transcript": "Ovozli xabar (matni)",
+  "message.photoAttachment": "Rasm",
   "message.videoAttachment": "Video yoki post ulashildi",
   "voice.pending": "Ovozli xabar, matnga aylantirilmoqda…",
   "voice.failed": "Ovozli xabar, tushunib bo‘lmadi",

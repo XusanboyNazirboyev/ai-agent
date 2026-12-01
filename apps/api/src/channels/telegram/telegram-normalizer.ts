@@ -19,6 +19,40 @@ const voiceSchema = z
   })
   .passthrough();
 
+/**
+ * Photo (Bot API `Message.photo`: available sizes as `PhotoSize[]` with
+ * file_id, width, height, optional file_size; `caption` up to 1,024
+ * characters; read 2026-12-01 at https://core.telegram.org/bots/api#message).
+ */
+const photoSchema = z
+  .array(
+    z
+      .object({
+        file_id: z.string().min(1).max(512),
+        width: z.number().int().positive().safe(),
+        height: z.number().int().positive().safe(),
+        file_size: z.number().int().nonnegative().safe().optional(),
+      })
+      .passthrough(),
+  )
+  .min(1)
+  .max(20);
+
+/** The largest size that is still small: medium resolution needs no more. */
+function photoSize(sizes: z.infer<typeof photoSchema>): string {
+  const small = sizes.filter(
+    (size) =>
+      Math.max(size.width, size.height) <= 1_600 &&
+      (size.file_size ?? 0) <= TELEGRAM_PHOTO_MAX_BYTES,
+  );
+  const pick = (small.length > 0 ? small : sizes).reduce((best, size) =>
+    size.width * size.height > best.width * best.height ? size : best,
+  );
+  return pick.file_id;
+}
+
+export const TELEGRAM_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
 const updateSchema = z
   .object({
     update_id: z.number().int().nonnegative().safe(),
@@ -48,6 +82,9 @@ const updateSchema = z
          */
         // Checked on its own below: a malformed voice is ignored, not fatal.
         voice: z.unknown().optional(),
+        // Checked on its own below, like `voice`.
+        photo: z.unknown().optional(),
+        caption: z.string().max(1_024).optional(),
         reply_to_message: z
           .object({
             message_id: z.number().int().positive().safe(),
@@ -102,6 +139,8 @@ export type NormalizedTelegramText = {
     readonly mimeType: string;
     readonly fileSize?: number;
   };
+  /** Owner 2026-12-01: a photo (`text` is its caption, maybe empty). */
+  photo?: { readonly fileId: string };
 };
 
 export type NormalizedTelegramCallback = {
@@ -150,7 +189,9 @@ export function normalizeTelegramUpdate(
   }
   const voiceParsed = voiceSchema.safeParse(message?.voice);
   const voice = voiceParsed.success ? voiceParsed.data : undefined;
-  if ((!message?.text && !voice) || !message?.from) {
+  const photoParsed = photoSchema.safeParse(message?.photo);
+  const photo = photoParsed.success ? photoSize(photoParsed.data) : undefined;
+  if ((!message?.text && !voice && !photo) || !message?.from) {
     return { kind: 'unsupported', updateId: String(updateId) };
   }
 
@@ -166,8 +207,9 @@ export function normalizeTelegramUpdate(
     chatId: message.chat.id,
     userId: message.from.id,
     displayName: displayName || null,
-    text: message.text ?? '',
+    text: message.text ?? (photo ? (message.caption ?? '') : ''),
     receivedAt: new Date(message.date * 1_000),
+    ...(photo ? { photo: { fileId: photo } } : {}),
     ...(voice && !message.text
       ? {
           voice: {

@@ -4,6 +4,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-01 (fix/tool-loop-options)
 
+- Customer photos (owner approved paid Gemini, medium resolution): ADR 101. Instagram `image` attachments and Telegram photos (until now ignored) are described once and reach the turn as untrusted context; inbox shows a Photo label. Off until `IMAGE_ANALYSIS_ENABLED=true` with a paid Gemini key (the current key is rejected, 401). Not live-verified.
 - Unclear-input live sample on `builtin:groq-120b`, one case at a time (a burst run hit the shared Groq key's 8,000 tokens/min and, with the Gemini key rejected, every later case handed over: that 7/25 run is void): 18/25. Failures: three g06 "IELTS" cases (model looped on `list_offers`/`get_quote` until the call limit, then handed over), three "ask the next detail" cases answered instead, one `BUDGET_EXCEEDED`. Fixed: a tool loop on a non-price question now shows the code-found options (ADR 073 amendment 2026-12-01); live, the three g06 cases now end with the IELTS option instead of a handover. g06 is scripted-only (its premise is a model that cannot tell the language). Copilot task T1 (Vitest storage on Node 26) reviewed: 585/585 web tests on Node 26. Rerun of the same sample after the fixes, one case at a time: 22/22 live cases pass (the three g06 cases are now scripted-only). Copilot T2-T4 reviewed and taken over (one CRM tab row, 15px body text, `/leads` timing: median 87 ms, first open 869 ms locally).
 
 ## 2026-11-30 (feat/agents-wip-2026-11-28)

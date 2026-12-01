@@ -18,10 +18,12 @@ const video = z.discriminatedUnion('state', [
     kind: z.literal('instagram_video'),
     state: z.literal('analyzed'),
     observation: z.string().max(1_200),
+    media: z.literal('image').optional(),
   }),
   z.object({
     kind: z.literal('instagram_video'),
     state: z.literal('unavailable'),
+    media: z.literal('image').optional(),
   }),
 ]);
 
