@@ -65,13 +65,18 @@ test.describe('role-based menu', () => {
       const page = await openAs(browser, role);
       await page.goto('/more');
       // Inside the page: on a wide screen the side rail has the same names.
+      // A card's name starts with the item and goes on with its description.
       const more = page.locator('#app-main');
-      await expect(more.getByRole('link', { name: 'Billing' })).toHaveCount(0);
-      // Knowledge is no menu item of its own: it sits under the AI agent.
-      await expect(more.getByRole('link', { name: 'Knowledge' })).toHaveCount(
+      await expect(more.getByRole('link', { name: /^Billing/u })).toHaveCount(
         0,
       );
-      await expect(more.getByRole('link', { name: 'Settings' })).toHaveCount(1);
+      // Knowledge is no menu item of its own: it sits under the AI agent.
+      await expect(more.getByRole('link', { name: /^Knowledge/u })).toHaveCount(
+        0,
+      );
+      await expect(more.getByRole('link', { name: /^Settings/u })).toHaveCount(
+        1,
+      );
     }
   });
 
