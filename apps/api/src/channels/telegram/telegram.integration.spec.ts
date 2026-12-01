@@ -352,7 +352,7 @@ describe('Telegram persistence and processing integration', () => {
     const processorWith = (
       voice: { providerMessageId: string | null } | null,
       sender: TelegramSender,
-    ) =>
+    ): TelegramProcessor =>
       tenantScoped(
         new TelegramProcessor(
           app,
