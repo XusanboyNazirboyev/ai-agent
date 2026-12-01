@@ -2231,6 +2231,7 @@
   "whatsNew.label": "What’s new",
   "whatsNew.documentImport": "PDF and Word files can now be added to the knowledge base and to prices",
   "whatsNew.calmerColours": "Calmer colours: fewer bright blocks, so the screens are easier on the eyes over a long day",
+  "whatsNew.crmOneRowLargerText": "CRM tabs are in one row (Leads, People, Tasks…), and body text is a little larger",
   "whatsNew.priceListByPack": "Price list upload shows only the columns your business uses; shops start with so‘m and a per-unit price",
   "whatsNew.consoleHeader": "The console now has quick access to notifications, theme, language and your account",
   "whatsNew.knowledgeGaps": "Questions the assistant could not answer are listed in the knowledge base: answer each once",
