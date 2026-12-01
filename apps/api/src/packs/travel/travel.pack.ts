@@ -337,48 +337,54 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
 });
 
 /**
- * travel@2 (owner 2026-12-01): the bot never gives prices, departure dates or
- * seat availability. It collects the request and a contact, then a manager
- * prepares a personal offer. Knowledge-only (ADR 060), so no price catalog is
- * needed to go live. travel@1 stays as the catalog-backed example.
+ * travel@2 (owner 2026-12-01): the bot reads the catalog (tours, departure
+ * dates, free places) like travel@1 but never tells a price (`hidePrices`).
+ * A price question collects the request details and a phone, then a manager
+ * prepares a personal offer. travel@1 stays as the price-showing example.
  */
 export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   ...TRAVEL_PACK,
   version: '2',
-  tools: ['knowledge_search'],
+  hidePrices: true,
+  tools: [
+    'search_catalog',
+    'get_item_details',
+    'list_offers',
+    'check_availability',
+    'knowledge_search',
+  ],
   capabilities: {
     'uz-Latn':
-      "Men sayohat agentligining yordamchisiman: yo'nalishlar haqida ma'lumot beraman, so'rovingizni qabul qilaman va menejer sizga shaxsiy taklif tayyorlab, bog'lanadi.",
+      "Men sayohat agentligining yordamchisiman: turlar, jo'nash sanalari va bo'sh joylar haqida aytaman, so'rovingizni qabul qilaman; narxni menejer tayyorlab, siz bilan bog'lanadi.",
     'uz-Cyrl':
-      'Мен саёҳат агентлигининг ёрдамчисиман: йўналишлар ҳақида маълумот бераман, сўровингизни қабул қиламан ва менежер сизга шахсий таклиф тайёрлаб, боғланади.',
-    ru: 'Я помощник турагентства: рассказываю о направлениях, принимаю вашу заявку, а менеджер подготовит персональное предложение и свяжется с вами.',
-    en: "I'm the travel agency's assistant: I can tell you about destinations and take your request, and a manager prepares a personal offer and contacts you.",
+      'Мен саёҳат агентлигининг ёрдамчисиман: турлар, жўнаш саналари ва бўш жойлар ҳақида айтаман, сўровингизни қабул қиламан; нархни менежер тайёрлаб, сиз билан боғланади.',
+    ru: 'Я помощник турагентства: рассказываю о турах, датах выезда и свободных местах, принимаю вашу заявку; цену подготовит менеджер и свяжется с вами.',
+    en: "I'm the travel agency's assistant: I can tell you about tours, departure dates and free places and take your request, and a manager prepares the price and contacts you.",
   },
   prompt: {
     businessRole:
-      'You are a travel consultant for a tour operator. You help travellers describe the trip they want and collect the request and a contact; a manager prepares the personal offer.',
+      'You are a travel consultant for a tour operator. You tell travellers about tours, departure dates and free places from the catalog and help them leave a request; a manager prepares the price.',
     rules: [
       'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
       'Never promise a hotel, flight or seat.',
-      'Never state, estimate or compare prices, departure dates or seat availability; a manager prepares a personal offer and contacts the traveller.',
+      'Never state, estimate or compare prices; a manager prepares the price and contacts the traveller.',
     ],
   },
   slots: TRAVEL_PACK.slots
     .filter((slot) => slot.key !== 'budget')
     .map((slot) => ({
       ...slot,
-      requiredFor: ['destination', 'travelMonth', 'partySize'].includes(
-        slot.key,
-      )
-        ? ['handover']
-        : [],
-      searchFilter: undefined,
+      requiredFor:
+        slot.key === 'destination'
+          ? ['search', 'handover']
+          : slot.key === 'travelMonth' || slot.key === 'partySize'
+            ? ['handover']
+            : [],
     })),
   leadScoring: {
     ...TRAVEL_PACK.leadScoring!,
     rules: TRAVEL_PACK.leadScoring!.rules.filter(
-      (rule) =>
-        rule.when.kind !== 'offer_shown' && rule.when.kind !== 'quote_shown',
+      (rule) => rule.when.kind !== 'quote_shown',
     ),
   },
   crmTemplate: {

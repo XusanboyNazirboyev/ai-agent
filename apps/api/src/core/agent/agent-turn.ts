@@ -1244,6 +1244,35 @@ export async function runAgentTurn(
   // from verified, recent regulated knowledge; otherwise nobody answers it but
   // a person. No search slots are asked for it.
   const regulated = intent === 'regulated_info';
+  // A pack may opt in (slots with requiredFor 'handover') to be asked its
+  // request details once each, then once for a phone number, before a person
+  // takes over. Runs when `wanted`, or right after a handover slot was answered.
+  const collectDetailsThenHandover = (
+    wanted: boolean,
+  ): AgentTurnResult | undefined => {
+    const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
+    const answeredHandoverSlot = pack.slots.some(
+      (slot) =>
+        slot.key === lastAsked &&
+        slot.requiredFor.includes('handover') &&
+        slots[slot.key] !== undefined,
+    );
+    if (!wanted && !answeredHandoverSlot) return undefined;
+    const detail = firstMissing(pack, slots, 'handover');
+    // Asked once and still missing: never loop, a person takes it from here.
+    const question = detail?.questions[localeId];
+    if (detail && question && lastAsked !== detail.key)
+      return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
+    if (
+      input.contact &&
+      !input.contact.hasPhone &&
+      !input.contact.phoneRequested
+    )
+      return finish(locale().templates.phoneRequest, 'ANSWERED', {
+        phoneRequested: true,
+      });
+    return handover('NO_DATA');
+  };
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog
   // search to ask search slots for.
@@ -1310,6 +1339,13 @@ export async function runAgentTurn(
           : templates.catalogUnavailable;
       return finish(`${notice} ${templates.offerOperator}`, 'NO_RESULTS');
     }
+  }
+
+  // A pack that hides prices never reaches search, quote or the model with a
+  // price question: it collects the request details and a phone, then hands over.
+  if (pack.hidePrices && !knowledgeTurn && !regulated && !schedulingTurn) {
+    const details = collectDetailsThenHandover(intent === 'price');
+    if (details) return details;
   }
 
   const missing =
@@ -1410,32 +1446,10 @@ export async function runAgentTurn(
     // The intent comes from the classifier, never from the customer's words.
     // A pack may opt in (slots with requiredFor 'handover') to be asked its
     // request details, then once for a phone number, before the hand-over.
-    const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
-    const answeredHandoverSlot = pack.slots.some(
-      (slot) =>
-        slot.key === lastAsked &&
-        slot.requiredFor.includes('handover') &&
-        slots[slot.key] !== undefined,
+    const details = collectDetailsThenHandover(
+      intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
     );
-    if (
-      (intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent)) ||
-      answeredHandoverSlot
-    ) {
-      const detail = firstMissing(pack, slots, 'handover');
-      // Asked once and still missing: never loop, a person takes it from here.
-      const question = detail?.questions[localeId];
-      if (detail && question && lastAsked !== detail.key)
-        return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
-      if (
-        input.contact &&
-        !input.contact.hasPhone &&
-        !input.contact.phoneRequested
-      )
-        return finish(locale().templates.phoneRequest, 'ANSWERED', {
-          phoneRequested: true,
-        });
-      return handover('NO_DATA');
-    }
+    if (details) return details;
     try {
       knowledgeOutcome = await stopwatch.time('search', () =>
         tools.searchKnowledge(input.customerText),

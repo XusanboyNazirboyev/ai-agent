@@ -11,24 +11,32 @@ early as it can, a phone number, so an operator calls back fast. A price
 catalog therefore must not block going live.
 
 travel@1 answers prices, dates and seats from the catalog, and many tests
-use it as the second catalog domain.
+use it as the second catalog domain. Correction, same day: the bot must
+still read the catalog (tours, departure dates, free places); only the
+price is withheld.
 
 ## Decision
 
 - A new pack version, travel@2, sits next to travel@1. `packByKey` picks
   the highest version, so new sign-ups get travel@2. A tenant's stored
   `packVersion` keeps existing tenants on travel@1.
-- travel@2 is knowledge-only (ADR 060): only `knowledge_search`. Go-live
-  then reports no CATALOG gap. It has no budget slot, no budget field in
-  `trip_request`, and no lead-scoring rules about offers or quotes shown.
-  Its prompt forbids stating, estimating or comparing prices, departures
-  or seats.
+- New generic pack option `hidePrices` (default false): the bot never
+  tells a price; a person quotes it. For such a pack, `list_offers`
+  returns no price, price fact or pricing basis (dates, seats and
+  availability stay) and `get_quote` is never available. travel@2 sets
+  it, keeps the catalog tools (search, details, offers, availability)
+  and drops `get_quote`. It has no budget slot and no `quote_shown`
+  scoring rule. Its prompt forbids stating or estimating prices.
+- Go-live skips the CATALOG gap for a `hidePrices` pack (owner: catalog
+  not mandatory). A catalog is still read when one is connected.
 - Core (generic, opt-in): slots may declare `requiredFor: ['handover']`.
-  In a knowledge turn, a price, availability or booking question first
-  asks each missing such slot once. Next it asks once for a phone number,
-  using the locale's `phoneRequest`. Then it hands over with `NO_DATA`.
-  The bot never asks the same detail twice. Packs without such slots, and
-  contacts that already have a phone, hand over as before.
+  On a price question (knowledge turn: also availability and booking),
+  and right after such a slot was answered, the turn asks each missing
+  slot once, then once for a phone (locale `phoneRequest`), then hands
+  over with `NO_DATA`. In a `hidePrices` catalog pack this runs before
+  any search, quote or model reply, so a price question never reaches
+  the model; availability and booking questions keep the catalog flow.
+  The bot never asks the same detail twice.
 - The phone is saved by the existing `capturePhone` on every live turn.
   It only fills an empty phone.
 

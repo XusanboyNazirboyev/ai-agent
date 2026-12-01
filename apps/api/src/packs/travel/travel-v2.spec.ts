@@ -10,27 +10,28 @@ describe('travel@2 (no prices, owner 2026-12-01)', () => {
     expect(DOMAIN_PACKS.get('travel@2')).toBe(TRAVEL_PACK_V2);
   });
 
-  it('is knowledge-only, has no budget and no price-dependent scoring', () => {
-    expect(TRAVEL_PACK_V2.tools).toEqual(['knowledge_search']);
+  it('reads the catalog but hides prices, has no budget and no price-dependent scoring', () => {
+    expect(TRAVEL_PACK_V2.hidePrices).toBe(true);
+    expect(TRAVEL_PACK_V2.tools).toContain('search_catalog');
+    expect(TRAVEL_PACK_V2.tools).not.toContain('get_quote');
     expect(TRAVEL_PACK_V2.slots.map((s) => s.key)).toEqual([
       'destination',
       'travelMonth',
       'partySize',
     ]);
     expect(TRAVEL_PACK_V2.slots.map((s) => s.requiredFor)).toEqual([
-      ['handover'],
+      ['search', 'handover'],
       ['handover'],
       ['handover'],
     ]);
     const codes = TRAVEL_PACK_V2.leadScoring!.rules.map((r) => r.code);
-    expect(codes).not.toContain('OFFER_SHOWN');
     expect(codes).not.toContain('QUOTE_SHOWN');
     expect(
       TRAVEL_PACK_V2.actions[0]!.fields.some((f) => f.name === 'slots.budget'),
     ).toBe(false);
   });
 
-  it('go-live needs no catalog for a travel@2 tenant', async () => {
+  it('go-live: catalog is optional for a travel@2 tenant', async () => {
     const prisma = {
       tenant: {
         findUniqueOrThrow: (): Promise<unknown> =>

@@ -4,7 +4,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-01 (feat/travel-no-price)
 
-- ADR 102: new tour agencies get travel@2. It never gives prices and needs no catalog to go live. On a price, availability or booking question it asks the missing request details (destination, month, travellers) once each, then once for a phone, then hands over. Generic opt-in in core: slot purpose `handover`. travel@1 tenants are unchanged. Unit tests 3554/3554 for agent, core and packs, plus integration for signup, go-live, crm-template and business-profile (30/30, Step A). Not done: storing the Telegram username, a separate hand-over reason, hiding the price-list page for travel@2.
+- ADR 102 (corrected 2026-12-01): new tour agencies get travel@2. The bot still reads the catalog (tours, dates, free places) but never tells a price: new pack option `hidePrices` removes prices from `list_offers` and disables `get_quote`; go-live no longer needs a catalog for such a pack. A price question asks the missing request details (destination, month, travellers) once each, then once for a phone, then hands over, before any search or model reply. Generic opt-in in core: slot purpose `handover`. Tests: `hide-prices.spec.ts`, `travel-v2.spec.ts`, `knowledge-only-turns.spec.ts`.
 
 ## 2026-12-01 (feat/console-owner-email)
 

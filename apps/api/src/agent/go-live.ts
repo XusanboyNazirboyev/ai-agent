@@ -24,7 +24,7 @@ export async function goLiveGaps(
   });
   const gaps: GoLiveGap[] = [];
   const pack = DOMAIN_PACKS.get(`${tenant.packKey}@${tenant.packVersion}`);
-  if (pack?.tools.includes('search_catalog')) {
+  if (pack?.tools.includes('search_catalog') && !pack.hidePrices) {
     const resolution = await selector.resolve(tenantId, 'CATALOG', 'search');
     const row =
       resolution.kind === 'BOUND'

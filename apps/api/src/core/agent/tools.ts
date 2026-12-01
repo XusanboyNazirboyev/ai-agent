@@ -389,7 +389,8 @@ export class AgentTools {
   /** Pack-enabled tools the tenant's connector actually supports. */
   available(): AgentToolName[] {
     return this.context.pack.tools.filter((name) =>
-      this.withheld.has(name)
+      this.withheld.has(name) ||
+      (name === 'get_quote' && this.context.pack.hidePrices)
         ? false
         : name === 'knowledge_search'
           ? this.context.knowledge !== undefined
@@ -523,21 +524,23 @@ export class AgentTools {
         return {
           offerId: offer.id,
           itemId: offer.itemId,
-          ...(offer.price
-            ? {
-                priceFact: facts.add(
-                  {
-                    kind: 'price',
-                    money: offer.price,
-                    confirmedQuote: false,
-                    pricingBasis: offer.pricingBasis,
-                  },
-                  p,
-                ),
-                price: `${offer.price.amount} ${offer.price.currency}`,
-                pricingBasis: offer.pricingBasis,
-              }
-            : { price: 'not listed' }),
+          ...(this.context.pack.hidePrices
+            ? {}
+            : offer.price
+              ? {
+                  priceFact: facts.add(
+                    {
+                      kind: 'price',
+                      money: offer.price,
+                      confirmedQuote: false,
+                      pricingBasis: offer.pricingBasis,
+                    },
+                    p,
+                  ),
+                  price: `${offer.price.amount} ${offer.price.currency}`,
+                  pricingBasis: offer.pricingBasis,
+                }
+              : { price: 'not listed' }),
           availabilityFact: facts.add(
             { kind: 'availability', status: offer.availabilityStatus },
             p,
@@ -726,7 +729,8 @@ export class AgentTools {
         : { keys: typeof rawInput };
     if (
       !Object.prototype.hasOwnProperty.call(INPUTS, name) ||
-      !this.context.pack.tools.includes(tool)
+      !this.context.pack.tools.includes(tool) ||
+      (tool === 'get_quote' && this.context.pack.hidePrices)
     ) {
       return this.fail(
         name.slice(0, 60),

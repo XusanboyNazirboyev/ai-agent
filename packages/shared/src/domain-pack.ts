@@ -252,6 +252,8 @@ export const DomainPackSchema = z
     slots: z.array(SlotDefinitionSchema).min(1),
     tools: z.array(z.enum(AGENT_TOOL_NAMES)).min(1),
     maxOptionsShown: z.number().int().min(1).max(5).default(3),
+    /** The bot never tells a price; a person quotes it. */
+    hidePrices: z.boolean().default(false),
     /** Knowledge retrieval settings (RAG over textual knowledge only). */
     knowledge: z
       .object({
