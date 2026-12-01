@@ -25,10 +25,14 @@ vi.mock('@/i18n', () => ({
 }));
 
 type SheetRole = 'OWNER' | 'ADMIN' | 'OPERATOR' | 'VIEWER';
-const role = vi.hoisted(() => ({ role: 'OWNER' as SheetRole }));
+const role = vi.hoisted(() => ({
+  role: 'OWNER' as SheetRole,
+  packKey: 'general' as string | undefined,
+}));
 vi.mock('./app-shell', () => ({
   useShell: () => ({
     operator: { id: 'op1', role: role.role },
+    packKey: role.packKey,
     timeZone: 'UTC',
   }),
 }));
@@ -124,8 +128,10 @@ function configOf(path: string): Record<string, unknown> {
 
 function renderSheet(
   roleName: 'OWNER' | 'ADMIN' | 'OPERATOR' | 'VIEWER' = 'OWNER',
+  packKey: string | undefined = 'general',
 ) {
   role.role = roleName;
+  role.packKey = packKey;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -233,6 +239,38 @@ describe('Choosing a file', () => {
     const config = configOf(previewCalls[0][0]);
     expect(config.freshnessDays).toBe(3);
     expect(config).not.toHaveProperty('mapping');
+  });
+
+  it('a general pack sees no travel columns and starts with UZS per unit', async () => {
+    renderSheet('OWNER', 'general');
+    chooseFile(screen.getByTestId('sheet-file'), fakeFile('prices.csv', CSV));
+    await waitFor(() => screen.getByTestId('sheet-counts'));
+    expect(screen.queryByTestId('sheet-map-hotel')).toBeNull();
+    expect(screen.queryByTestId('sheet-map-flight')).toBeNull();
+    expect(screen.getByTestId('sheet-map-price')).toBeInTheDocument();
+    const preview = vi
+      .mocked(api)
+      .mock.calls.find(([path]) =>
+        String(path).startsWith('/api/v1/catalog/sheet/preview'),
+      );
+    const config = configOf(preview![0]);
+    expect(config.defaultCurrency).toBe('UZS');
+    expect(config.pricingBasis).toBe('PER_UNIT');
+  });
+
+  it('a travel pack sees the travel columns and picks the currency itself', async () => {
+    renderSheet('OWNER', 'travel');
+    chooseFile(screen.getByTestId('sheet-file'), fakeFile('prices.csv', CSV));
+    await waitFor(() => screen.getByTestId('sheet-counts'));
+    expect(screen.getByTestId('sheet-map-hotel')).toBeInTheDocument();
+    const preview = vi
+      .mocked(api)
+      .mock.calls.find(([path]) =>
+        String(path).startsWith('/api/v1/catalog/sheet/preview'),
+      );
+    const config = configOf(preview![0]);
+    expect(config.defaultCurrency ?? '').toBe('');
+    expect(config.pricingBasis).toBe('PER_PERSON');
   });
 
   it('labels the file input with the chosen name', async () => {

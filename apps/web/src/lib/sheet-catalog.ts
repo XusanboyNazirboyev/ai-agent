@@ -21,6 +21,26 @@ export const SHEET_FIELDS = [
   'notes',
 ] as const;
 export type SheetField = (typeof SHEET_FIELDS)[number];
+
+/** Columns only a travel price list has (hotel, nights, flight…); the date
+ * column stays for every pack (a course or rental start date). */
+const TRAVEL_FIELDS: ReadonlySet<SheetField> = new Set([
+  'destination',
+  'hotel',
+  'stars',
+  'nights',
+  'meal',
+  'room',
+  'departureCity',
+  'flight',
+]);
+
+/** The fields a column can be mapped to for the tenant's pack. */
+export function sheetFieldsFor(packKey: string | undefined): SheetField[] {
+  return packKey === 'travel'
+    ? [...SHEET_FIELDS]
+    : SHEET_FIELDS.filter((field) => !TRAVEL_FIELDS.has(field));
+}
 export const SHEET_PRICING_BASES = [
   'PER_PERSON',
   'PER_UNIT',

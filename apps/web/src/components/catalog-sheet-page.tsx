@@ -18,7 +18,7 @@ import {
   readDocument,
 } from '@/lib/import-document';
 import {
-  SHEET_FIELDS,
+  sheetFieldsFor,
   SHEET_PRICING_BASES,
   missingSheetFields,
   sheetConfigQuery,
@@ -63,7 +63,8 @@ function canManage(role: string): boolean {
 
 export function CatalogSheetPage(): ReactNode {
   const { t } = useI18n();
-  const { operator } = useShell();
+  const { operator, packKey } = useShell();
+  const travel = packKey === 'travel';
   const toast = useToast();
   const qc = useQueryClient();
   const fileId = useId();
@@ -77,7 +78,9 @@ export function CatalogSheetPage(): ReactNode {
   const [reading, setReading] = useState(false);
   /** `null`: the server suggests the columns; set once the admin changes one. */
   const [mapping, setMapping] = useState<SheetMapping | null>(null);
-  const [currency, setCurrency] = useState('');
+  // Shops and services in Uzbekistan price in so‘m; a tour list often in
+  // dollars, so there the operator picks. The preview shows it before saving.
+  const [currency, setCurrency] = useState(travel ? '' : 'UZS');
   const [pickedBasis, setPricingBasis] = useState<SheetPricingBasis>();
   const [days, setDays] = useState(3);
   const [bound, setBound] = useState<SheetUploadResult | null>(null);
@@ -92,7 +95,10 @@ export function CatalogSheetPage(): ReactNode {
     enabled: manage,
   });
 
-  const pricingBasis = pickedBasis ?? status.data?.pricingBasis ?? 'PER_PERSON';
+  const pricingBasis =
+    pickedBasis ??
+    status.data?.pricingBasis ??
+    (travel ? 'PER_PERSON' : 'PER_UNIT');
   const config = sheetConfigQuery({
     mapping: mapping ?? undefined,
     defaultCurrency: currency,
@@ -485,13 +491,17 @@ export function CatalogSheetPage(): ReactNode {
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {SHEET_FIELDS.map((field) => (
+                  {sheetFieldsFor(packKey).map((field) => (
                     <label
                       key={field}
                       className="flex min-w-0 flex-col gap-1 text-sm font-medium"
                     >
                       <span>
-                        {t(`sheet.field.${field}`)}
+                        {t(
+                          field === 'departureDate' && !travel
+                            ? 'sheet.field.startDate'
+                            : `sheet.field.${field}`,
+                        )}
                         {REQUIRED_FIELDS.includes(field) ? (
                           <span className="text-danger-fg"> *</span>
                         ) : null}
