@@ -386,11 +386,16 @@ describe('self-serve signup (ADR 080)', () => {
     expect(
       (await http('GET', `/api/v1/public/signups/${c.id}`)).body,
     ).toMatchObject({ status: 'REFUSED', reason: 'TRIAL_USED' });
-    expect(
-      await db.tenant.count({
-        where: { slug: { startsWith: 'shop-' }, id: { notIn: tenants } },
-      }),
-    ).toBe(0);
+    // The refused signups created no workspace (counting every "shop-" tenant
+    // broke on a shared test database that e2e signups also fill).
+    for (const refused of [b, c])
+      expect(
+        (
+          await db.pendingSignup.findUniqueOrThrow({
+            where: { id: refused.id },
+          })
+        ).createdTenantId,
+      ).toBeNull();
   });
 
   it('answers EMAIL_TAKEN, bad plan and bad input', async () => {

@@ -36,6 +36,7 @@ export const TELEGRAM_FETCH = Symbol('TELEGRAM_FETCH');
 export class TelegramSender {
   private readonly token: string | undefined;
   private readonly request: TelegramFetch;
+  private readonly base: string;
 
   constructor(
     config: ConfigService<AppEnvironment, true>,
@@ -44,12 +45,20 @@ export class TelegramSender {
   ) {
     this.token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
     this.request = request ?? fetch;
+    // Same test double as TelegramManagement; refused in production by the
+    // schema. Only a URL counts (unit tests fake config.get for every key).
+    const base = config.get('TELEGRAM_API_BASE_URL', { infer: true });
+    this.base = (
+      typeof base === 'string' && /^https?:\/\//u.test(base)
+        ? base
+        : 'https://api.telegram.org'
+    ).replace(/\/+$/u, '');
   }
 
   /**
    * ADR 042: downloads a voice note (Bot API, read 2026-11-07): `getFile`
    * returns `file_path`; the file is then at
-   * `https://api.telegram.org/file/bot<token>/<file_path>`, valid for at least
+   * `${this.base}/file/bot<token>/<file_path>`, valid for at least
    * one hour, at most 20 MB. The URL holds the bot token: it is never logged
    * or returned. Returns null when the file is missing, too large or the
    * download fails; the caller treats that as an unreadable voice note.
@@ -70,15 +79,12 @@ export class TelegramSender {
     const { token } = await this.target(channelAccountId);
     if (!token) throw new Error('Telegram sender is not configured');
     try {
-      const info = await this.request(
-        `https://api.telegram.org/bot${token}/getFile`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ file_id: fileId }),
-          signal: AbortSignal.timeout(10_000),
-        },
-      );
+      const info = await this.request(`${this.base}/bot${token}/getFile`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ file_id: fileId }),
+        signal: AbortSignal.timeout(10_000),
+      });
       const body = (await info.json()) as {
         ok?: unknown;
         result?: { file_path?: unknown; file_size?: unknown };
@@ -94,10 +100,10 @@ export class TelegramSender {
         (typeof size === 'number' && size > maxBytes)
       )
         return null;
-      const file = await this.request(
-        `https://api.telegram.org/file/bot${token}/${path}`,
-        { method: 'GET', signal: AbortSignal.timeout(20_000) },
-      );
+      const file = await this.request(`${this.base}/file/bot${token}/${path}`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(20_000),
+      });
       const declared = Number(file.headers.get('content-length') ?? '0');
       if (!file.ok || declared > maxBytes) return null;
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -135,10 +141,11 @@ export class TelegramSender {
       }),
       ogg ? 'reply.ogg' : 'reply.mp3',
     );
-    const response = await this.request(
-      `https://api.telegram.org/bot${token}/sendVoice`,
-      { method: 'POST', body: form, signal: AbortSignal.timeout(20_000) },
-    );
+    const response = await this.request(`${this.base}/bot${token}/sendVoice`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20_000),
+    });
     const body = (await response.json().catch(() => null)) as {
       ok?: unknown;
       error_code?: unknown;
@@ -174,21 +181,18 @@ export class TelegramSender {
     let response: Response;
     let body: unknown;
     try {
-      response = await this.request(
-        `https://api.telegram.org/bot${token}/sendMessage`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text,
-            ...(businessConnectionId
-              ? { business_connection_id: businessConnectionId }
-              : {}),
-          }),
-          signal: AbortSignal.timeout(10_000),
-        },
-      );
+      response = await this.request(`${this.base}/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          ...(businessConnectionId
+            ? { business_connection_id: businessConnectionId }
+            : {}),
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
       body = await response.json();
     } catch {
       // A timeout or lost response may happen after Telegram accepted the send.

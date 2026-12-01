@@ -27,6 +27,7 @@ export interface InlineButton {
 export class TelegramBotApi {
   private readonly token: string | undefined;
   private readonly request: TelegramFetch;
+  private readonly base: string;
 
   constructor(
     config: ConfigService<AppEnvironment, true>,
@@ -35,6 +36,14 @@ export class TelegramBotApi {
   ) {
     this.token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
     this.request = request ?? fetch;
+    // Same test double as TelegramManagement; refused in production by the
+    // schema. Only a URL counts (unit tests fake config.get for every key).
+    const base = config.get('TELEGRAM_API_BASE_URL', { infer: true });
+    this.base = (
+      typeof base === 'string' && /^https?:\/\//u.test(base)
+        ? base
+        : 'https://api.telegram.org'
+    ).replace(/\/+$/u, '');
   }
 
   get configured(): boolean {
@@ -58,15 +67,12 @@ export class TelegramBotApi {
     let response: Response;
     let body: unknown;
     try {
-      response = await this.request(
-        `https://api.telegram.org/bot${token}/${method}`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(10_000),
-        },
-      );
+      response = await this.request(`${this.base}/bot${token}/${method}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
+      });
       body = await response.json();
     } catch {
       throw new TelegramAmbiguousSendError();
