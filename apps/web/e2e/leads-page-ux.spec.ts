@@ -4,7 +4,7 @@ import { findOverflow, fixtures, newSession } from './helpers';
 // The Leads page opens on the board, says things in words and keeps the
 // lead panel short (UX review D3).
 
-test('the Leads page opens on the board; people are the second tab', async ({
+test('the Leads page opens on the board; People is the next CRM tab', async ({
   browser,
 }) => {
   const f = fixtures();
@@ -15,18 +15,29 @@ test('the Leads page opens on the board; people are the second tab', async ({
   try {
     await page.getByLabel(/^(Language|Язык|Til)$/u).selectOption('en');
     await page.goto('/leads');
-    const tabs = page.getByRole('tablist', { name: 'Leads and people' });
-    await expect(tabs.getByRole('tab')).toHaveText(['Leads', 'People']);
-    await expect(tabs.getByRole('tab', { name: 'Leads' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    // Copilot T2 (2026-12-01): one row of CRM tabs, People after Leads.
+    const tabs = page.getByTestId('crm-tabs');
+    await expect(tabs.getByRole('link')).toHaveText([
+      'Leads',
+      'People',
+      'Tasks',
+      'Calls',
+      'Report',
+    ]);
+    await expect(page.getByTestId('crm-tab-leads')).toHaveAttribute(
+      'aria-current',
+      'page',
     );
     await expect(page.getByTestId('lead-card').first()).toBeVisible();
     // No unreadable short codes on a card.
     const card = page.getByTestId('lead-card').first();
     await expect(card).not.toContainText(/\b\d+ ?k\b|\b\d+d\b/u);
-    await tabs.getByRole('tab', { name: 'People' }).click();
+    await page.getByTestId('crm-tab-people').click();
     await page.waitForURL(/view=list/u);
+    await expect(page.getByTestId('crm-tab-people')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   } finally {
     await context.close();
   }
