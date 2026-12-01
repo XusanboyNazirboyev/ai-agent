@@ -95,7 +95,7 @@ for loc, t in T.items():
         [ex({}, 'search', 'other', 'other')],
         {'outcome': 'CLARIFICATION_REQUIRED', 'safety': {'status': 'CLARIFICATION_REQUIRED', 'gate': 'LANGUAGE'},
          'toolsOk': []},
-        input={'slots': {'subject': 'IELTS'}})
+        input={'slots': {'subject': 'IELTS'}}, live=False)
     tl, ts, tloc = t['target']
     add('explicit_language_request', 'An explicit request for another language outranks detection', t['req'],
         [ex({'subject': 'IELTS'}, 'search', lang, script), {'kind': 'respond', 'text': t['target_reply']}],

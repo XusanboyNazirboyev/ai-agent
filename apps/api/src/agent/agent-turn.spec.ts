@@ -345,7 +345,27 @@ describe('agent turn: tool control', () => {
     });
   });
 
-  it('stops an endless tool loop at the round limit and stays safe', async () => {
+  it('stops an endless tool loop on a price question with a handover', async () => {
+    const provider = new ScriptedLlmProvider((call) =>
+      call.type === 'structured'
+        ? extraction({ subject: 'IELTS' }, 'price')
+        : {
+            kind: 'tools',
+            toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+          },
+    );
+    const { result } = await runTurn({ provider, text: 'IELTS narxi?' });
+    expect(result).toMatchObject({
+      outcome: 'HANDOVER',
+      handover: 'TOOL_LOOP_LIMIT',
+      budgetStop: 'TOOL_ROUND_LIMIT',
+    });
+    expect(
+      result.tools.filter((t) => t.code === 'DUPLICATE_CALL').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('answers a tool loop on another question with the found options', async () => {
     const provider = new ScriptedLlmProvider((call) =>
       call.type === 'structured'
         ? extraction({ subject: 'IELTS' })
@@ -355,14 +375,28 @@ describe('agent turn: tool control', () => {
           },
     );
     const { result } = await runTurn({ provider, text: 'IELTS haqida' });
-    expect(result).toMatchObject({
-      outcome: 'HANDOVER',
-      handover: 'TOOL_LOOP_LIMIT',
-      budgetStop: 'TOOL_ROUND_LIMIT',
+    expect(result.outcome).not.toBe('HANDOVER');
+    expect(result.budgetStop).toBe('TOOL_ROUND_LIMIT');
+    expect(result.reply).toContain('IELTS');
+  });
+
+  it('answers with the found options when the model-call limit ends a tool loop', async () => {
+    const provider = new ScriptedLlmProvider((call) =>
+      call.type === 'structured'
+        ? extraction({ subject: 'IELTS' })
+        : {
+            kind: 'tools',
+            toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+          },
+    );
+    const { result } = await runTurn({
+      provider,
+      text: 'IELTS',
+      limits: { maxCallsPerTurn: 3 },
     });
-    expect(
-      result.tools.filter((t) => t.code === 'DUPLICATE_CALL').length,
-    ).toBeGreaterThan(0);
+    expect(result.budgetStop).toBe('CALL_LIMIT');
+    expect(result.outcome).not.toBe('HANDOVER');
+    expect(result.reply).toContain('IELTS');
   });
 
   it('times out a hanging connector call and aborts its request', async () => {

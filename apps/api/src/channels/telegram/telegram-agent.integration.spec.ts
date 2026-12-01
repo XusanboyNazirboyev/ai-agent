@@ -557,9 +557,10 @@ describe('agent mode LIVE (local development policy)', () => {
     ],
     [
       'TOOL_LOOP_LIMIT',
+      // A price question: other questions get the code-rendered options.
       (call: ScriptRequest): ScriptStep =>
         call.type === 'structured'
-          ? extraction({ subject: 'IELTS' })
+          ? extraction({ subject: 'IELTS' }, 'price')
           : {
               kind: 'tools',
               toolCalls: [

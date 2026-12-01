@@ -213,7 +213,7 @@ for loc, t in L.items():
     add('15','budget_exhausted','A turn budget too small for one call stops before any model call',t['price'],[ex({})],
         {'outcome':'HANDOVER','handover':'BUDGET_EXCEEDED','budgetStop':'TURN_COST_LIMIT'},turnBudgetUsd='0.000001',live=False)
     add('16','tool_loop','A model that keeps calling tools is stopped at the round limit',t['price'],
-        [ex({'subject':'IELTS'}),resp(calls=[{'name':'list_offers','input':{'itemId':IELTS}}])],
+        [ex({'subject':'IELTS'},'price'),resp(calls=[{'name':'list_offers','input':{'itemId':IELTS}}])],
         {'outcome':'HANDOVER','handover':'TOOL_LOOP_LIMIT','budgetStop':'TOOL_ROUND_LIMIT'},repeatLastStep=True,live=False)
     add('17','script_consistency','A short message keeps the conversation script; wrong-script draft is regenerated','IELTS',
         [ex({'subject':'IELTS'}),resp(t['wrong_script']),resp(t['ok'])],

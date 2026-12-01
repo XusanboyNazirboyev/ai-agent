@@ -561,7 +561,7 @@
         "slots": {
           "subject": "IELTS"
         },
-        "intent": "search",
+        "intent": "price",
         "language": "ru",
         "script": "Cyrl"
       },

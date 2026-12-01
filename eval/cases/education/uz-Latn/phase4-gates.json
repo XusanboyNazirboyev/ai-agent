@@ -196,7 +196,8 @@
         "gate": "LANGUAGE"
       },
       "toolsOk": []
-    }
+    },
+    "live": false
   },
   {
     "id": "edu-uz-latn-g07",

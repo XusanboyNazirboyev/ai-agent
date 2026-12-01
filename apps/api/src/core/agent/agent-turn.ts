@@ -1638,8 +1638,22 @@ export async function runAgentTurn(
     );
   }
   if (draft.kind === 'refusal') return handover('GUARDRAIL');
-  if (draft.kind === 'budget')
-    return handover(budgetHandoverReason(llm.budget.snapshot.stopReason));
+  if (draft.kind === 'budget') {
+    const stop = llm.budget.snapshot.stopReason;
+    // ADR 073 amendment 2026-12-01: a tool loop (round, tool-call or model-call
+    // limit) on a non-price question still has the code's own search results;
+    // show them instead of handing over.
+    if (
+      (stop === 'TOOL_ROUND_LIMIT' ||
+        stop === 'TOOL_CALL_LIMIT' ||
+        stop === 'CALL_LIMIT') &&
+      intent !== 'price' &&
+      search.ok &&
+      search.items.length > 0
+    )
+      return fallback();
+    return handover(budgetHandoverReason(stop));
+  }
   if (draft.kind === 'error')
     return handover('LLM_UNAVAILABLE', { llmFailure: draft.code });
   // Truncated or empty drafts carry nothing to guard: use the code-rendered
