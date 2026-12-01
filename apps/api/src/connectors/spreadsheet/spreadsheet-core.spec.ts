@@ -13,7 +13,7 @@ import {
 } from './cell-values.js';
 import { detectDelimiter, parseSheet, SheetReadError } from './csv-reader.js';
 import { missingRequiredFields, suggestMapping } from './field-suggest.js';
-import { mapSheet } from './row-mapper.js';
+import { isNonOfferRow, mapSheet } from './row-mapper.js';
 
 const SAMPLE = readFileSync(
   resolve(
@@ -213,6 +213,33 @@ describe('column suggestion', () => {
     expect(mapping.hotel).toBe(0);
     expect(mapping.code).toBeUndefined();
     expect(mapping.price).toBe(1);
+  });
+});
+
+describe('rows that are not offers (owner PDF 2026-12-01)', () => {
+  it('leaves out a PDF page footer and a total line, not reported as errors', () => {
+    const sheet = parseSheet(
+      'Taklif nomi,Narxi\n' +
+        'Standard,189 000\n' +
+        'AI chatbot,399 000\n' +
+        'Jami,588 000\n' +
+        'Narxlar ro‘yxati,Page 1 of 1\n',
+    );
+    const result = mapSheet(sheet, suggestMapping(sheet.header), {
+      defaultCurrency: 'UZS',
+    });
+    expect(result.offers.map((offer) => offer.price.amount)).toEqual([
+      '189000',
+      '399000',
+    ]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('keeps real offers whose names only contain those words', () => {
+    expect(isNonOfferRow(['Jami 3 ta divan to‘plami', '900 000'])).toBe(false);
+    expect(isNonOfferRow(['Page builder service', '50'])).toBe(false);
+    expect(isNonOfferRow(['Итого:', '1 000'])).toBe(true);
+    expect(isNonOfferRow(['', 'Sahifa 2 / 3'])).toBe(true);
   });
 });
 

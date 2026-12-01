@@ -97,6 +97,24 @@ function hashKey(parts: readonly string[]): string {
     .slice(0, 16);
 }
 
+const PAGE_MARK =
+  /^(?:page|sahifa|страница|стр\.?)\s*\d+(?:\s*(?:of|из|\/|dan)\s*\d+)?$/iu;
+const TOTAL_MARK =
+  /^(?:jami|umumiy|итого|всего|total|grand total|subtotal)\s*[:.]?$/iu;
+
+/**
+ * Not an offer: a page footer copied from a PDF or Word table ("Page 1 of
+ * 1") or a total line ("Jami", "Итого"). Owner's PDF 2026-12-01 had its
+ * footer rejected as a row; such lines are left out, not reported.
+ */
+export function isNonOfferRow(cells: readonly string[]): boolean {
+  const filled = cells.map((cell) => cell.trim()).filter((cell) => cell !== '');
+  return (
+    filled.some((cell) => PAGE_MARK.test(cell)) ||
+    (filled[0] !== undefined && TOTAL_MARK.test(filled[0]))
+  );
+}
+
 export function mapSheet(
   sheet: ParsedSheet,
   mapping: ColumnMapping,
@@ -123,6 +141,7 @@ export function mapSheet(
   const seenOffers = new Set<string>();
 
   for (const row of sheet.rows) {
+    if (isNonOfferRow(row.cells)) continue;
     const cell = (field: FieldKey): string => {
       const index = mapping[field];
       return index === undefined ? '' : (row.cells[index] ?? '').trim();
