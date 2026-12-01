@@ -5,6 +5,9 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 ## 2026-12-01 (feat/travel-no-price)
 
 - ADR 102: new tour agencies get travel@2. It never gives prices and needs no catalog to go live. On a price, availability or booking question it asks the missing request details (destination, month, travellers) once each, then once for a phone, then hands over. Generic opt-in in core: slot purpose `handover`. travel@1 tenants are unchanged. Unit tests 3554/3554 for agent, core and packs, plus integration for signup, go-live, crm-template and business-profile (30/30, Step A). Not done: storing the Telegram username, a separate hand-over reason, hiding the price-list page for travel@2.
+## 2026-12-01 (feat/console-owner-email)
+
+- Owner: the console shows each customer's e-mail. `GET /platform/tenants` returns `ownerEmail` (first owner's login, else the pending owner invite's typed address) and finds customers by e-mail; the customer page lists each operator's login e-mail. Integration test (19/19) and web unit test cover it.
 
 ## 2026-12-01 (feat/super-master-journey)
 

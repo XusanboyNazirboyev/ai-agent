@@ -243,8 +243,18 @@ function TeamCard(props: {
             key={operator.id}
             className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm first:border-t-0 first:pt-0"
           >
-            <span className="min-w-0 truncate font-medium">
-              {operator.displayName}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium">
+                {operator.displayName}
+              </span>
+              {operator.email ? (
+                <span
+                  className="truncate text-xs text-muted"
+                  data-testid="operator-email"
+                >
+                  {operator.email}
+                </span>
+              ) : null}
             </span>
             <span className="flex items-center gap-1.5">
               <Badge>{t(`role.${operator.role}`)}</Badge>

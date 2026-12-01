@@ -164,6 +164,14 @@ export function ConsoleTenants(): ReactNode {
                 <span className="truncate font-mono text-xs text-muted">
                   {tenant.slug}
                 </span>
+                {tenant.ownerEmail ? (
+                  <span
+                    className="truncate text-xs text-muted"
+                    data-testid="tenant-owner-email"
+                  >
+                    {tenant.ownerEmail}
+                  </span>
+                ) : null}
               </Link>
               <span className="flex flex-wrap items-center gap-1.5">
                 <TenantStatusBadge status={tenant.status} />
