@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
 import { CURRENCIES } from '@/lib/currencies';
@@ -204,6 +204,25 @@ export function CatalogSheetPage(): ReactNode {
     URL.revokeObjectURL(url);
   }
 
+  // A chosen file replaces the upload area with its review, which starts at
+  // the top of the page (it used to scroll the reader away, owner 2026-12-01).
+  const scroller = useRef<HTMLDivElement>(null);
+  const chosen = file?.selection;
+  useEffect(() => {
+    if (chosen !== undefined) scroller.current?.scrollTo?.({ top: 0 });
+  }, [chosen]);
+
+  /** Back to the start: nothing chosen, nothing saved (owner 2026-12-01). */
+  function cancelFile(): void {
+    selection.current += 1;
+    setFile(null);
+    setWorkbook(null);
+    setMapping(null);
+    setLinkUrl(null);
+    setFileError(null);
+    upload.reset();
+  }
+
   const refresh = useMutation({
     mutationFn: () =>
       api<{ accepted: number; rejected: number }>(
@@ -319,6 +338,7 @@ export function CatalogSheetPage(): ReactNode {
   return (
     <AgentSubPage active="prices">
       <div
+        ref={scroller}
         role="region"
         tabIndex={0}
         aria-label={t('settings.section.catalog')}
@@ -443,107 +463,133 @@ export function CatalogSheetPage(): ReactNode {
             ) : null}
           </section>
 
-          <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">
-                {file ? t('sheet.chooseAnother') : t('sheet.choose')}
-              </h3>
-              <Button
-                variant="ghost"
-                onClick={downloadTemplate}
-                data-testid="sheet-template"
-              >
-                <Icon name="note" />
-                {t('sheet.template.button')}
-              </Button>
-            </div>
-            <FilePicker
-              id={fileId}
-              accept={`.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,${DOCUMENT_ACCEPT}`}
-              disabled={reading || loadLink.isPending || upload.isPending}
-              testId="sheet-file"
-              fileName={file?.name}
-              buttonLabel={t('filePicker.button')}
-              emptyLabel={t('filePicker.empty')}
-              dropLabel={t('filePicker.drop')}
-              hint={t('sheet.chooseHint')}
-              onFile={(picked) => void pick(picked)}
-            />
-            {reading ? (
-              <p role="status" className="text-sm text-muted">
-                {t('documentImport.reading')}
-              </p>
-            ) : null}
-            {workbook &&
-            workbook.sheets.filter((sheet) => sheet.hasData).length > 1 ? (
-              <label className="flex min-w-0 flex-col gap-1 text-sm font-medium sm:max-w-xs">
-                {t('sheet.sheet')}
-                <Select
-                  field
-                  value={file?.sheet ?? 0}
-                  onChange={(event) => chooseSheet(Number(event.target.value))}
-                  data-testid="sheet-select"
-                  className="w-full"
+          {/* A file that cannot be read keeps the upload area, so another
+              one can be chosen straight away. */}
+          {file && !preview.isError ? (
+            <section
+              data-testid="sheet-chosen"
+              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 text-sm">
+                  {t('sheet.chosen', { name: file.name })}
+                </p>
+                <Button
+                  variant="ghost"
+                  onClick={cancelFile}
+                  disabled={upload.isPending}
+                  data-testid="sheet-cancel-top"
                 >
-                  {workbook.sheets.map((sheet, index) =>
-                    sheet.hasData ? (
-                      <option key={sheet.name} value={index}>
-                        {sheet.name}
-                      </option>
-                    ) : null,
-                  )}
-                </Select>
-              </label>
-            ) : null}
-            {fileError ? (
-              <p
-                role="alert"
-                data-testid="sheet-file-error"
-                className="text-sm text-danger-fg"
-              >
-                {fileError}
-              </p>
-            ) : null}
-          </section>
+                  {t('sheet.cancel')}
+                </Button>
+              </div>
+              {workbook &&
+              workbook.sheets.filter((sheet) => sheet.hasData).length > 1 ? (
+                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium sm:max-w-xs">
+                  {t('sheet.sheet')}
+                  <Select
+                    field
+                    value={file?.sheet ?? 0}
+                    onChange={(event) =>
+                      chooseSheet(Number(event.target.value))
+                    }
+                    data-testid="sheet-select"
+                    className="w-full"
+                  >
+                    {workbook.sheets.map((sheet, index) =>
+                      sheet.hasData ? (
+                        <option key={sheet.name} value={index}>
+                          {sheet.name}
+                        </option>
+                      ) : null,
+                    )}
+                  </Select>
+                </label>
+              ) : null}
+            </section>
+          ) : (
+            <>
+              <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium">{t('sheet.choose')}</h3>
+                  <Button
+                    variant="ghost"
+                    onClick={downloadTemplate}
+                    data-testid="sheet-template"
+                  >
+                    <Icon name="note" />
+                    {t('sheet.template.button')}
+                  </Button>
+                </div>
+                <FilePicker
+                  id={fileId}
+                  accept={`.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,${DOCUMENT_ACCEPT}`}
+                  disabled={reading || loadLink.isPending || upload.isPending}
+                  testId="sheet-file"
+                  buttonLabel={t('filePicker.button')}
+                  emptyLabel={t('filePicker.empty')}
+                  dropLabel={t('filePicker.drop')}
+                  hint={t('sheet.chooseHint')}
+                  onFile={(picked) => void pick(picked)}
+                />
+                {reading ? (
+                  <p role="status" className="text-sm text-muted">
+                    {t('documentImport.reading')}
+                  </p>
+                ) : null}
+                {fileError ? (
+                  <p
+                    role="alert"
+                    data-testid="sheet-file-error"
+                    className="text-sm text-danger-fg"
+                  >
+                    {fileError}
+                  </p>
+                ) : null}
+              </section>
 
-          <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-            <label htmlFor={linkId} className="text-sm font-medium">
-              {t('sheet.link.label')}
-            </label>
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <input
-                id={linkId}
-                type="url"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                value={linkText}
-                onChange={(event) => setLinkText(event.target.value)}
-                placeholder={t('sheet.link.placeholder')}
-                data-testid="sheet-link"
-                className={`${fieldClass} min-w-0 flex-1 basis-64`}
-              />
-              <Button
-                variant="secondary"
-                loading={loadLink.isPending}
-                disabled={linkText.trim() === '' || reading || upload.isPending}
-                onClick={() => loadLink.mutate()}
-                data-testid="sheet-link-load"
-              >
-                {t('sheet.link.load')}
-              </Button>
-            </div>
-            <p className="text-xs text-muted">{t('sheet.link.hint')}</p>
-            {loadLink.isError ? (
-              <p
-                role="alert"
-                data-testid="sheet-link-error"
-                className="text-sm text-danger-fg"
-              >
-                {t(errorKey(loadLink.error))}
-              </p>
-            ) : null}
-          </section>
+              <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+                <label htmlFor={linkId} className="text-sm font-medium">
+                  {t('sheet.link.label')}
+                </label>
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  <input
+                    id={linkId}
+                    type="url"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={linkText}
+                    onChange={(event) => setLinkText(event.target.value)}
+                    placeholder={t('sheet.link.placeholder')}
+                    data-testid="sheet-link"
+                    className={`${fieldClass} min-w-0 flex-1 basis-64`}
+                  />
+                  <Button
+                    variant="secondary"
+                    loading={loadLink.isPending}
+                    disabled={
+                      linkText.trim() === '' || reading || upload.isPending
+                    }
+                    onClick={() => loadLink.mutate()}
+                    data-testid="sheet-link-load"
+                  >
+                    {t('sheet.link.load')}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted">{t('sheet.link.hint')}</p>
+                {loadLink.isError ? (
+                  <p
+                    role="alert"
+                    data-testid="sheet-link-error"
+                    className="text-sm text-danger-fg"
+                  >
+                    {t(errorKey(loadLink.error))}
+                  </p>
+                ) : null}
+              </section>
+            </>
+          )}
 
           {file && preview.isPending && !preview.data ? (
             <SkeletonRows rows={3} />
@@ -860,6 +906,14 @@ export function CatalogSheetPage(): ReactNode {
                 >
                   <Icon name="check" />
                   {t('sheet.save')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={upload.isPending}
+                  onClick={cancelFile}
+                  data-testid="sheet-cancel"
+                >
+                  {t('sheet.cancel')}
                 </Button>
                 {upload.isError ? (
                   <p

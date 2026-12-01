@@ -285,10 +285,24 @@ describe('Choosing a file', () => {
     const input = screen.getByTestId('sheet-file');
     chooseFile(input, fakeFile('prices.csv', CSV));
     await waitFor(() => screen.getByTestId('sheet-counts'));
-    expect(screen.getByText('sheet.chooseAnother')).toBeVisible();
-    expect(screen.getByTestId('sheet-file-name')).toHaveTextContent(
-      'prices.csv',
+    // Owner 2026-12-01: the review replaces the upload area; Cancel (top or
+    // next to Save) goes back to it without saving anything.
+    expect(screen.getByTestId('sheet-chosen')).toHaveTextContent(
+      'sheet.chosen|prices.csv',
     );
+    expect(screen.queryByTestId('sheet-file')).toBeNull();
+    expect(screen.queryByTestId('sheet-link')).toBeNull();
+    fireEvent.click(screen.getByTestId('sheet-cancel'));
+    expect(screen.getByTestId('sheet-file')).toBeInTheDocument();
+    expect(screen.queryByTestId('sheet-columns')).toBeNull();
+    const posts = vi
+      .mocked(api)
+      .mock.calls.filter(
+        ([path, opts]) =>
+          path.startsWith('/api/v1/catalog/sheet?') &&
+          (opts as { method?: string })?.method === 'POST',
+      );
+    expect(posts).toHaveLength(0);
   });
 });
 
