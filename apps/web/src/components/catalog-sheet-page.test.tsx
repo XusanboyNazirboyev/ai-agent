@@ -237,7 +237,8 @@ describe('Choosing a file', () => {
     expect(options.rawBody).toBe(CSV);
     expect(options.contentType).toBe('text/csv');
     const config = configOf(previewCalls[0][0]);
-    expect(config.freshnessDays).toBe(3);
+    // General pack: a shop's prices stay valid 30 days by default.
+    expect(config.freshnessDays).toBe(30);
     expect(config).not.toHaveProperty('mapping');
   });
 
@@ -271,15 +272,23 @@ describe('Choosing a file', () => {
     const config = configOf(preview![0]);
     expect(config.defaultCurrency ?? '').toBe('');
     expect(config.pricingBasis).toBe('PER_PERSON');
+    expect(config.freshnessDays).toBe(3);
   });
 
   it('labels the file input with the chosen name', async () => {
     renderSheet('OWNER');
-    screen.getByLabelText(/sheet\.choose/);
+    // A button in the UI language, not the browser's "Choose File".
+    screen.getByLabelText(/sheet\.pick\.button/);
+    expect(screen.getByTestId('sheet-file-name')).toHaveTextContent(
+      'sheet.pick.empty',
+    );
     const input = screen.getByTestId('sheet-file');
     chooseFile(input, fakeFile('prices.csv', CSV));
     await waitFor(() => screen.getByTestId('sheet-counts'));
     expect(screen.getByText('sheet.chooseAnother')).toBeVisible();
+    expect(screen.getByTestId('sheet-file-name')).toHaveTextContent(
+      'prices.csv',
+    );
   });
 });
 
@@ -293,6 +302,10 @@ describe('Changing a column mapping', () => {
     fireEvent.change(screen.getByTestId('sheet-map-title'), {
       target: { value: '1' },
     });
+    // Owner 2026-12-01: the form stays while the new preview loads (no
+    // flash back to a skeleton that looked like a page refresh).
+    expect(screen.getByTestId('sheet-columns')).toBeInTheDocument();
+    expect(screen.getByTestId('sheet-counts')).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(api).mock.calls).toHaveLength(3));
     const previewCalls = vi
       .mocked(api)
@@ -437,10 +450,10 @@ describe('Save', () => {
     expect(upOptions.rawBody).toBe(CSV);
     expect(String(upPath)).toContain('filename=prices.csv');
     const upConfig = configOf(upPath);
-    expect(upConfig.freshnessDays).toBe(3);
+    expect(upConfig.freshnessDays).toBe(30);
     expect(upConfig).not.toHaveProperty('mapping');
     // File cleared and preview gone.
-    expect(screen.getByLabelText(/sheet\.choose/)).toBeTruthy();
+    expect(screen.getByLabelText(/sheet\.pick\.button/)).toBeTruthy();
     expect(screen.queryByTestId('sheet-counts')).toBeNull();
     // Status query refetched after save.
     await waitFor(() => {

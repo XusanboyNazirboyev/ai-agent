@@ -1,13 +1,12 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-} from 'react';
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
 import { CURRENCIES } from '@/lib/currencies';
@@ -36,6 +35,7 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { fieldClass } from './ui/fields';
 import { Icon } from './ui/icons';
+import { FilePicker } from './ui/file-picker';
 import { Select } from './ui/select';
 import { SkeletonRows } from './ui/skeleton';
 import { useToast } from './ui/toast';
@@ -62,7 +62,7 @@ function canManage(role: string): boolean {
 }
 
 export function CatalogSheetPage(): ReactNode {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { operator, packKey } = useShell();
   const travel = packKey === 'travel';
   const toast = useToast();
@@ -82,7 +82,9 @@ export function CatalogSheetPage(): ReactNode {
   // dollars, so there the operator picks. The preview shows it before saving.
   const [currency, setCurrency] = useState(travel ? '' : 'UZS');
   const [pickedBasis, setPricingBasis] = useState<SheetPricingBasis>();
-  const [days, setDays] = useState(3);
+  // A stale list stops the bot quoting prices: tours change daily, a shop's
+  // prices rarely (owner 2026-12-01).
+  const [days, setDays] = useState(travel ? 3 : 30);
   const [bound, setBound] = useState<SheetUploadResult | null>(null);
   /** A Google Sheets link the loaded text came from; `null` for a file. */
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
@@ -116,6 +118,8 @@ export function CatalogSheetPage(): ReactNode {
     queryKey: ['sheet-preview', fileId, file?.selection, file?.sheet, config],
     enabled: manage && file !== null,
     retry: false,
+    // A changed column keeps the form on screen while the preview reloads.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api<SheetPreview>(
         `/api/v1/catalog/sheet/preview?config=${encodeURIComponent(config)}`,
@@ -184,9 +188,7 @@ export function CatalogSheetPage(): ReactNode {
     },
   });
 
-  async function pick(event: ChangeEvent<HTMLInputElement>): Promise<void> {
-    const picked = event.target.files?.[0];
-    event.target.value = '';
+  async function pick(picked: File | undefined): Promise<void> {
     if (!picked) return;
     setBound(null);
     setFile(null);
@@ -265,6 +267,19 @@ export function CatalogSheetPage(): ReactNode {
     );
 
   const data = preview.data;
+  const showDate =
+    travel || (data?.sample.some((row) => row.departureDate) ?? false);
+  const showStock =
+    travel ||
+    (data?.sample.some((row) => row.availability !== 'UNKNOWN') ?? false);
+  const money = (amount: string): string => {
+    const value = Number(amount);
+    return Number.isFinite(value)
+      ? // Some browsers ship no Uzbek number data and fall back to "189,000";
+        // Uzbek writes "189 000" like Russian.
+        new Intl.NumberFormat(locale === 'en' ? 'en' : 'ru').format(value)
+      : amount;
+  };
   const missing = missingSheetFields(shown);
   const canSave = !!data && missing.length === 0 && data.accepted > 0;
   const date = (iso: string): string => new Date(iso).toLocaleDateString();
@@ -377,19 +392,21 @@ export function CatalogSheetPage(): ReactNode {
           </section>
 
           <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-            <label htmlFor={fileId} className="text-sm font-medium">
+            <h3 className="text-sm font-medium">
               {file ? t('sheet.chooseAnother') : t('sheet.choose')}
-            </label>
-            <input
+            </h3>
+            <FilePicker
               id={fileId}
-              type="file"
               accept={`.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,${DOCUMENT_ACCEPT}`}
               disabled={reading || loadLink.isPending || upload.isPending}
-              data-testid="sheet-file"
-              onChange={(event) => void pick(event)}
-              className="text-sm"
+              testId="sheet-file"
+              fileName={file?.name}
+              buttonLabel={t('sheet.pick.button')}
+              emptyLabel={t('sheet.pick.empty')}
+              dropLabel={t('sheet.pick.drop')}
+              hint={t('sheet.chooseHint')}
+              onFile={(picked) => void pick(picked)}
             />
-            <p className="text-xs text-muted">{t('sheet.chooseHint')}</p>
             {reading ? (
               <p role="status" className="text-sm text-muted">
                 {t('documentImport.reading')}
@@ -466,7 +483,9 @@ export function CatalogSheetPage(): ReactNode {
             ) : null}
           </section>
 
-          {file && preview.isPending ? <SkeletonRows rows={3} /> : null}
+          {file && preview.isPending && !preview.data ? (
+            <SkeletonRows rows={3} />
+          ) : null}
           {preview.isError ? (
             <p
               role="alert"
@@ -609,7 +628,18 @@ export function CatalogSheetPage(): ReactNode {
                 data-testid="sheet-preview"
                 className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
               >
-                <h3 className="font-semibold">{t('sheet.preview.title')}</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold">{t('sheet.preview.title')}</h3>
+                  {preview.isFetching ? (
+                    <span
+                      role="status"
+                      data-testid="sheet-updating"
+                      className="text-xs text-muted"
+                    >
+                      {t('sheet.updating')}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-sm" data-testid="sheet-counts">
                   {t('sheet.preview.counts', {
                     accepted: data.accepted,
@@ -629,8 +659,18 @@ export function CatalogSheetPage(): ReactNode {
                           <th className="py-1 pr-3">{t('sheet.col.line')}</th>
                           <th className="py-1 pr-3">{t('sheet.col.name')}</th>
                           <th className="py-1 pr-3">{t('sheet.col.price')}</th>
-                          <th className="py-1 pr-3">{t('sheet.col.date')}</th>
-                          <th className="py-1">{t('sheet.col.seats')}</th>
+                          {showDate ? (
+                            <th className="py-1 pr-3">
+                              {t(
+                                travel
+                                  ? 'sheet.col.date'
+                                  : 'sheet.field.startDate',
+                              )}
+                            </th>
+                          ) : null}
+                          {showStock ? (
+                            <th className="py-1">{t('sheet.col.seats')}</th>
+                          ) : null}
                         </tr>
                       </thead>
                       <tbody>
@@ -642,18 +682,22 @@ export function CatalogSheetPage(): ReactNode {
                           >
                             <td className="py-1 pr-3 text-muted">{row.line}</td>
                             <td className="py-1 pr-3">{row.title}</td>
-                            <td className="py-1 pr-3">
-                              {row.price} {row.currency}
+                            <td className="py-1 pr-3 tabular-nums">
+                              {money(row.price)} {row.currency}
                             </td>
-                            <td className="py-1 pr-3">
-                              {row.departureDate ?? '—'}
-                            </td>
-                            <td className="py-1">
-                              {t(`sheet.avail.${row.availability}`)}
-                              {row.seatsLeft !== null
-                                ? ` (${row.seatsLeft})`
-                                : ''}
-                            </td>
+                            {showDate ? (
+                              <td className="py-1 pr-3">
+                                {row.departureDate ?? '—'}
+                              </td>
+                            ) : null}
+                            {showStock ? (
+                              <td className="py-1">
+                                {t(`sheet.avail.${row.availability}`)}
+                                {row.seatsLeft !== null
+                                  ? ` (${row.seatsLeft})`
+                                  : ''}
+                              </td>
+                            ) : null}
                           </tr>
                         ))}
                       </tbody>

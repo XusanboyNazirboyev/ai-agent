@@ -37,9 +37,18 @@ const TRAVEL_FIELDS: ReadonlySet<SheetField> = new Set([
 
 /** The fields a column can be mapped to for the tenant's pack. */
 export function sheetFieldsFor(packKey: string | undefined): SheetField[] {
-  return packKey === 'travel'
-    ? [...SHEET_FIELDS]
-    : SHEET_FIELDS.filter((field) => !TRAVEL_FIELDS.has(field));
+  if (packKey === 'travel') return [...SHEET_FIELDS];
+  // Name and price first: what a shop fills in; the rest is optional.
+  const order: SheetField[] = [
+    'title',
+    'price',
+    'currency',
+    'seats',
+    'notes',
+    'code',
+    'departureDate',
+  ];
+  return order.filter((field) => !TRAVEL_FIELDS.has(field));
 }
 export const SHEET_PRICING_BASES = [
   'PER_PERSON',

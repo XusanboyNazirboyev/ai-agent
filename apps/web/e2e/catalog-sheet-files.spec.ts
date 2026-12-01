@@ -124,9 +124,10 @@ test('price formats are normalised in the sample rows', async ({ browser }) => {
     await expect(rows).toHaveCount(4);
     await expect(counts(page)).toContainText('4');
     await expect(counts(page)).toContainText('0');
-    // Normalised prices: 1 240 -> 1240, 1.250,50 -> 1250.50, 710,5 -> 710.5, $ 820 -> 820.
-    await expect(rows.nth(0)).toContainText('1240');
-    await expect(rows.nth(1)).toContainText('1250.50');
+    // Normalised prices (1 240 -> 1240, 1.250,50 -> 1250.50, 710,5 -> 710.5,
+    // $ 820 -> 820), shown with thousands grouping (owner 2026-12-01).
+    await expect(rows.nth(0)).toContainText('1,240 USD');
+    await expect(rows.nth(1)).toContainText('1,250.5 USD');
     await expect(rows.nth(2)).toContainText(/710\.5(?!\d)/u);
     await expect(rows.nth(3)).toContainText('820');
   } finally {
