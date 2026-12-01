@@ -1,3 +1,4 @@
+import { dateFormat } from '@/lib/date-format';
 /**
  * Money from the API is an integer in minor units with an ISO currency
  * (ADR 047 §2). The browser only displays it and parses what the owner types;
@@ -80,7 +81,7 @@ export function formatUsd(value: number, locale: string): string {
 /** Formats a date (no time) for period ends and payment dates. */
 export function formatDate(value: string, locale: string): string {
   try {
-    return new Intl.DateTimeFormat(intlLocale(locale), {
+    return dateFormat(locale, {
       dateStyle: 'medium',
     }).format(new Date(value));
   } catch {

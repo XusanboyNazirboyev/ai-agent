@@ -14,6 +14,7 @@ import type {
 } from '@/lib/platform-types';
 import { EmptyState, QueryState } from '../ui/error-note';
 import { Select } from '../ui/select';
+import { dateFormat } from '@/lib/date-format';
 
 const STATES: OverviewState[] = [
   'TRIAL',
@@ -115,13 +116,10 @@ function BarChart(props: {
   const plotH = H - PAD.top - PAD.bottom;
   const monthName = (key: string): string => {
     try {
-      return new Intl.DateTimeFormat(
-        locale === 'uz-Latn' ? 'uz-Latn' : locale,
-        {
-          month: 'short',
-          timeZone: 'UTC',
-        },
-      ).format(new Date(`${key}-01T00:00:00Z`));
+      return dateFormat(locale, {
+        month: 'short',
+        timeZone: 'UTC',
+      }).format(new Date(`${key}-01T00:00:00Z`));
     } catch {
       return key.slice(5);
     }

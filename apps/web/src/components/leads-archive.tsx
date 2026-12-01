@@ -12,6 +12,7 @@ import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { SkeletonRows } from './ui/skeleton';
 import { useToast } from './ui/toast';
+import { dateFormat } from '@/lib/date-format';
 
 /**
  * The archive of a pipeline (ADR 062): OWNER and ADMIN restore a lead, only
@@ -19,7 +20,7 @@ import { useToast } from './ui/toast';
  * undone and that a copy already in the CRM stays.
  */
 export function LeadsArchive(props: { pipelineId: string }): ReactNode {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { operator } = useShell();
   const toast = useToast();
   const refresh = useRefreshLeads();
@@ -99,7 +100,9 @@ export function LeadsArchive(props: { pipelineId: string }): ReactNode {
                     {[
                       item.contact.phone,
                       item.archivedAt
-                        ? new Date(item.archivedAt).toLocaleDateString()
+                        ? dateFormat(locale, { dateStyle: 'medium' }).format(
+                            new Date(item.archivedAt),
+                          )
                         : null,
                     ]
                       .filter(Boolean)

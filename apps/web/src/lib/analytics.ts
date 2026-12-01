@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n';
+import { dateFormat } from '@/lib/date-format';
 
 /** The preset lengths of the Analytics date range, in days. */
 export const RANGE_PRESETS = [7, 30, 90] as const;
@@ -59,7 +60,7 @@ export function metricFormat(l: Locale): MetricFormat {
     currency: 'USD',
     maximumFractionDigits: 4,
   });
-  const day = new Intl.DateTimeFormat(l, {
+  const day = dateFormat(l, {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { CATALOGS, loadCatalog } from './catalogs';
+import { dateFormat } from '@/lib/date-format';
 
 export const LOCALES = ['uz-Latn', 'ru', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -106,14 +107,11 @@ export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
       formatDateTime: (input, timeZone) => {
         const date = typeof input === 'string' ? new Date(input) : input;
         try {
-          return new Intl.DateTimeFormat(
-            locale === 'uz-Latn' ? 'uz-Latn' : locale,
-            {
-              dateStyle: 'short',
-              timeStyle: 'short',
-              ...(timeZone ? { timeZone } : {}),
-            },
-          ).format(date);
+          return dateFormat(locale, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+            ...(timeZone ? { timeZone } : {}),
+          }).format(date);
         } catch {
           return date.toISOString();
         }

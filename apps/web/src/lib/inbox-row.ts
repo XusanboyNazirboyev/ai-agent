@@ -1,3 +1,4 @@
+import { dateFormat } from '@/lib/date-format';
 /**
  * A short time for a list row, like a messenger: the clock time today, the
  * weekday within the last week, otherwise the day and month. Pure: the zone
@@ -17,7 +18,7 @@ export function shortTime(
     const day = (value: Date | number): string =>
       new Intl.DateTimeFormat('en-CA', zone).format(value);
     if (day(date) === day(now))
-      return new Intl.DateTimeFormat(tag, {
+      return dateFormat(tag, {
         hour: '2-digit',
         minute: '2-digit',
         hourCycle: 'h23',
@@ -25,10 +26,8 @@ export function shortTime(
       }).format(date);
     const days = (now - date.getTime()) / 86_400_000;
     if (days < 6)
-      return new Intl.DateTimeFormat(tag, { weekday: 'short', ...zone }).format(
-        date,
-      );
-    return new Intl.DateTimeFormat(tag, {
+      return dateFormat(tag, { weekday: 'short', ...zone }).format(date);
+    return dateFormat(tag, {
       day: 'numeric',
       month: 'short',
       ...zone,

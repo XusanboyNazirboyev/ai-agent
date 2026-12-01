@@ -40,6 +40,7 @@ import { FilePicker } from './ui/file-picker';
 import { Select } from './ui/select';
 import { SkeletonRows } from './ui/skeleton';
 import { useToast } from './ui/toast';
+import { dateFormat } from '@/lib/date-format';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const REQUIRED_FIELDS: readonly SheetField[] = ['price'];
@@ -333,7 +334,8 @@ export function CatalogSheetPage(): ReactNode {
   };
   const missing = missingSheetFields(shown);
   const canSave = !!data && missing.length === 0 && data.accepted > 0;
-  const date = (iso: string): string => new Date(iso).toLocaleDateString();
+  const date = (iso: string): string =>
+    dateFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
 
   return (
     <AgentSubPage active="prices">

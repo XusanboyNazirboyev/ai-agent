@@ -1,3 +1,4 @@
+import { dateFormat } from '@/lib/date-format';
 /** Creation time in the tenant's calendar, with elapsed duration independent of zone. */
 export interface LeadCreatedTime {
   day: 'today' | 'yesterday' | 'date';
@@ -46,19 +47,19 @@ export function leadCreatedTime(
         : minutes;
   return {
     day: days === 0 ? 'today' : days === 1 ? 'yesterday' : 'date',
-    date: new Intl.DateTimeFormat(locale, {
+    date: dateFormat(locale, {
       timeZone,
       day: 'numeric',
       month: 'short',
       year: 'numeric',
     }).format(date),
-    time: new Intl.DateTimeFormat(locale, {
+    time: dateFormat(locale, {
       timeZone,
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
     }).format(date),
-    full: new Intl.DateTimeFormat(locale, {
+    full: dateFormat(locale, {
       timeZone,
       dateStyle: 'medium',
       timeStyle: 'short',
