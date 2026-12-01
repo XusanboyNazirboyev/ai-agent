@@ -231,9 +231,16 @@ export class InstagramWebhookService {
                   text: event.text,
                   ...(event.video
                     ? { richContent: pendingInstagramVideo(event.video) }
-                    : event.story
-                      ? { richContent: storyReplyContent(event.story) }
-                      : {}),
+                    : event.image
+                      ? {
+                          richContent: pendingInstagramVideo(
+                            event.image,
+                            'image',
+                          ),
+                        }
+                      : event.story
+                        ? { richContent: storyReplyContent(event.story) }
+                        : {}),
                 }),
             sequence: (latest?.sequence ?? 0) + 1,
             providerChatId: event.customerId,

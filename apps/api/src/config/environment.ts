@@ -261,6 +261,14 @@ const environmentSchema = postgresEnvironmentSchema
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    /**
+     * Owner 2026-12-01: customer photos (Instagram, Telegram) are described by
+     * paid Gemini Flash-Lite at medium resolution (about 560 tokens a photo).
+     */
+    IMAGE_ANALYSIS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     /** Accounts whose operators have enabled paid Gemini video analysis. */
     INSTAGRAM_VIDEO_ANALYSIS_ACCOUNT_IDS: z
       .string()

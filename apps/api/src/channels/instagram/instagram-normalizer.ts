@@ -144,6 +144,8 @@ export type NormalizedInstagramText = {
   readonly text: string;
   readonly receivedAt: Date;
   readonly video?: InstagramVideoSource;
+  /** A photo the customer sent (`attachments[].type` `image`). */
+  readonly image?: { readonly url: string };
   /** ADR 090: the message answers one of our stories. */
   readonly story?: { readonly id?: string; readonly url?: string };
 };
@@ -295,6 +297,27 @@ function videoOf(
   return firstMediaId ? { mediaId: firstMediaId } : first;
 }
 
+/** The first `image` attachment on a Meta CDN host. */
+function imageOf(
+  attachments:
+    | ReadonlyArray<{
+        type?: string | undefined;
+        payload?: { url?: unknown } | undefined;
+      }>
+    | undefined,
+): { url: string } | undefined {
+  for (const attachment of attachments ?? []) {
+    const url = attachment.payload?.url;
+    if (
+      attachment.type === 'image' &&
+      typeof url === 'string' &&
+      isInstagramMediaUrl(url)
+    )
+      return { url };
+  }
+  return undefined;
+}
+
 /** ADR 088: an echo, or ignored when it names no customer. */
 export function echoOf(
   accountId: string,
@@ -352,7 +375,8 @@ export function normalizeInstagramWebhook(
           events.push({ kind: 'ignored', reason: 'deleted' });
         } else {
           const video = videoOf(message.attachments);
-          if (!video && !message.text?.trim()) {
+          const image = video ? undefined : imageOf(message.attachments);
+          if (!video && !image && !message.text?.trim()) {
             const url = audioUrlOf(message.attachments);
             if (url)
               events.push({
@@ -375,6 +399,7 @@ export function normalizeInstagramWebhook(
             text: message.text ?? '',
             receivedAt,
             ...(video ? { video } : {}),
+            ...(image ? { image } : {}),
             ...(story
               ? {
                   story: {

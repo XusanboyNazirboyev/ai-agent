@@ -170,6 +170,39 @@ describe('normalizer', () => {
     },
   );
 
+  it('keeps a customer photo on a Meta CDN host, with or without text', () => {
+    const url = 'https://scontent.cdninstagram.com/photo.jpg';
+    for (const text of [undefined, 'Shu bormi?']) {
+      const result = normalizeInstagramWebhook(
+        webhook({
+          mid: 'm1',
+          ...(text === undefined ? {} : { text }),
+          attachments: [{ type: 'image', payload: { url } }],
+        }),
+        now,
+      );
+      expect(result.ok && result.events[0]).toMatchObject({
+        kind: 'text',
+        text: text ?? '',
+        image: { url },
+      });
+    }
+    // A photo URL off Meta's CDN is not fetched: without text it is ignored.
+    const offCdn = normalizeInstagramWebhook(
+      webhook({
+        mid: 'm2',
+        attachments: [
+          { type: 'image', payload: { url: 'https://example.test/x.jpg' } },
+        ],
+      }),
+      now,
+    );
+    expect(offCdn.ok && offCdn.events[0]).toMatchObject({
+      kind: 'ignored',
+      reason: 'no_text',
+    });
+  });
+
   it('uses the documented shared-post media ID when Meta only gives a permalink', () => {
     const result = normalizeInstagramWebhook(
       webhook({

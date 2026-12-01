@@ -208,4 +208,51 @@ describe('InstagramVideoAnalyzer', () => {
       }),
     );
   });
+
+  describe('photos (owner 2026-12-01)', () => {
+    const photo = {
+      ...request,
+      clip: Buffer.from('ffd8ffe000104a464946', 'hex'),
+      imageType: 'image/jpeg',
+    };
+
+    it('sends a photo inline at medium resolution and settles it as image', async () => {
+      const { analyzer, generate, settle } = setup({
+        INSTAGRAM_VIDEO_ANALYSIS_ENABLED: false,
+        IMAGE_ANALYSIS_ENABLED: true,
+      });
+      expect(await analyzer.analyze(photo)).toBe(
+        'A blue bag is shown. The speaker describes the material.',
+      );
+      const sent = generate.mock.calls[0]![0];
+      expect(sent.config?.mediaResolution).toBe(
+        MediaResolution.MEDIA_RESOLUTION_MEDIUM,
+      );
+      const parts = (sent.contents as { parts: object[] }[])[0]!.parts;
+      expect(parts[0]).toEqual({
+        inlineData: {
+          mimeType: 'image/jpeg',
+          data: photo.clip.toString('base64'),
+        },
+      });
+      expect(settle.mock.calls[0]![2]).toMatchObject({
+        turnKey: 'image:message',
+        purpose: 'analyze_media',
+      });
+    });
+
+    it('sends nothing while photo analysis is off, even with video on', async () => {
+      const { analyzer, generate } = setup({ IMAGE_ANALYSIS_ENABLED: false });
+      expect(await analyzer.analyze(photo)).toBeUndefined();
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('refuses an image type Gemini does not read', async () => {
+      const { analyzer, generate } = setup({ IMAGE_ANALYSIS_ENABLED: true });
+      expect(
+        await analyzer.analyze({ ...photo, imageType: 'image/gif' }),
+      ).toBeUndefined();
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
 });

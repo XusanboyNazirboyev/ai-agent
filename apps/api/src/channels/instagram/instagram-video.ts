@@ -11,6 +11,8 @@ const video = z.discriminatedUnion('state', [
     kind: z.literal('instagram_video'),
     state: z.literal('pending'),
     source,
+    /** Owner 2026-12-01: a photo goes the same way (medium resolution). */
+    media: z.literal('image').optional(),
   }),
   z.object({
     kind: z.literal('instagram_video'),
@@ -23,12 +25,21 @@ const video = z.discriminatedUnion('state', [
   }),
 ]);
 
-export function pendingInstagramVideo(ref: InstagramVideoSource): {
+export function pendingInstagramVideo(
+  ref: InstagramVideoSource,
+  media?: 'image',
+): {
   kind: 'instagram_video';
   state: 'pending';
   source: InstagramVideoSource;
+  media?: 'image';
 } {
-  return { kind: 'instagram_video', state: 'pending', source: ref };
+  return {
+    kind: 'instagram_video',
+    state: 'pending',
+    source: ref,
+    ...(media ? { media } : {}),
+  };
 }
 
 export function readInstagramVideo(
