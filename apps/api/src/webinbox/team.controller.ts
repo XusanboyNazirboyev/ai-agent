@@ -33,6 +33,7 @@ import {
   canManageTeam,
   checkInvite,
   checkOperatorChange,
+  checkOperatorErase,
   TEAM_ROLES,
   type TeamRole,
   type TeamRuleViolation,
@@ -61,6 +62,9 @@ function invalidBody(): BadRequestException {
     i18nKey: 'errors.invalidBody',
   });
 }
+
+/** The name left on an erased person's row that a merge record still needs. */
+const ERASED_NAME = '—';
 
 function violation(code: TeamRuleViolation): ForbiddenException {
   return new ForbiddenException({
@@ -141,7 +145,8 @@ export class TeamController {
     const { tenantId } = this.manager(request);
     const now = new Date();
     const rows = await this.prisma.operator.findMany({
-      where: { tenantId },
+      // An erased person kept only for a merge record is not shown.
+      where: { tenantId, NOT: { isActive: false, displayName: ERASED_NAME } },
       orderBy: { createdAt: 'asc' },
       take: 500,
       select: {
@@ -395,6 +400,99 @@ export class TeamController {
       email: row.credentials[0]?.email ?? null,
       createdAt: row.createdAt,
     };
+  }
+
+  /**
+   * Owner 2026-12-01: erase a deactivated person. Their sign-in (email,
+   * password, MFA), sessions and tokens go; leads, conversations, handovers
+   * and tasks are unassigned, and their history stays. A person recorded in
+   * a contact merge keeps an anonymous row because that record needs it.
+   */
+  @Delete('operators/:id')
+  async erase(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<{ erased: true }> {
+    const actor = this.manager(request);
+    const tenantId = actor.tenantId;
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockTenantTeam(tx, tenantId);
+      const target = await tx.operator.findFirst({
+        where: { tenantId, id },
+        select: { id: true, role: true, isActive: true },
+      });
+      if (!target) return 'NOT_FOUND' as const;
+      const refused = checkOperatorErase({
+        actor: { id: actor.operatorId, role: actor.role },
+        target,
+      });
+      if (refused) return refused;
+      const scope = { tenantId, assignedOperatorId: id };
+      await tx.conversation.updateMany({
+        where: scope,
+        data: { assignedOperatorId: null },
+      });
+      await tx.handover.updateMany({
+        where: scope,
+        data: { assignedOperatorId: null },
+      });
+      await tx.lead.updateMany({
+        where: { tenantId, ownerOperatorId: id },
+        data: { ownerOperatorId: null },
+      });
+      await tx.leadTask.updateMany({
+        where: { tenantId, assigneeOperatorId: id },
+        data: { assigneeOperatorId: null },
+      });
+      await tx.operatorPasswordReset.deleteMany({
+        where: { tenantId, operatorId: id },
+      });
+      await tx.mfaChallenge.deleteMany({ where: { principalId: id } });
+      const merges = await tx.personMerge.count({
+        where: {
+          tenantId,
+          OR: [{ byOperatorId: id }, { undoneByOperatorId: id }],
+        },
+      });
+      if (merges > 0) {
+        await tx.operatorCredential.deleteMany({
+          where: { tenantId, operatorId: id },
+        });
+        await tx.operatorSession.deleteMany({
+          where: { tenantId, operatorId: id },
+        });
+        await tx.operatorApiToken.deleteMany({
+          where: { tenantId, operatorId: id },
+        });
+        await tx.operator.updateMany({
+          where: { tenantId, id },
+          data: { displayName: ERASED_NAME, telegramUserId: null },
+        });
+      } else {
+        // Credentials, sessions and API tokens cascade with the row.
+        await tx.operator.deleteMany({ where: { tenantId, id } });
+      }
+      await tx.auditEvent.create({
+        data: {
+          tenantId,
+          actorType: 'OPERATOR',
+          actorId: actor.operatorId,
+          action: 'team.operator_erased',
+          entityType: 'operator',
+          entityId: id,
+          safeInputSummary: { role: target.role, kept: merges > 0 },
+        },
+      });
+      return 'OK' as const;
+    });
+    if (result === 'NOT_FOUND')
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Not found',
+        i18nKey: 'errors.notFound',
+      });
+    if (result !== 'OK') throw violation(result);
+    return { erased: true };
   }
 
   private async audit(

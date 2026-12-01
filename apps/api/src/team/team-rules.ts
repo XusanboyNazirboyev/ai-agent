@@ -7,7 +7,7 @@
 export type TeamRole = 'OWNER' | 'ADMIN' | 'OPERATOR' | 'VIEWER';
 
 export type TeamRuleViolation =
-  'FORBIDDEN' | 'SELF_EDIT' | 'OWNER_ONLY' | 'LAST_OWNER';
+  'FORBIDDEN' | 'SELF_EDIT' | 'OWNER_ONLY' | 'LAST_OWNER' | 'STILL_ACTIVE';
 
 export const TEAM_ROLES: readonly TeamRole[] = [
   'OWNER',
@@ -59,6 +59,22 @@ export function checkOperatorChange(
     ((change.role !== undefined && change.role !== 'OWNER') ||
       change.isActive === false);
   if (losesOwner && input.activeOwners <= 1) return 'LAST_OWNER';
+  return null;
+}
+
+/**
+ * Owner 2026-12-01: deleting is the second step after deactivating, so a
+ * person is first archived (and can be turned back on), then erased.
+ */
+export function checkOperatorErase(input: {
+  actor: { id: string; role: TeamRole };
+  target: { id: string; role: TeamRole; isActive: boolean };
+}): TeamRuleViolation | null {
+  const { actor, target } = input;
+  if (!canManageTeam(actor.role)) return 'FORBIDDEN';
+  if (actor.id === target.id) return 'SELF_EDIT';
+  if (target.role === 'OWNER' && actor.role !== 'OWNER') return 'OWNER_ONLY';
+  if (target.isActive) return 'STILL_ACTIVE';
   return null;
 }
 

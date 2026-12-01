@@ -29,7 +29,8 @@ import { Select } from './ui/select';
 type Pending =
   | { kind: 'role'; member: TeamMember; role: Role }
   | { kind: 'active'; member: TeamMember; isActive: boolean }
-  | { kind: 'revoke'; invite: PendingInvite };
+  | { kind: 'revoke'; invite: PendingInvite }
+  | { kind: 'erase'; member: TeamMember };
 
 /**
  * Settings → Team (ADR 047 §5), OWNER and ADMIN. The rules (last owner,
@@ -67,13 +68,17 @@ export function TeamPage(): ReactNode {
     mutationFn: (input: Pending) =>
       input.kind === 'revoke'
         ? api(`/api/v1/team/invites/${input.invite.id}`, { method: 'DELETE' })
-        : api<TeamMember>(`/api/v1/team/operators/${input.member.id}`, {
-            method: 'PATCH',
-            body:
-              input.kind === 'role'
-                ? { role: input.role }
-                : { isActive: input.isActive },
-          }),
+        : input.kind === 'erase'
+          ? api(`/api/v1/team/operators/${input.member.id}`, {
+              method: 'DELETE',
+            })
+          : api<TeamMember>(`/api/v1/team/operators/${input.member.id}`, {
+              method: 'PATCH',
+              body:
+                input.kind === 'role'
+                  ? { role: input.role }
+                  : { isActive: input.isActive },
+            }),
     onSuccess: refresh,
     onSettled: () => setPending(null),
   });
@@ -106,6 +111,12 @@ export function TeamPage(): ReactNode {
         title: t('team.revokeTitle'),
         body: t('team.revokeBody', { email: pending.invite.email }),
         label: t('team.revoke'),
+      };
+    if (pending.kind === 'erase')
+      return {
+        title: t('team.eraseTitle'),
+        body: t('team.eraseBody', { name: pending.member.displayName }),
+        label: t('team.erase'),
       };
     if (pending.kind === 'role')
       return {
@@ -247,6 +258,17 @@ export function TeamPage(): ReactNode {
                         {member.isActive
                           ? t('team.deactivate')
                           : t('team.reactivate')}
+                      </Button>
+                    ) : null}
+                    {editable && !member.isActive ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        data-testid="member-erase"
+                        onClick={() => setPending({ kind: 'erase', member })}
+                      >
+                        <Icon name="trash" />
+                        {t('team.erase')}
                       </Button>
                     ) : null}
                   </span>
