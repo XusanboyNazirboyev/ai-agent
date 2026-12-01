@@ -546,7 +546,12 @@ describe('Telegram persistence and processing integration', () => {
       // SIGTERM arrives while the provider call is still out.
       await runtime.onModuleDestroy();
       closed = true;
-      expect(sendMessage).toHaveBeenCalledTimes(1);
+      // This reply went out once. Jobs left in the shared Redis queue by
+      // earlier specs may also reach this worker (other chats), so only
+      // this chat is counted (flaked on CI 2026-12-01: 3 calls).
+      expect(
+        sendMessage.mock.calls.filter(([chatId]) => chatId === '903'),
+      ).toHaveLength(1);
       expect(
         await prisma.message.findFirstOrThrow({
           where: {
