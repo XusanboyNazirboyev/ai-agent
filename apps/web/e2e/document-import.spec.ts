@@ -139,6 +139,8 @@ for (const {
         'Pine chair',
       );
 
+      // Owner 2026-12-01: a chosen file is reviewed or cancelled first.
+      await page.getByTestId('sheet-cancel-top').click();
       await input.setInputFiles({
         name: `prices.${extension}`,
         mimeType,
