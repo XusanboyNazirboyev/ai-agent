@@ -6,6 +6,10 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 - ADR 103: several tenant accounts in one browser (session slots 0-4, `x-session-slot` / `?slot=`, per-slot logout), API + web (commits 9b963588, 518a956c). New e2e `session-tabs.spec.ts`; release note `severalAccounts` (uz-Latn/ru/en). Checks: web tsc clean, vitest (app-updates, i18n, session) 47 passed, eslint clean, format:check clean, e2e 10 passed. Not covered: SSE, second-tenant account.
 
+## 2026-12-02 (fix/release-disconnected-channels)
+
+- Owner: Telegram and Facebook also said "already connected" after the other workspace disconnected. One shared rule for all three channels (`webinbox/channel-release.ts`): an account another workspace disconnected (DISABLED, its tokens deleted) is released (old row keeps its history as `released:<id>`); a merely disabled one is still refused. Integration: telegram/facebook/instagram connect 57/57. AGENT_LESSONS: fix sibling channels together.
+
 ## 2026-12-02 (fix/panel-themes)
 
 - Console and workspace keep separate themes in one browser (Codex's uncommitted fix from the main checkout, reviewed and shipped; ADR 047 amendment). Each panel starts from the old shared choice. Web tsc, unit 10/10 (preferences, sales site, header), eslint, format:check; the console-header e2e runs in CI.

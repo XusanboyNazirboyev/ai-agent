@@ -295,6 +295,27 @@ describe('connecting a Telegram bot from the web', () => {
     expect(await store.get(owner, 'webhook_secret')).toBe(secret);
   });
 
+  it('a bot another tenant disconnected is connected here; the old row keeps its history', async () => {
+    const { bots, controller } = setup();
+    const a = await tenant();
+    const b = await tenant();
+    bots.set(TOKEN(RUN + 335), { id: RUN + 335, username: 'moving' });
+    const first = await controller.connect(a.request, {
+      botToken: TOKEN(RUN + 335),
+    });
+    await controller.disconnect(a.request, first.id);
+    const moved = await controller.connect(b.request, {
+      botToken: TOKEN(RUN + 335),
+    });
+    expect(moved.id).not.toBe(first.id);
+    expect(
+      await db.channelAccount.findUniqueOrThrow({ where: { id: first.id } }),
+    ).toMatchObject({
+      tenantId: a.tenantId,
+      externalAccountId: `released:${first.id}`,
+    });
+  });
+
   it('enable registers the webhook with the stored secret; the webhook route then accepts exactly that secret', async () => {
     const { bots, telegram, controller, store } = setup();
     const t = await tenant();

@@ -32,6 +32,7 @@ import {
 import type { AppEnvironment } from '../config/environment.js';
 import type { ChannelAccount } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { releaseDisconnected } from './channel-release.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import {
@@ -296,7 +297,11 @@ export class FacebookConnectController {
     if (pages.length > 1) throw refuse('SEVERAL_FACEBOOK_PAGES');
     const page = pages[0]!;
 
-    const find = (): Promise<{ id: string; tenantId: string } | null> =>
+    const find = (): Promise<{
+      id: string;
+      tenantId: string;
+      status: string;
+    } | null> =>
       this.crossTenant.channelAccount.findUnique({
         where: {
           channelType_externalAccountId: {
@@ -304,15 +309,24 @@ export class FacebookConnectController {
             externalAccountId: page.pageId,
           },
         },
-        select: { id: true, tenantId: true },
+        select: { id: true, tenantId: true, status: true },
       });
     // AUD-04: the row, its token and the audit entry commit together.
     const write = async (
-      existing: { id: string; tenantId: string } | null,
+      found: { id: string; tenantId: string; status: string } | null,
     ): Promise<string> => {
-      // Another tenant's Page: refuse without saying whose.
-      if (existing && existing.tenantId !== who.tenantId)
-        throw refuse('ALREADY_CONNECTED');
+      let existing: { id: string } | null = found;
+      if (found && found.tenantId !== who.tenantId) {
+        // A Page another workspace disconnected is released to this one;
+        // one still connected there is refused without saying whose.
+        if (
+          !(await releaseDisconnected(this.crossTenant, found, [
+            PAGE_TOKEN_PURPOSE,
+          ]))
+        )
+          throw refuse('ALREADY_CONNECTED');
+        existing = null;
+      }
       return this.prisma.$transaction(async (tx) => {
         const row = existing
           ? await tx.channelAccount.update({
