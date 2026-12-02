@@ -1526,7 +1526,13 @@ export async function runAgentTurn(
     )
       return intent === 'capabilities' || intent === 'catalog_overview'
         ? talkReply('capabilities')
-        : (collectDetailsThenHandover(true, true) ?? handover('NO_DATA'));
+        : // The contact was asked already: an unanswered question goes to a
+          // person as a question ("no data, saved"), not as a done request.
+          input.contact?.phoneRequested === true &&
+            input.contact.givenNow !== true &&
+            firstMissing(pack, slots, 'handover') === undefined
+          ? handover('NO_DATA')
+          : (collectDetailsThenHandover(true, true) ?? handover('NO_DATA'));
   } else if (
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))

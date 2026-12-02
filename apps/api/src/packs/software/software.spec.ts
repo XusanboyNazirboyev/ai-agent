@@ -156,6 +156,17 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     );
     expect(contact.result.handover).toBe('REQUEST_COMPLETE');
     expect(contact.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
+    // A question the knowledge cannot answer: no phone loop, no "request sent".
+    const unknown = await run(
+      'nega telefonimni qoldirishim kerak',
+      [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
+      empty,
+      known,
+    );
+    expect(unknown.result.handover).toBe('NO_DATA');
+    expect(unknown.result.reply).not.toContain(
+      pack.contactQuestion!['uz-Latn'],
+    );
   });
 
   it.each(['catalog_overview', 'capabilities'])(
