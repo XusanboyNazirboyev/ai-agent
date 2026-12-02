@@ -21,6 +21,7 @@ import {
   loginClientAddress,
   type AddressedRequest,
 } from '../webinbox/client-address.js';
+import type { SlotRequest } from '../webinbox/session-slot.js';
 import { SessionService } from '../webinbox/session.service.js';
 import { platformLoginReply } from './platform-auth.controller.js';
 import { PlatformSessionService } from './platform-session.service.js';
@@ -86,7 +87,7 @@ export class SignInController {
     if (!parsed.success) throw invalid(false);
     const { email, password, panel } = parsed.data;
     reply.setHeader('Cache-Control', 'no-store');
-    if (panel) return this.open(panel, email, password, reply);
+    if (panel) return this.open(panel, email, password, reply, request);
 
     const [tenant, platform] = await Promise.all([
       this.tenant.probe(email, password),
@@ -98,7 +99,7 @@ export class SignInController {
     // Q1: both identities accept this password; nothing is opened until the person chooses.
     if (matched.length === 2) return { panel: 'choose' };
     if (matched.length === 1)
-      return this.open(matched[0]!, email, password, reply);
+      return this.open(matched[0]!, email, password, reply, request);
 
     // No identity matched: the failure counts on every identity with this e-mail.
     const outcomes = await Promise.all([
@@ -122,16 +123,19 @@ export class SignInController {
     email: string,
     password: string,
     reply: Reply,
+    request: SlotRequest,
   ): Promise<unknown> {
     const secure = Boolean(
       this.config.get('SESSION_COOKIE_SECURE', { infer: true }),
     );
     const body =
       panel === 'app'
-        ? tenantLoginReply(
+        ? await tenantLoginReply(
             await this.tenant.login(email, password),
             reply,
             secure,
+            request,
+            this.tenant,
           )
         : platformLoginReply(
             await this.platform.login(email, password),

@@ -20,7 +20,8 @@ import { OperatorCommandsController } from '../handover/operator-commands.contro
 import { OperatorTokenGuard } from '../handover/operator-auth.js';
 import { OperatorRequestGuard } from '../handover/operator-request-guard.js';
 import { EventEmitter } from 'node:events';
-import { AuthController } from './auth.controller.js';
+import { AuthController, tenantLoginReply } from './auth.controller.js';
+import { sessionCookieName } from './session-slot.js';
 import { activateChannelAccount } from './channel-limit.js';
 import { ChannelsController } from './channels.controller.js';
 import { PrismaChannelSecretStore } from '../secrets/channel-secret-store.js';
@@ -512,6 +513,98 @@ describe('session guard', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('several accounts in one browser', () => {
+  const secure = false;
+  async function signInTo(
+    w: World,
+    headers: Record<string, string>,
+  ): Promise<{ slot: number; set: string[] }> {
+    const result = await sessions.login(w.email, 'correct horse');
+    let set: string[] = [];
+    const body = (await tenantLoginReply(
+      result,
+      {
+        setHeader: (n, v) => void (n === 'Set-Cookie' && (set = v as string[])),
+      },
+      secure,
+      { headers },
+      sessions,
+    )) as { slot: number };
+    return { slot: body.slot, set };
+  }
+  const tokenOf = (set: string[], name: string): string =>
+    set
+      .find((c) => c.startsWith(`${name}=`))!
+      .split(';')[0]!
+      .split('=')[1]!;
+  const get = (
+    headers: Record<string, string>,
+    query?: Record<string, unknown>,
+  ): Promise<InboxPrincipal | undefined> => {
+    const request: {
+      method: string;
+      headers: Record<string, string>;
+      query?: Record<string, unknown>;
+      principal?: InboxPrincipal;
+    } = { method: 'GET', headers, query };
+    return guard.canActivate(context(request)).then(() => request.principal);
+  };
+
+  it('keeps legacy slot 0, reads another slot by header or query, refuses a bad slot', async () => {
+    const a = await world();
+    const b = await world();
+    const sa = await signInTo(a, {});
+    expect(sa.slot).toBe(0);
+    const cookieA = `ac_session=${tokenOf(sa.set, 'ac_session')}`;
+    expect((await get({ cookie: cookieA }))?.operatorId).toBe(a.operatorId);
+    const sb = await signInTo(b, { cookie: cookieA });
+    expect(sb.slot).toBe(1);
+    expect(sb.set.some((c) => c.startsWith('ac_csrf_1='))).toBe(true);
+    const both = `${cookieA}; ac_session_1=${tokenOf(sb.set, 'ac_session_1')}`;
+    expect(
+      (await get({ cookie: both, 'x-session-slot': '1' }))?.operatorId,
+    ).toBe(b.operatorId);
+    expect((await get({ cookie: both }, { slot: '1' }))?.operatorId).toBe(
+      b.operatorId,
+    );
+    expect((await get({ cookie: both }))?.operatorId).toBe(a.operatorId);
+    await expect(
+      get({ cookie: both, 'x-session-slot': '2' }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(
+      get({ cookie: both, 'x-session-slot': '9' }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('logout of slot 1 leaves slot 0 valid; the sixth account gets 409', async () => {
+    const a = await world();
+    const b = await world();
+    const sa = await signInTo(a, {});
+    const cookieA = `ac_session=${tokenOf(sa.set, 'ac_session')}`;
+    const sb = await signInTo(b, { cookie: cookieA });
+    const cookieB = `ac_session_1=${tokenOf(sb.set, 'ac_session_1')}`;
+    const p = await get({
+      cookie: `${cookieA}; ${cookieB}`,
+      'x-session-slot': '1',
+    });
+    await sessions.logout(p!.sessionId, p!.tenantId);
+    await expect(
+      get({ cookie: `${cookieA}; ${cookieB}`, 'x-session-slot': '1' }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect((await get({ cookie: cookieA }))?.operatorId).toBe(a.operatorId);
+
+    let cookie = '';
+    for (let i = 0; i < 5; i++) {
+      const s = await signInTo(await world(), { cookie });
+      expect(s.slot).toBe(i);
+      cookie += `${cookie ? '; ' : ''}${sessionCookieName(i)}=${tokenOf(s.set, sessionCookieName(i))}`;
+    }
+    await expect(signInTo(await world(), { cookie })).rejects.toMatchObject({
+      status: 409,
+    });
   });
 });
 

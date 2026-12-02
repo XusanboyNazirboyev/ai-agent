@@ -28,12 +28,14 @@ import { TenantAccessService } from '../access/tenant-access.service.js';
 import { OperatorInviteService } from '../team/operator-invite.service.js';
 import { PasswordResetService } from '../team/password-reset.service.js';
 import { inviteHttpError, passwordResetHttpError } from './team.controller.js';
+import { SessionGuard, type InboxRequest } from './session.guard.js';
 import {
-  CSRF_COOKIE,
-  SESSION_COOKIE,
-  SessionGuard,
-  type InboxRequest,
-} from './session.guard.js';
+  csrfCookieName,
+  parseSlot,
+  pickSlot,
+  sessionCookieName,
+  type SlotRequest,
+} from './session-slot.js';
 import { SessionService, type LoginResult } from './session.service.js';
 import { MfaError, MfaService } from '../auth/mfa.service.js';
 import {
@@ -65,6 +67,7 @@ export interface Reply {
 
 /** Session + CSRF cookies of a fresh tenant login. */
 export function tenantCookies(
+  slot: number,
   session: string,
   csrf: string,
   maxAgeSeconds: number,
@@ -74,17 +77,19 @@ export function tenantCookies(
   // The CSRF cookie is readable by the page on purpose (double submit): it
   // proves nothing alone, the server compares its hash with the session's.
   return [
-    `${SESSION_COOKIE}=${session}; HttpOnly; ${common}`,
-    `${CSRF_COOKIE}=${csrf}; ${common}`,
+    `${sessionCookieName(slot)}=${session}; HttpOnly; ${common}`,
+    `${csrfCookieName(slot)}=${csrf}; ${common}`,
   ];
 }
 
 /** Cookies and body of a signed-in browser, or the refusal that explains why not. */
-export function tenantLoginReply(
+export async function tenantLoginReply(
   result: LoginResult,
   reply: Reply,
   secure: boolean,
-): unknown {
+  request: SlotRequest,
+  sessions: SessionService,
+): Promise<unknown> {
   reply.setHeader('Cache-Control', 'no-store');
   if (!result.ok && result.code === 'MFA_REQUIRED')
     return { mfaRequired: true, challenge: result.challenge };
@@ -106,11 +111,15 @@ export function tenantLoginReply(
           : 'errors.invalidCredentials',
     });
   const maxAge = Math.floor((result.expiresAt.getTime() - Date.now()) / 1000);
+  const slot = await pickSlot(request, result.principal.operatorId, (token) =>
+    sessions.resolve(token),
+  );
   reply.setHeader(
     'Set-Cookie',
-    tenantCookies(result.sessionToken, result.csrfToken, maxAge, secure),
+    tenantCookies(slot, result.sessionToken, result.csrfToken, maxAge, secure),
   );
   return {
+    slot,
     csrfToken: result.csrfToken,
     operator: {
       id: result.principal.operatorId,
@@ -169,9 +178,9 @@ export class AuthController {
     );
   }
 
-  /** Session + CSRF cookies of a fresh login. */
-  cookies(session: string, csrf: string, maxAgeSeconds: number): string[] {
-    return tenantCookies(session, csrf, maxAgeSeconds, this.secureCookies());
+  /** Expired cookies of one slot. */
+  clearedCookies(slot: number): string[] {
+    return tenantCookies(slot, '', '', 0, this.secureCookies());
   }
 
   private secureCookies(): boolean {
@@ -197,11 +206,21 @@ export class AuthController {
       parsed.data.email,
       parsed.data.password,
     );
-    return this.sessionReply(result, reply);
+    return this.sessionReply(result, reply, request);
   }
 
-  private sessionReply(result: LoginResult, reply: Reply): unknown {
-    return tenantLoginReply(result, reply, this.secureCookies());
+  private sessionReply(
+    result: LoginResult,
+    reply: Reply,
+    request: SlotRequest,
+  ): Promise<unknown> {
+    return tenantLoginReply(
+      result,
+      reply,
+      this.secureCookies(),
+      request,
+      this.sessions,
+    );
   }
 
   /** Second step of a sign-in (ADR 048 §4): the challenge plus a code or recovery code. */
@@ -216,7 +235,7 @@ export class AuthController {
     const input = parseMfaBody(LoginMfaBody, body);
     try {
       const result = await this.sessions.loginWithMfa(input.challenge, input);
-      return this.sessionReply(result, reply);
+      return await this.sessionReply(result, reply, request);
     } catch (error) {
       throw mfaHttpError(error, true);
     }
@@ -378,7 +397,7 @@ export class AuthController {
       accepted.email,
       parsed.data.password,
     );
-    return this.sessionReply(result, reply);
+    return this.sessionReply(result, reply, request);
   }
 
   /** What the password reset page shows (ADR 047 amendment 2026-11-17). */
@@ -535,6 +554,6 @@ export class AuthController {
   ): Promise<void> {
     const principal = request.principal!;
     await this.sessions.logout(principal.sessionId, principal.tenantId);
-    reply.setHeader('Set-Cookie', this.cookies('', '', 0));
+    reply.setHeader('Set-Cookie', this.clearedCookies(parseSlot(request) ?? 0));
   }
 }

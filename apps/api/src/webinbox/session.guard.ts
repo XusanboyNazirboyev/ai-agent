@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AppEnvironment } from '../config/environment.js';
 import { enrichLogContext } from '../observability/log-context.js';
 import { setTenant } from '../persistence/tenant-context.js';
+import { parseSlot, readCookie, sessionCookieName } from './session-slot.js';
 import { SessionService, type InboxPrincipal } from './session.service.js';
 
 export const SESSION_COOKIE = 'ac_session';
@@ -18,24 +19,13 @@ export const CSRF_HEADER = 'x-csrf-token';
 export interface InboxRequest {
   method: string;
   headers: Record<string, string | string[] | undefined>;
+  query?: Record<string, unknown>;
   principal?: InboxPrincipal;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export function readCookie(
-  header: string | string[] | undefined,
-  name: string,
-): string | undefined {
-  const raw = Array.isArray(header) ? header.join(';') : header;
-  if (!raw) return undefined;
-  for (const part of raw.split(';')) {
-    const index = part.indexOf('=');
-    if (index > 0 && part.slice(0, index).trim() === name)
-      return part.slice(index + 1).trim();
-  }
-  return undefined;
-}
+export { readCookie };
 
 /**
  * Authenticates a web-inbox request from the httpOnly session cookie. Unsafe
@@ -52,7 +42,11 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<InboxRequest>();
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const slot = parseSlot(request);
+    const token =
+      slot === undefined
+        ? undefined
+        : readCookie(request.headers.cookie, sessionCookieName(slot));
     const resolved = token ? await this.sessions.resolve(token) : undefined;
     if (!resolved)
       throw new UnauthorizedException({

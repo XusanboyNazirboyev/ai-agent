@@ -29,10 +29,11 @@ import {
 } from '../webinbox/client-address.js';
 import { LoginRateLimiter } from '../webinbox/auth.controller.js';
 import {
-  CSRF_COOKIE,
-  SESSION_COOKIE,
+  csrfCookieName,
+  pickSlot,
   readCookie,
-} from '../webinbox/session.guard.js';
+  sessionCookieName,
+} from '../webinbox/session-slot.js';
 import { SessionService } from '../webinbox/session.service.js';
 import {
   SignupError,
@@ -218,14 +219,18 @@ export class SignupController {
     if (!result.ok) return { status: 'CONFIRMED', signedIn: false };
     const maxAge = Math.floor((result.expiresAt.getTime() - Date.now()) / 1000);
     const options = this.cookieOptions(maxAge);
+    const slot = await pickSlot(request, view.session.operatorId, (token) =>
+      this.sessions.resolve(token),
+    );
     reply.setHeader('Set-Cookie', [
-      `${SESSION_COOKIE}=${result.sessionToken}; HttpOnly; ${options}`,
-      `${CSRF_COOKIE}=${result.csrfToken}; ${options}`,
+      `${sessionCookieName(slot)}=${result.sessionToken}; HttpOnly; ${options}`,
+      `${csrfCookieName(slot)}=${result.csrfToken}; ${options}`,
       `${BINDING_COOKIE}=; HttpOnly; ${this.cookieOptions(0)}`,
     ]);
     return {
       status: 'CONFIRMED',
       signedIn: true,
+      slot,
       csrfToken: result.csrfToken,
     };
   }
