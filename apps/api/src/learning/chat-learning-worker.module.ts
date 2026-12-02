@@ -16,6 +16,8 @@ import { ChatLearningModule } from './chat-learning.module.js';
 import { ChatLearningScanner } from './chat-learning.scanner.js';
 import { ChatLearningWorker } from './chat-learning.worker.js';
 import { LearningState } from './learning-state.js';
+import { WeeklyLearning, WeeklyLearningScheduler } from './weekly-learning.js';
+import { PrivilegedDatabase } from '../persistence/privileged-database.js';
 
 /** The chat import scan and its queue worker (ADR 104); registered in AppModule. */
 @Module({
@@ -53,6 +55,23 @@ import { LearningState } from './learning-state.js';
         ),
     },
     ChatLearningWorker,
+    {
+      provide: WeeklyLearning,
+      inject: [
+        PrismaService,
+        PrivilegedDatabase,
+        LearningState,
+        ChatLearningScanner,
+      ],
+      useFactory: (
+        prisma: PrismaService,
+        privileged: PrivilegedDatabase,
+        state: LearningState,
+        scanner: ChatLearningScanner,
+      ): WeeklyLearning =>
+        new WeeklyLearning(prisma, privileged.db, state, scanner),
+    },
+    WeeklyLearningScheduler,
   ],
 })
 export class ChatLearningWorkerModule {}

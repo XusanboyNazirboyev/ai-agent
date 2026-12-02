@@ -14,11 +14,11 @@ import {
   type FaqCandidate,
   type Transcript,
 } from '../core/knowledge/faq-extractor.js';
-import { questionKey } from '../core/knowledge/question-key.js';
 import type { LlmProvider } from '../core/llm/llm-provider.js';
 import type { MeteredLlm } from '../core/llm/metered-llm.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import type { ChannelSecretStore } from '../secrets/channel-secret-store.js';
+import { storeSuggestions } from './faq-suggestion-store.js';
 import type { LearningState } from './learning-state.js';
 
 export const MAX_CONVERSATIONS = 200;
@@ -49,7 +49,7 @@ export class ChatLearningScanner {
   ) {}
 
   /** Same rule as chat retrieval (agent-conversation.service): trusted provider, test account, or explicit env switch. */
-  private gateOpen(isTestAccount: boolean): boolean {
+  gateOpen(isTestAccount: boolean): boolean {
     const trusted =
       this.config.get('LLM_TRUSTED_PROVIDERS', { infer: true }) ?? [];
     return (
@@ -120,63 +120,38 @@ export class ChatLearningScanner {
     };
   }
 
-  private async store(
+  /** Runs the extractor through the tenant's metered LLM; `calls` is how many model calls were made. */
+  async extract(
     tenantId: string,
-    channelAccountId: string,
-    source: 'IMPORT_INSTAGRAM' | 'IMPORT_FACEBOOK',
-    candidates: readonly FaqCandidate[],
-  ): Promise<number> {
-    let stored = 0;
-    for (const c of candidates) {
-      const key = questionKey(c.question);
-      const decided = await this.prisma.faqSuggestion.findFirst({
-        where: {
+    keyPrefix: string,
+    transcripts: Transcript[],
+    locales: readonly string[],
+  ): Promise<{
+    candidates: FaqCandidate[];
+    skippedBatches: number;
+    calls: number;
+  }> {
+    const runId = randomUUID();
+    let call = 0;
+    // The extractor only needs `.value`; tenantStructured meters it on the tenant's budget.
+    const llm = {
+      structured: async (request: never) => ({
+        value: await this.agent.tenantStructured(
           tenantId,
-          questionKey: key,
-          status: { in: ['APPROVED', 'DISMISSED'] },
-        },
-        select: { id: true },
-      });
-      if (decided) continue;
-      const merge = async (): Promise<boolean> => {
-        const row = await this.prisma.faqSuggestion.findFirst({
-          where: { tenantId, questionKey: key, status: 'PENDING' },
-        });
-        if (!row) return false;
-        await this.prisma.faqSuggestion.update({
-          where: { id: row.id },
-          data: {
-            evidenceCount: { increment: c.evidence },
-            ...(row.answer === null && c.answer ? { answer: c.answer } : {}),
-            ...(c.hasHardFact ? { hasHardFact: true } : {}),
-          },
-        });
-        return true;
-      };
-      if (!(await merge())) {
-        try {
-          await this.prisma.faqSuggestion.create({
-            data: {
-              tenantId,
-              channelAccountId,
-              source,
-              question: c.question,
-              answer: c.answer,
-              language: c.language,
-              evidenceCount: c.evidence,
-              hasHardFact: c.hasHardFact,
-              questionKey: key,
-            },
-          });
-        } catch (error) {
-          // A parallel scan created the same pending row first.
-          if ((error as { code?: string }).code !== 'P2002') throw error;
-          await merge();
-        }
-      }
-      stored++;
-    }
-    return stored;
+          `${keyPrefix}:${runId}:${call++}`,
+          request,
+        ),
+      }),
+    } as unknown as Pick<MeteredLlm, 'structured'>;
+    const { candidates, skippedBatches } = await extractFaqSuggestions(
+      llm,
+      transcripts,
+      {
+        maxCandidates: MAX_CANDIDATES,
+        localeHints: locales.map((l) => l.split('-')[0]!),
+      },
+    );
+    return { candidates, skippedBatches, calls: call };
   }
 
   /** Runs one scan inside the tenant's context; failures are recorded, retryable Meta errors are rethrown. */
@@ -217,29 +192,16 @@ export class ChatLearningScanner {
         where: { id: tenantId },
         select: { supportedLocales: true },
       });
-      const runId = randomUUID();
-      let call = 0;
-      // The extractor only needs `.value`; tenantStructured meters it on the tenant's budget.
-      const llm = {
-        structured: async (request: never) => ({
-          value: await this.agent.tenantStructured(
-            tenantId,
-            `learn:${channelAccountId}:${runId}:${call++}`,
-            request,
-          ),
-        }),
-      } as unknown as Pick<MeteredLlm, 'structured'>;
-      const { candidates, skippedBatches } = await extractFaqSuggestions(
-        llm,
+      const { candidates, skippedBatches, calls } = await this.extract(
+        tenantId,
+        `learn:${channelAccountId}`,
         transcripts,
-        {
-          maxCandidates: MAX_CANDIDATES,
-          localeHints: tenant.supportedLocales.map((l) => l.split('-')[0]!),
-        },
+        tenant.supportedLocales,
       );
-      if (transcripts.length > 0 && skippedBatches === call && call > 0)
+      if (transcripts.length > 0 && skippedBatches === calls && calls > 0)
         return await fail('LLM_UNAVAILABLE');
-      const suggestions = await this.store(
+      const suggestions = await storeSuggestions(
+        this.prisma,
         tenantId,
         channelAccountId,
         target.platform === 'instagram'

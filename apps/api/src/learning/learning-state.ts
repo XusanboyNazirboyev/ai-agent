@@ -15,6 +15,9 @@ export interface ScanRecord {
 interface LearningConfig {
   consentAt?: string;
   consentBy?: string;
+  /** Weekly learning from conversations; on unless explicitly false. */
+  weekly?: boolean;
+  lastWeeklyAt?: string;
   scans?: Record<string, ScanRecord>;
 }
 
@@ -98,5 +101,41 @@ export class LearningState {
       ...l,
       scans: { ...l.scans, [channelAccountId]: record },
     }));
+  }
+
+  async weekly(tenantId: string): Promise<boolean> {
+    return (await this.read(tenantId)).learning.weekly !== false;
+  }
+
+  async lastWeeklyAt(tenantId: string): Promise<string | undefined> {
+    return (await this.read(tenantId)).learning.lastWeeklyAt;
+  }
+
+  async markWeekly(tenantId: string, at: Date): Promise<void> {
+    await this.write(tenantId, (l) => ({
+      ...l,
+      lastWeeklyAt: at.toISOString(),
+    }));
+  }
+
+  async setWeekly(
+    tenantId: string,
+    on: boolean,
+    operatorId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.write(tenantId, (l) => ({ ...l, weekly: on }), tx);
+      await tx.auditEvent.create({
+        data: {
+          tenantId,
+          actorType: 'OPERATOR',
+          actorId: operatorId,
+          action: 'knowledge.weekly_learning_changed',
+          entityType: 'tenant',
+          entityId: tenantId,
+          safeInputSummary: { weekly: on },
+        },
+      });
+    });
   }
 }

@@ -38,7 +38,7 @@ Table `faq_suggestions` (migration 20261209090000, RLS like other tenant tables)
 1. Schema, `FaqWriter`, suggestions endpoints with tests (done).
 2. Extraction service: LLM clustering, hard-fact blanking, dedupe, 90-day cleanup.
 3. Instagram/Facebook importer after consent; connect flow (done, see below).
-4. Weekly job over local conversations and the tenant switch.
+4. Weekly job over local conversations and the tenant switch (done, see below).
 5. Web UI (Knowledge page, consent dialog, i18n uz/ru/en, What's new).
 
 ## Step 3: importer (implemented 2026-12-02)
@@ -55,3 +55,11 @@ Table `faq_suggestions` (migration 20261209090000, RLS like other tenant tables)
 - Unified-login tokens (every "Continue with Instagram" connection) read from `graph.facebook.com/{ig-user-id}/conversations`, as Meta's "Migrate to the Instagram API with Unified Login" table states (read 2026-12-02); `platform=instagram` on that host is unverified until a live staging scan.
 - Module split: `ChatLearningModule` (consent, requests, status, queue producer) is imported by WebInbox and must not import the agent; `ChatLearningWorkerModule` (scanner + BullMQ worker) imports AgentModule and is registered in AppModule. The first wiring closed a cycle (WebInbox -> learning -> Agent -> Actions -> Handover -> WebInbox) that only `app.startup.integration.spec.ts` caught.
 
+## Step 4: weekly learning (implemented 2026-12-02)
+- Owner decisions: weekly learning is ON by default and switchable; DISMISSED suggestions are kept 90 days.
+- `WeeklyLearning` + `WeeklyLearningScheduler` (`learning/weekly-learning.ts`, registered in `ChatLearningWorkerModule`, not in `ChatLearningModule`): an in-process `setInterval` tick every 6 hours (same pattern as `HandoverRuntime`); a tenant is processed at most once per 7 days (`tenant.config.learning.lastWeeklyAt`, set only after a successful run, so an LLM outage is retried next tick).
+- Input: conversations with a Handover row and an `OPERATOR` message in the last 7 days (all channels), at most 200, last 20 messages each, only CUSTOMER (customer) and OPERATOR (staff) authors; BOT/SYSTEM lines are excluded. Gate as the import: consent AND (trusted provider, or the channel account is a test account, or `LLM_ALLOW_REAL_CUSTOMER_DATA`). Skipped when `learning.weekly === false`.
+- Storage: shared `storeSuggestions` (also used by the importer), source `CONVERSATIONS`, `channelAccountId` null.
+- Cleanup: every tick deletes the tenant's DISMISSED suggestions with `decided_at` older than 90 days (the retention job is per conversation data, so it is not reused).
+- Setting: `PATCH /api/v1/knowledge/suggestions/weekly {weekly: boolean}` (OWNER/ADMIN, audit `knowledge.weekly_learning_changed`); `scan-status` returns `weekly`.
+- Shortcut: one API instance assumed (two instances could both run a tenant in the same tick; merge is idempotent but spends LLM calls).

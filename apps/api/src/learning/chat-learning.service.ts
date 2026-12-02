@@ -54,12 +54,22 @@ export class ChatLearningService {
     }
   }
 
+  async setWeekly(
+    tenantId: string,
+    on: boolean,
+    operatorId: string,
+  ): Promise<void> {
+    await this.state.setWeekly(tenantId, on, operatorId);
+  }
+
   async status(tenantId: string): Promise<{
     consentAt: string | null;
+    weekly: boolean;
     scans: Record<string, ScanRecord>;
   }> {
     return {
       consentAt: (await this.state.consentAt(tenantId)) ?? null,
+      weekly: await this.state.weekly(tenantId),
       scans: await this.state.scans(tenantId),
     };
   }

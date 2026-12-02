@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (feat/learn-from-chats)
+
+- ADR 104 steps 1-4 (not committed in step 4): FAQ suggestions reviewed by the owner (1), chat-transcript extractor (2), Instagram/Messenger import after consent (3), weekly job over local conversations (4). Step 4: `learning/weekly-learning.ts` (6-hourly in-process tick in `ChatLearningWorkerModule`, each tenant at most weekly via `config.learning.lastWeeklyAt`; operator answers after a handover from the last 7 days, bot lines excluded, <=200 conversations x 20 messages; same consent + data-protection gate; source CONVERSATIONS through the shared `storeSuggestions`), DISMISSED suggestions deleted after 90 days (`decided_at`), `PATCH /api/v1/knowledge/suggestions/weekly` (OWNER/ADMIN, audited, default ON, shown in `scan-status`). Checks: api tsc clean; integration `src/learning` + `app.startup` 15 passed; unit webinbox + core/knowledge 34 passed; eslint and format:check clean. Not covered: live Meta scan, web UI (step 5).
+
 ## 2026-12-02 (feat/session-slots)
 
 - ADR 103: several tenant accounts in one browser (session slots 0-4, `x-session-slot` / `?slot=`, per-slot logout), API + web (commits 9b963588, 518a956c). New e2e `session-tabs.spec.ts`; release note `severalAccounts` (uz-Latn/ru/en). Checks: web tsc clean, vitest (app-updates, i18n, session) 47 passed, eslint clean, format:check clean, e2e 10 passed. Not covered: SSE, second-tenant account.

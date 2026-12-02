@@ -185,9 +185,28 @@ export class KnowledgeSuggestionsController {
     return { queued: true };
   }
 
+  /** ADR 104: switches the weekly learning from conversations on or off. */
+  @Patch('weekly')
+  async setWeekly(
+    @Req() request: InboxRequest,
+    @Body() body: unknown,
+  ): Promise<{ weekly: boolean }> {
+    const principal = this.principal(request);
+    const parsed = z.object({ weekly: z.boolean() }).safeParse(body);
+    if (!parsed.success)
+      throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
+    await this.learning.setWeekly(
+      principal.tenantId,
+      parsed.data.weekly,
+      principal.operatorId,
+    );
+    return { weekly: parsed.data.weekly };
+  }
+
   @Get('scan-status')
   async scanStatus(@Req() request: InboxRequest): Promise<{
     consentAt: string | null;
+    weekly: boolean;
     scans: Record<string, ScanRecord>;
   }> {
     return this.learning.status(this.principal(request).tenantId);
