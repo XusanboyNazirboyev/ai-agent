@@ -49,12 +49,10 @@ describe('application startup', () => {
   });
 
   it('the agent gets its optional services (a type-only import left knowledge off, 2026-12-02)', async () => {
-    const { AgentConversationService } = await import(
-      './agent/agent-conversation.service.js'
-    );
-    const { KnowledgeService } = await import(
-      './knowledge/knowledge.service.js'
-    );
+    const { AgentConversationService } =
+      await import('./agent/agent-conversation.service.js');
+    const { KnowledgeService } =
+      await import('./knowledge/knowledge.service.js');
     const agent = app.get(AgentConversationService) as unknown as {
       knowledgeStore?: unknown;
     };
