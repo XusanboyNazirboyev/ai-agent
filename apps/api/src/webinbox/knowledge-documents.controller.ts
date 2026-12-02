@@ -22,6 +22,7 @@ import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
 import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { PrismaService } from '../persistence/prisma.service.js';
+import { embeddingFailure } from './faq-writer.service.js';
 import { FAQ_SOURCE_PREFIX } from './knowledge-faq.controller.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
@@ -200,12 +201,8 @@ export class KnowledgeDocumentsController {
           return { vectors: embedded.vectors, model: embedder.model };
         },
       );
-    } catch {
-      throw new ServiceUnavailableException({
-        code: 'EMBEDDING_FAILED',
-        message: 'The embedding provider failed',
-        i18nKey: 'errors.embeddingFailed',
-      });
+    } catch (error) {
+      throw embeddingFailure(error);
     }
     if (result.status === 'REJECTED')
       throw new BadRequestException({

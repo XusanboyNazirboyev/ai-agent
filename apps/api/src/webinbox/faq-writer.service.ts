@@ -2,10 +2,12 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
+import { LlmError } from '../core/llm/llm-provider.js';
 import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { PrismaService } from '../persistence/prisma.service.js';
@@ -21,6 +23,34 @@ export interface FaqToSave {
   answer: string;
   language?: string | null | undefined;
   regulated: boolean;
+}
+
+const failures = new Logger('KnowledgeIngest');
+
+/**
+ * A failed knowledge write as the client sees it. The reason is logged as a
+ * code (never text); a rejected API key gets its own code, since trying
+ * again later does not help.
+ */
+export function embeddingFailure(error: unknown): ServiceUnavailableException {
+  const code = error instanceof LlmError ? error.code : undefined;
+  failures.error(
+    JSON.stringify({
+      event: 'knowledge.ingest_failed',
+      code: code ?? (error instanceof Error ? error.name : 'unknown'),
+    }),
+  );
+  return code === 'LLM_AUTHENTICATION'
+    ? new ServiceUnavailableException({
+        code: 'EMBEDDING_KEY_INVALID',
+        message: 'The embedding provider rejected its API key',
+        i18nKey: 'errors.embeddingKeyInvalid',
+      })
+    : new ServiceUnavailableException({
+        code: 'EMBEDDING_FAILED',
+        message: 'The embedding provider failed',
+        i18nKey: 'errors.embeddingFailed',
+      });
 }
 
 /** Writes one FAQ entry as a knowledge document (ADR 019) and audits it. */
@@ -70,12 +100,8 @@ export class FaqWriter {
           return { vectors: embedded.vectors, model: embedder.model };
         },
       );
-    } catch {
-      throw new ServiceUnavailableException({
-        code: 'EMBEDDING_FAILED',
-        message: 'The embedding provider failed',
-        i18nKey: 'errors.embeddingFailed',
-      });
+    } catch (error) {
+      throw embeddingFailure(error);
     }
     if (result.status === 'REJECTED')
       throw new BadRequestException({

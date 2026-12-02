@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/embedding-error-reason)
+
+- Owner saw "Embedding xizmati javob bermadi. Keyinroq urinib ko‘ring" on a knowledge upload; the real cause was a rejected Gemini key (staging key rotated the same day, backup `.env.production.bak-gemini-20261202T101936Z`). Every knowledge write path (documents, FAQ, suggestion approval through `FaqWriter`) now logs the failure as a code (`knowledge.ingest_failed`, never text) and answers `EMBEDDING_KEY_INVALID` ("administrator must update the key", uz-Latn/ru/en) when the provider rejects its key; FAQ import and approve-all stop at it like at `KNOWLEDGE_DISABLED`. Test `webinbox/faq-writer.spec.ts`. Checks: api tsc, eslint, unit 5224 passed; learning + suggestions integration 19 passed; web i18n/api vitest 42 passed; format:check clean.
+
 ## 2026-12-02 (fix/general-help-question, software pack)
 
 - Owner: new pack `software@1` (ADR 102 amendment) for selling software per user, first for the owner's CRM site: knowledge only, no prices, asks the staff count, then once for a phone or @username, then hands over with "Rahmat! Arizangiz menejerga yuborildi…". Offered at signup as "Dasturiy ta’minot (SaaS) sotuvi". Detail-collecting packs (software@1, travel@2) now collect the details and phone also when the knowledge has no answer or a second catalog search is empty. Tests: `packs/software/software.spec.ts` (4), `hide-prices.spec.ts` +1 (both new flow tests fail without the core change); signup e2e for software and general passed. Checks: api tsc, eslint, unit 5222 passed.

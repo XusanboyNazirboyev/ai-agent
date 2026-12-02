@@ -319,11 +319,13 @@ export class KnowledgeSuggestionsController {
         await this.approveRow(principal, row);
         approved += 1;
       } catch (error) {
-        // Without an embedder nothing can be approved: tell the caller, not "failed: N".
+        // Without an embedder (or with its key rejected) nothing can be
+        // approved: tell the caller, not "failed: N".
         if (
           error instanceof HttpException &&
-          (error.getResponse() as { code?: string }).code ===
-            'KNOWLEDGE_DISABLED'
+          ['KNOWLEDGE_DISABLED', 'EMBEDDING_KEY_INVALID'].includes(
+            (error.getResponse() as { code?: string }).code ?? '',
+          )
         )
           throw error;
         failed += 1;

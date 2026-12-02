@@ -228,10 +228,10 @@ export class KnowledgeFaqController {
     );
     let total = existing.length;
     const result: FaqImportResult = { created: 0, updated: 0, failed: [] };
-    let providerDown = false;
+    let providerDown: string | undefined;
     for (const [index, raw] of parsed.data.entries.entries()) {
       if (providerDown) {
-        result.failed.push({ index, code: 'EMBEDDING_FAILED' });
+        result.failed.push({ index, code: providerDown });
         continue;
       }
       const entry = FaqEntry.safeParse(raw);
@@ -257,7 +257,9 @@ export class KnowledgeFaqController {
           error instanceof HttpException
             ? ((error.getResponse() as { code?: string }).code ?? 'FAILED')
             : 'FAILED';
-        if (code === 'EMBEDDING_FAILED') providerDown = true;
+        // Nothing else can be written either: skip the rest of the file.
+        if (code === 'EMBEDDING_FAILED' || code === 'EMBEDDING_KEY_INVALID')
+          providerDown = code;
         result.failed.push({ index, code });
         continue;
       }

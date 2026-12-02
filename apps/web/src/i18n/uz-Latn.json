@@ -691,6 +691,7 @@
   "errors.MODE_REFUSED": "Bu rejim hozir ruxsat etilmagan.",
   "errors.KNOWLEDGE_DISABLED": "Bu serverda bilimlar qidiruvi sozlanmagan.",
   "errors.EMBEDDING_FAILED": "Embedding xizmati javob bermadi. Keyinroq urinib ko‘ring.",
+  "errors.EMBEDDING_KEY_INVALID": "Bilimlar xizmati (embedding) API kalitini qabul qilmadi. Administrator kalitni yangilashi kerak.",
   "errors.FAQ_LIMIT": "Savollar chegarasiga yetildi.",
   "nav.contacts": "Kontaktlar",
   "nav.more": "Yana",

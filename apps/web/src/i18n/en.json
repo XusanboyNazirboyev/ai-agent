@@ -691,6 +691,7 @@
   "errors.MODE_REFUSED": "That mode is not allowed right now.",
   "errors.KNOWLEDGE_DISABLED": "Knowledge search is not set up on this server.",
   "errors.EMBEDDING_FAILED": "The embedding service did not answer. Try again later.",
+  "errors.EMBEDDING_KEY_INVALID": "The embedding service rejected its API key. An administrator needs to update the key.",
   "errors.FAQ_LIMIT": "The limit of questions is reached.",
   "nav.contacts": "Contacts",
   "nav.more": "More",

@@ -691,6 +691,7 @@
   "errors.MODE_REFUSED": "Этот режим сейчас недоступен.",
   "errors.KNOWLEDGE_DISABLED": "Поиск по знаниям не настроен на этом сервере.",
   "errors.EMBEDDING_FAILED": "Сервис эмбеддингов не ответил. Повторите позже.",
+  "errors.EMBEDDING_KEY_INVALID": "Сервис эмбеддингов отклонил API-ключ. Администратор должен обновить ключ.",
   "errors.FAQ_LIMIT": "Достигнут лимит вопросов.",
   "nav.contacts": "Контакты",
   "nav.more": "Ещё",
