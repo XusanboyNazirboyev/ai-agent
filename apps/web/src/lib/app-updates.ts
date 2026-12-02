@@ -17,6 +17,7 @@ export interface AppUpdate {
 }
 
 export const APP_UPDATES: readonly AppUpdate[] = [
+  { id: 'severalAccounts', date: '2026-12-02', href: '/inbox' },
   { id: 'priceListColumnsUz', date: '2026-12-01', href: '/agent/prices' },
   { id: 'priceListSteps', date: '2026-12-01', href: '/agent/prices' },
   { id: 'teamDelete', date: '2026-12-01', href: '/settings/team' },

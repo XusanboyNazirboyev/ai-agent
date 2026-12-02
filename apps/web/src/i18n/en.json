@@ -2272,6 +2272,7 @@
   "whatsNew.priceListSteps": "Price list: after choosing a file you only review it and Save or Cancel; deleting the list and a sample file are added",
   "whatsNew.priceListEasier": "Price list upload is simpler: a clear file button (or drop the file), the form no longer jumps while you choose columns, prices show with spaces, and page footers and total lines are left out",
   "whatsNew.crmOneRowLargerText": "CRM tabs are in one row (Leads, People, Tasks…), and body text is a little larger",
+  "whatsNew.severalAccounts": "You can now sign in to several accounts in one browser: each tab keeps its own account",
   "whatsNew.priceListColumnsUz": "Price lists with columns like “Xizmat”, “Taklif nomi” or “Наименование” are now recognised; dates are written in Uzbek",
   "whatsNew.priceListByPack": "Price list upload shows only the columns your business uses; shops start with so‘m and a per-unit price",
   "whatsNew.consoleHeader": "The console now has quick access to notifications, theme, language and your account",

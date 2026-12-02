@@ -1,27 +1,57 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtures, login, newSession } from './helpers';
 
-// Owner 2026-12-01: one browser holds one sign-in. Signing in as someone
-// else in a second tab must not leave the first tab showing the old
-// person's menus while the server already acts as the new one.
-test('a sign-in in another tab moves this tab to the new person', async ({
-  browser,
-}) => {
-  const f = fixtures();
-  const { page: ownerTab, context } = await newSession(
-    browser,
-    f.a.operators.admin.email,
-  );
-  try {
-    const before = await ownerTab.getByTestId('operator').textContent();
-    const otherTab = await context.newPage();
-    await login(otherTab, f.a.operators.op1.email, f.password);
-    const now = await otherTab.getByTestId('operator').textContent();
-    expect(now).not.toBe(before);
-    // The first tab reloads by itself and shows the same person.
-    await expect(ownerTab.getByTestId('operator')).toHaveText(now!, {
-      timeout: 10_000,
+// Owner 2026-12-02: several accounts in one browser (session slots). A
+// sign-in in one tab must not change what another tab shows; every tab
+// names its own slot to the API.
+async function whoAmI(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const slot = sessionStorage.getItem('ac_slot') ?? '0';
+    const res = await fetch('/api/v1/auth/me', {
+      headers: { 'x-session-slot': slot },
     });
+    const body = (await res.json()) as { operator?: { email?: string } };
+    return `${res.status}:${body.operator?.email ?? ''}`;
+  });
+}
+
+test('each tab keeps its own account in one browser', async ({ browser }) => {
+  const f = fixtures();
+  const owner = f.a.operators.admin.email;
+  const operator = f.a.operators.op1.email;
+  const { page: tabA, context } = await newSession(browser, owner);
+  try {
+    expect(await whoAmI(tabA)).toBe(`200:${owner}`);
+    const slotA = await tabA.evaluate(() => sessionStorage.getItem('ac_slot'));
+
+    const tabB = await context.newPage();
+    await login(tabB, operator, f.password);
+    expect(await whoAmI(tabB)).toBe(`200:${operator}`);
+    expect(
+      await tabB.evaluate(() => sessionStorage.getItem('ac_slot')),
+    ).not.toBe(slotA);
+
+    // A reloads and is still the owner; both tabs show their own name.
+    await tabA.reload();
+    expect(await whoAmI(tabA)).toBe(`200:${owner}`);
+    await expect(tabA.getByTestId('operator')).not.toHaveText(
+      (await tabB.getByTestId('operator').textContent()) ?? '',
+    );
+
+    // A tab without its own slot falls back to the last-used one (A, which reloaded last).
+    const tabC = await context.newPage();
+    await tabC.goto('/inbox');
+    await tabC.evaluate(() => sessionStorage.removeItem('ac_slot'));
+    await tabC.reload();
+    await tabC.waitForURL(/\/inbox/u);
+    expect(await whoAmI(tabC)).toBe(`200:${owner}`);
+
+    // B logs out: B goes to /login, A stays signed in.
+    await tabB.getByTestId('user-menu').click();
+    await tabB.getByTestId('logout').click();
+    await tabB.waitForURL(/\/login/u);
+    await tabA.reload();
+    expect(await whoAmI(tabA)).toBe(`200:${owner}`);
   } finally {
     await context.close();
   }

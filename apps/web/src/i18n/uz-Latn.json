@@ -2272,6 +2272,7 @@
   "whatsNew.priceListSteps": "Narx ro‘yxati: fayl tanlangach faqat tekshirish va «Saqlash» yoki «Bekor qilish» qoladi; ro‘yxatni o‘chirish va namuna fayl qo‘shildi",
   "whatsNew.priceListEasier": "Narx ro‘yxatini yuklash osonroq: aniq «Fayl tanlash» tugmasi (yoki faylni sudrab tashlang), ustun tanlaganda sahifa sakramaydi, narxlar bo‘sh joy bilan ko‘rinadi, sahifa yozuvlari va «Jami» qatorlari tashlab ketiladi",
   "whatsNew.crmOneRowLargerText": "CRM bo‘limlari bitta qatorda (Lidlar, Odamlar, Vazifalar…), asosiy matn esa biroz kattaroq",
+  "whatsNew.severalAccounts": "Endi bitta brauzerda bir nechta akkauntga kirish mumkin: har bir tab o‘z akkauntida qoladi",
   "whatsNew.priceListColumnsUz": "Narx ro‘yxatida «Xizmat», «Taklif nomi», «Наименование» kabi ustunlar endi o‘zi taniladi; sanalar o‘zbekcha yoziladi",
   "whatsNew.priceListByPack": "Narx ro‘yxatini yuklashda faqat biznesingizga kerakli ustunlar chiqadi; do‘konlar uchun so‘m va dona narxi tayyor turadi",
   "whatsNew.consoleHeader": "Bildirishnomalar, mavzu, til va hisob menyusi endi konsolning yuqori panelida",
