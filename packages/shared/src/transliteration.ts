@@ -73,9 +73,14 @@ const UPDATED_TO_LEGACY: Readonly<Record<string, readonly [string, string]>> = {
   ş: ['sh', 'Sh'],
   ç: ['ch', 'Ch'],
 };
+const UPDATED_LATIN_LETTERS = new RegExp(
+  `[${Object.keys(UPDATED_TO_LEGACY).join('')}]`,
+  'iu',
+);
 
 export function updatedLatnToLegacy(input: string): string {
   const text = input.normalize('NFC');
+  if (!UPDATED_LATIN_LETTERS.test(text)) return text;
   let out = '';
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
@@ -146,6 +151,7 @@ function matchCase(source: string, target: string): string {
 /** Uzbek Cyrillic -> Latin. Non-Uzbek characters pass through unchanged. */
 export function uzCyrlToLatn(input: string): string {
   const text = input.normalize('NFC');
+  if (!/[\u0400-\u04ff]/u.test(text)) return text;
   let out = '';
   for (let index = 0; index < text.length; index++) {
     const char = text[index];

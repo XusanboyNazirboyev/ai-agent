@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (perf/qoder-audit)
+
+- Qoder audit follow-up (work by Codex, reviewed, rebased on pilot + learn-from-chats; record in [docs/audit/2026-12-02-qoder-follow-up.md](audit/2026-12-02-qoder-follow-up.md)): SSE stream checks the session once on an empty poll and reads bus-woken polls inside the tenant context; guardrail availability patterns compiled once per locale; transliteration skips text without mapped letters; catalog ranking filters non-matching rows before scoring (no index: strict-RLS plans did not use a trigram GIN); inbox timeline extracted and memoized (500 messages, 3 draft edits: 1,500 date formats -> 0). Not changed, with reasons in the record: per-process stream cap (one API service), module splits, virtualization, silent catches, env split, Redis EVALSHA. Checks: api tsc, eslint, unit 5213 passed; spreadsheet integration 109 passed; web typecheck, vitest 615 passed; e2e realtime/operator/shown-offer/suggest-reply/ui 23 passed; format:check clean. Fixed in review: `Promise.withResolvers` in a test (not in the TS lib / Node 20).
+
 ## 2026-12-02 (feat/learn-from-chats)
 
 - ADR 104 steps 1-4: FAQ suggestions reviewed by the owner (1), chat-transcript extractor (2), Instagram/Messenger import after consent (3), weekly job over local conversations (4). Step 4: `learning/weekly-learning.ts` (6-hourly in-process tick in `ChatLearningWorkerModule`, each tenant at most weekly via `config.learning.lastWeeklyAt`; operator answers after a handover from the last 7 days, bot lines excluded, <=200 conversations x 20 messages; same consent + data-protection gate; source CONVERSATIONS through the shared `storeSuggestions`), DISMISSED suggestions deleted after 90 days (`decided_at`), `PATCH /api/v1/knowledge/suggestions/weekly` (OWNER/ADMIN, audited, default ON, shown in `scan-status`). Checks: api tsc clean; integration `src/learning` + `app.startup` 15 passed; unit webinbox + core/knowledge 34 passed; eslint and format:check clean. Not covered: live Meta scan, web UI (step 5).

@@ -10,13 +10,10 @@ import {
   type ReactNode,
 } from 'react';
 import { useI18n } from '@/i18n';
-import { isStartCommand } from '@/lib/bot-command';
 import { composerReplies, useCannedResponses } from '@/lib/canned';
 import { FormDialog } from './ui/form-dialog';
 import { fieldClass } from './ui/fields';
 import { api, errorKey } from '@/lib/api';
-import { describeShownOffer } from '@/lib/shown-offer';
-import { isSameDay, shortTime } from '@/lib/inbox-row';
 import { slotPairs } from '@/lib/slot-labels';
 import {
   handoverHeadline,
@@ -33,6 +30,7 @@ import type {
 } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
 import { ActionsPanel } from './actions-panel';
+import { ConversationTimeline } from './conversation-timeline';
 import { Avatar } from './ui/avatar';
 import { Badge, type Tone } from './ui/badge';
 import { Button } from './ui/button';
@@ -40,9 +38,8 @@ import { ConfirmDialog } from './ui/confirm-dialog';
 import { textareaClass } from './ui/fields';
 import { LeadCustomFieldsEditor, LeadTagsEditor } from './lead-tags-fields';
 import { Select } from './ui/select';
-import { ShownOfferCard } from './shown-offer-card';
 import { SuggestionCard } from './suggestion-card';
-import { Icon, type IconName } from './ui/icons';
+import { Icon } from './ui/icons';
 import { Section } from './ui/section';
 import { MoveToPipeline } from './move-to-pipeline';
 import { useToast } from './ui/toast';
@@ -82,21 +79,6 @@ const SCORE_TONE: Record<LeadScore, Tone> = {
   COLD: 'neutral',
 };
 
-const AUTHOR_ICON: Record<string, IconName> = {
-  CUSTOMER: 'user',
-  BOT: 'bot',
-  OPERATOR: 'headset',
-  SYSTEM: 'info',
-};
-
-const BUBBLE: Record<string, string> = {
-  CUSTOMER:
-    'self-start rounded-2xl rounded-bl-md border border-line bg-surface text-fg',
-  BOT: 'self-end rounded-2xl rounded-br-md border border-line bg-surface-2 text-fg',
-  OPERATOR: 'self-end rounded-2xl rounded-br-md bg-primary text-white',
-  SYSTEM: 'self-center rounded-full bg-surface-2 px-4 text-muted',
-};
-
 export function ConversationViewPane(props: {
   id: string;
   me: { id: string; role: Role };
@@ -105,7 +87,7 @@ export function ConversationViewPane(props: {
   /** Inside the lead page: no back button and no details side panel. */
   embedded?: boolean;
 }): ReactNode {
-  const { t, formatDateTime, locale } = useI18n();
+  const { t, formatDateTime } = useI18n();
   const ownReplies = useCannedResponses();
   const quickReplies = composerReplies(ownReplies.items, t);
   const queryClient = useQueryClient();
@@ -503,154 +485,13 @@ export function ConversationViewPane(props: {
             {view.messages.length === 0 ? (
               <p className="m-auto text-muted">{t('view.noMessages')}</p>
             ) : null}
-            <ol className="flex flex-col gap-3" data-testid="timeline">
-              {view.messages.map((message) => {
-                const own = message.authorType === 'OPERATOR';
-                const offers = view.shownOffers.filter(
-                  (offer) => offer.messageId === message.id,
-                );
-                const quotes = view.quotes.filter(
-                  (quote) => quote.shownInMessageId === message.id,
-                );
-                const failed =
-                  message.deliveryState === 'FAILED' ||
-                  message.deliveryState === 'UNKNOWN';
-                return (
-                  <li
-                    key={message.id}
-                    data-author={message.authorType}
-                    className={`flex max-w-[88%] min-w-0 flex-col gap-0.5 px-3 py-2 sm:max-w-[78%] ${BUBBLE[message.authorType] ?? BUBBLE.CUSTOMER}`}
-                  >
-                    <p
-                      className={`flex items-center gap-1.5 text-xs ${own ? 'text-on-primary-muted' : 'text-muted'}`}
-                    >
-                      <Icon
-                        name={AUTHOR_ICON[message.authorType] ?? 'user'}
-                        className="h-3 w-3"
-                      />
-                      {t(`author.${message.authorType}`)} ·{' '}
-                      {isSameDay(message.createdAt, now, props.timeZone)
-                        ? shortTime(
-                            message.createdAt,
-                            now,
-                            locale,
-                            props.timeZone,
-                          )
-                        : formatDateTime(message.createdAt, props.timeZone)}
-                    </p>
-                    {message.type === 'VOICE' ? (
-                      <p
-                        data-testid="voice-label"
-                        className="flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        <span aria-hidden="true">🎤</span>
-                        {t(
-                          message.voiceStatus === 'FAILED'
-                            ? 'voice.failed'
-                            : message.voiceStatus === 'PENDING'
-                              ? 'voice.pending'
-                              : 'voice.transcript',
-                        )}
-                      </p>
-                    ) : null}
-                    {message.videoAttachment ? (
-                      <p
-                        data-testid="video-attachment-label"
-                        className="text-xs font-medium"
-                      >
-                        {t('message.videoAttachment')}
-                      </p>
-                    ) : null}
-                    {message.photoAttachment ? (
-                      <p
-                        data-testid="photo-attachment-label"
-                        className="text-xs font-medium"
-                      >
-                        {t('message.photoAttachment')}
-                      </p>
-                    ) : null}
-                    {message.storyReply ? (
-                      <p
-                        data-testid="story-reply-label"
-                        className="flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        <span aria-hidden="true">📷</span>
-                        {t('story.replyLabel')}
-                      </p>
-                    ) : null}
-                    {message.type === 'COMMENT' ? (
-                      <p
-                        data-testid="comment-label"
-                        className="flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        <span aria-hidden="true">💬</span>
-                        {t('comment.label')}
-                      </p>
-                    ) : null}
-                    {/* Customer text is untrusted: plain text only, never HTML. */}
-                    {message.text && isStartCommand(message.text) ? (
-                      <p className="text-muted italic">
-                        {t('message.botStarted')}
-                      </p>
-                    ) : message.text ? (
-                      <p className="break-words whitespace-pre-wrap">
-                        {message.text}
-                      </p>
-                    ) : null}
-                    {offers.map((offer) => (
-                      <ShownOfferCard
-                        key={offer.id}
-                        offerRef={offer.offerRef}
-                        facts={offer.facts}
-                        timeZone={props.timeZone}
-                      />
-                    ))}
-                    {quotes.length > 0 && !cardShowsConfirmedPrice(offers) ? (
-                      <>
-                        {quotes.map((quote) => (
-                          <p
-                            key={quote.id}
-                            className="mt-1 rounded-lg bg-surface p-2 text-sm text-fg"
-                          >
-                            {t('view.quote', {
-                              amount: quote.amount,
-                              currency: quote.currency,
-                            })}
-                            {quote.validUntil
-                              ? ` · ${t('view.validUntil', { date: formatDateTime(quote.validUntil, props.timeZone) })}`
-                              : ''}
-                          </p>
-                        ))}
-                      </>
-                    ) : null}
-                    {message.authorType === 'OPERATOR' ? (
-                      <p
-                        className={`flex items-center gap-1 text-xs ${
-                          failed
-                            ? 'font-semibold text-warning-fg'
-                            : 'text-on-primary-muted'
-                        }`}
-                      >
-                        {failed ? (
-                          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-warning-fg">
-                            <Icon
-                              name="alert"
-                              className="mr-1 inline h-3 w-3"
-                            />
-                            {t(`delivery.${message.deliveryState}`)}
-                          </span>
-                        ) : (
-                          <>
-                            <Icon name="check" className="h-3 w-3" />
-                            {t(`delivery.${message.deliveryState}`)}
-                          </>
-                        )}
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
+            <ConversationTimeline
+              messages={view.messages}
+              shownOffers={view.shownOffers}
+              quotes={view.quotes}
+              now={now}
+              timeZone={props.timeZone}
+            />
           </section>
 
           <div className="shrink-0 border-t border-line bg-surface px-3 py-2">
@@ -1128,15 +969,5 @@ export function ConversationViewPane(props: {
         }}
       />
     </div>
-  );
-}
-
-/** A card that already shows the confirmed price makes the separate quote line redundant. */
-function cardShowsConfirmedPrice(
-  offers: ReadonlyArray<{ offerRef: string; facts: unknown }>,
-): boolean {
-  return offers.some(
-    (offer) =>
-      describeShownOffer(offer.offerRef, offer.facts).price?.confirmed === true,
   );
 }

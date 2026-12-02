@@ -12,7 +12,7 @@ import {
 } from '../../persistence/testing/test-clients.js';
 import { parseSheet } from './csv-reader.js';
 import { suggestMapping } from './field-suggest.js';
-import { mapSheet } from './row-mapper.js';
+import { mapSheet, type MapOptions } from './row-mapper.js';
 import {
   PrismaSheetCatalogStore,
   type SheetCatalogInput,
@@ -64,6 +64,7 @@ function input(
   csv: string,
   uploadedAt: Date,
   freshnessDays = 3,
+  options: MapOptions = {},
 ): SheetCatalogInput {
   const sheet = parseSheet(csv);
   const mapping = suggestMapping(sheet.header);
@@ -71,10 +72,10 @@ function input(
     name: 'Price list',
     sourceFilename: 'prices.csv',
     mapping,
-    options: {},
+    options,
     freshnessDays,
     uploadedAt,
-    result: mapSheet(sheet, mapping),
+    result: mapSheet(sheet, mapping, options),
   };
 }
 
@@ -197,6 +198,32 @@ describe('spreadsheet catalog (ADR 064)', () => {
     expect(await titles('dub%')).toEqual([]);
     expect(await titles('du_ai')).toEqual([]);
     expect(await titles('%%%')).toEqual([]);
+  });
+
+  it('finds a SKU absent from the title and paginates only the best-scoring matches', async () => {
+    const tenantId = await tenant();
+    const csv = [
+      'SKU,Product,Price,Currency',
+      'GOLD-01,Silver Filter,20,USD',
+      'GOLD-02,Blue GOLD-01 Filter,15,USD',
+      'GOLD-03,Blue Camera,10,USD',
+      'GOLD-04,Blue Lamp,25,USD',
+    ].join('\n');
+    await store.replace(
+      tenantId,
+      input(csv, NOW, 3, { pricingBasis: 'PER_UNIT' }),
+    );
+
+    const titles = async (title: string, offset = 0) =>
+      (await store.searchItems(tenantId, { title, limit: 1, offset })).map(
+        (item) => item.title,
+      );
+
+    expect(await titles('gold-01')).toEqual(['Silver Filter']);
+    expect(await titles('blue filter')).toEqual(['Blue GOLD-01 Filter']);
+    expect(await titles('blue filter', 1)).toEqual([]);
+    expect(await titles('blue', 1)).toEqual(['Blue GOLD-01 Filter']);
+    expect(await titles('missing')).toEqual([]);
   });
 
   it('does not quote a stale price list and reports availability unknown', async () => {

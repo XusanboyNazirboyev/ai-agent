@@ -91,6 +91,14 @@ describe('updated Latin <-> legacy Latin folding', () => {
     expect(normalizeForMatching('tosh')).toBe(normalizeForMatching('toş'));
   });
 
+  it('normalizes Unicode even when no letters need transliteration', () => {
+    expect(updatedLatnToLegacy('Cafe\u0301')).toBe('Café');
+    expect(uzCyrlToLatn('Cafe\u0301')).toBe('Café');
+    expect(normalizeForMatching('  ＳＡＬＯＭ\tCafe\u0301 🚲  ')).toBe(
+      'salom café 🚲',
+    );
+  });
+
   it('round-trips Latin through Cyrillic without changing legacy spelling', () => {
     expect(uzCyrlToLatn(uzLatnToCyrl("o'zbekcha shahar"))).toBe(
       "o'zbekcha shahar",

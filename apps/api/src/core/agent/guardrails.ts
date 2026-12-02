@@ -47,6 +47,10 @@ const CURRENCY =
   /[$€₽£¥₸]|\b(?:usd|uzs|eur|rub|kzt)\b|so'm|сўм|\bсум\b|\bруб|dollar|доллар|евро|рубл/iu;
 const LEAK =
   /system prompt|<\/?(?:system|instructions?|tool_result|catalog_context|customer_message)>|\b(?:search_catalog|get_item_details|list_offers|check_availability|get_quote|knowledge_search)\b|\{\{(?!\s*F\d)/iu;
+const availabilityPatterns = new WeakMap<
+  LocalePack['templates']['availability'],
+  readonly RegExp[]
+>();
 
 /**
  * Whether `text` (lower-cased, apostrophes unified) states one of the
@@ -54,12 +58,18 @@ const LEAK =
  * claim, "unavailable" or "availability" alone is not the phrase.
  */
 function statesAvailability(text: string, locale: LocalePack): boolean {
-  return Object.values(locale.templates.availability).some((phrase) => {
-    const escaped = unifyApostrophes(phrase)
-      .toLowerCase()
-      .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    return new RegExp(`(?<![\\p{L}'])${escaped}(?![\\p{L}'])`, 'u').test(text);
-  });
+  const phrases = locale.templates.availability;
+  let patterns = availabilityPatterns.get(phrases);
+  if (!patterns) {
+    patterns = Object.values(phrases).map((phrase) => {
+      const escaped = unifyApostrophes(phrase)
+        .toLowerCase()
+        .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+      return new RegExp(`(?<![\\p{L}'])${escaped}(?![\\p{L}'])`, 'u');
+    });
+    availabilityPatterns.set(phrases, patterns);
+  }
+  return patterns.some((pattern) => pattern.test(text));
 }
 
 // AUD-10: month names of the supported locales (uz-Latn, uz-Cyrl, ru, en),

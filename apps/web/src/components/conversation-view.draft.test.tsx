@@ -1,16 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { ConversationViewPane } from './conversation-view';
 
 const toastMock = vi.fn();
+const formatDateTime = vi.hoisted(() => vi.fn(() => 'date'));
 
 vi.mock('@/i18n', () => ({
   useI18n: () => ({
@@ -40,8 +43,13 @@ vi.mock('@/i18n', () => ({
       if (key === 'app.retry') return 'Retry';
       return key;
     },
-    formatDateTime: () => 'date',
+    formatDateTime,
   }),
+}));
+
+vi.mock('@/lib/inbox-row', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/inbox-row')>()),
+  isSameDay: () => false,
 }));
 
 vi.mock('./app-shell', () => ({
@@ -129,7 +137,7 @@ const conversationB = {
 
 let sendResolve: (value: unknown) => void = () => {};
 
-function renderPane(id: string): void {
+function renderPane(id: string): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -142,6 +150,7 @@ function renderPane(id: string): void {
       />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 function mockApiFor(
@@ -173,6 +182,65 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   sendResolve = () => {};
+});
+
+it('keeps a 500-message timeline stable while typing and updates it when a message changes', async () => {
+  const messages = Array.from({ length: 500 }, (_, index) => ({
+    id: `message-${index}`,
+    authorType: 'OPERATOR',
+    direction: 'OUT',
+    type: 'TEXT',
+    text: `Historical message ${index}`,
+    deliveryState: 'SENT',
+    createdAt: '2000-01-01T08:00:00.000Z',
+  }));
+  const snapshot = {
+    ...conversationA,
+    messages,
+    quotes: [
+      {
+        id: 'quote-referenced',
+        amount: '100',
+        currency: 'UZS',
+        validUntil: null,
+        shownInMessageId: 'message-499',
+      },
+      {
+        id: 'quote-unlinked',
+        amount: '200',
+        currency: 'UZS',
+        validUntil: null,
+        shownInMessageId: null,
+      },
+    ],
+  };
+  mockApiFor({ conversationA: snapshot });
+  const client = renderPane('conv-a');
+  const finalMessage = await screen.findByText('Historical message 499');
+  expect(
+    within(finalMessage.closest('li')!).getByText('view.quote'),
+  ).toBeVisible();
+  expect(screen.getAllByText('view.quote')).toHaveLength(1);
+  expect(formatDateTime.mock.calls.length).toBeGreaterThanOrEqual(500);
+  formatDateTime.mockClear();
+
+  const reply = screen.getByTestId('reply-input');
+  for (const value of ['H', 'He', 'Hey']) {
+    fireEvent.change(reply, { target: { value } });
+  }
+  expect(formatDateTime).not.toHaveBeenCalled();
+
+  act(() => {
+    client.setQueryData(['conversation', 'conv-a'], {
+      ...snapshot,
+      messages: [
+        ...messages.slice(0, -1),
+        { ...messages[499], deliveryState: 'FAILED' },
+      ],
+    });
+  });
+  expect(await screen.findByText('delivery.FAILED')).toBeVisible();
+  expect(reply).toHaveValue('Hey');
 });
 
 describe('ConversationView draft ownership (AUD-11)', () => {

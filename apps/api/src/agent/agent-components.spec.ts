@@ -276,6 +276,28 @@ describe('facts and guardrail', () => {
     expect(check(draft, EN).violations).toContain('UNSOURCED_AVAILABILITY');
   });
 
+  it('uses the configured whole availability phrases as literals', () => {
+    const custom = {
+      ...EN,
+      templates: {
+        ...EN.templates,
+        availability: {
+          ...EN.templates.availability,
+          AVAILABLE: 'Seats (open+)',
+        },
+      },
+    };
+    expect(titleHardFact('Evening places available', EN)).toBe(
+      'UNSOURCED_AVAILABILITY',
+    );
+    expect(titleHardFact('Evening places available', custom)).toBeNull();
+    expect(titleHardFact('Evening seats (open+)', custom)).toBe(
+      'UNSOURCED_AVAILABILITY',
+    );
+    expect(titleHardFact('Evening overseats (open+)', custom)).toBeNull();
+    expect(titleHardFact('Evening seats open', custom)).toBeNull();
+  });
+
   // AUD-10 (main path): a title fact is rendered as written, so a title that
   // states a price or availability is blocked like model text that does.
   it.each([

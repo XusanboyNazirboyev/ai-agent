@@ -11,6 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InboxEventRecordSchema } from '@agentcore/shared';
 import type { AppEnvironment } from '../config/environment.js';
+import { runWithTenant } from '../persistence/tenant-context.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 import { InboxEventBus } from './inbox-event-bus.js';
 import { InboxEventsService, parseEventId } from './inbox-events.service.js';
@@ -135,6 +136,7 @@ export class EventsController implements BeforeApplicationShutdown {
     let cursor = resume ?? (await this.events.latestId(principal.tenantId));
     if (closed) return;
     let busy = false;
+    let again = false;
 
     const flushPending = (): void => {
       if (closed || blocked) return;
@@ -191,51 +193,58 @@ export class EventsController implements BeforeApplicationShutdown {
     };
     send('retry: 3000\n\n');
 
+    const readEvents = async (): Promise<void> => {
+      if (!(await validateSession()) || closed) return;
+      const { events, gap } = await this.events.after(
+        principal.tenantId,
+        cursor,
+      );
+      if (closed || (!gap && events.length === 0)) return;
+      // The session can be revoked while the database read is in flight.
+      if (!(await validateSession())) return;
+      if (gap) send(`event: resync\ndata: {}\n\n`);
+      for (const event of events) {
+        if (closed) break;
+        const parsed = InboxEventRecordSchema.safeParse(event);
+        if (!parsed.success) {
+          // Unknown or malformed persisted events must not reach the
+          // browser. Advance the cursor and force a REST resync so one
+          // poison row cannot block every later event on this stream.
+          const invalidId = parseEventId(event.id);
+          if (invalidId !== undefined) {
+            send(`id: ${invalidId}\nevent: resync\ndata: {}\n\n`);
+            cursor = invalidId;
+          } else {
+            send('event: resync\ndata: {}\n\n');
+          }
+          continue;
+        }
+        const { id, type, ...ids } = parsed.data;
+        send(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(ids)}\n\n`);
+        cursor = BigInt(id);
+      }
+    };
     const poll = async (): Promise<void> => {
       if (closed || busy) return;
       busy = true;
       try {
-        if (!(await validateSession())) return;
-        const { events, gap } = await this.events.after(
-          principal.tenantId,
-          cursor,
-        );
-        if (closed) return;
-        if (!(await validateSession())) return;
-        if (gap) send(`event: resync\ndata: {}\n\n`);
-        for (const event of events) {
-          if (closed) break;
-          const parsed = InboxEventRecordSchema.safeParse(event);
-          if (!parsed.success) {
-            // Unknown or malformed persisted events must not reach the
-            // browser. Advance the cursor and force a REST resync so one
-            // poison row cannot block every later event on this stream.
-            const invalidId = parseEventId(event.id);
-            if (invalidId !== undefined) {
-              send(`id: ${invalidId}\nevent: resync\ndata: {}\n\n`);
-              cursor = invalidId;
-            } else {
-              send('event: resync\ndata: {}\n\n');
-            }
-            continue;
-          }
-          const { id, type, ...ids } = parsed.data;
-          send(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(ids)}\n\n`);
-          cursor = BigInt(id);
-        }
+        // The shared bus runs outside the request's tenant context.
+        await runWithTenant(principal.tenantId, readEvents);
       } catch {
         // Failed event reads are retried on the next tick.
       } finally {
         busy = false;
+        if (again) {
+          again = false;
+          void poll();
+        }
       }
     };
     // The bus wakes this stream when its tenant has new events; the stream
     // always reads the events themselves from its own cursor in the database.
-    let again = false;
     const wake = (): void => {
       if (busy) again = true;
-      else
-        void poll().then(() => (again ? ((again = false), poll()) : undefined));
+      else void poll();
     };
     const off = await this.bus.subscribe(principal.tenantId, wake);
     if (closed) {
@@ -249,9 +258,7 @@ export class EventsController implements BeforeApplicationShutdown {
     const maxMs = this.config.get('INBOX_STREAM_MAX_MS', { infer: true });
     timers.push(
       setTimeout(
-        () => {
-          if (!closed) response.end();
-        },
+        terminate,
         maxMs + Math.floor(Math.random() * Math.min(maxMs / 10, 30_000)),
       ),
     );

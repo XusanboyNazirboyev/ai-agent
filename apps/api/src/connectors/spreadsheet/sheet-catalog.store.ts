@@ -175,6 +175,10 @@ export class PrismaSheetCatalogStore implements SheetCatalogReader {
       attributes: Record<string, unknown>;
     };
     const where = Prisma.join(conditions, ' AND ');
+    const skuMatch = Prisma.sql`lower(attributes ->> 'sku') = ${normalizeTitle(query.title ?? '')}`;
+    const titleMatches = words.map(
+      (word) => Prisma.sql`normalized_title LIKE ${`%${word}%`}`,
+    );
     const rows =
       words.length === 0
         ? await this.prisma.$queryRaw<Row[]>(Prisma.sql`
@@ -191,20 +195,22 @@ export class PrismaSheetCatalogStore implements SheetCatalogReader {
                 ${Prisma.join(
                   [
                     // An exact SKU outranks any number of title-word matches.
-                    Prisma.sql`(CASE WHEN lower(attributes ->> 'sku') = ${normalizeTitle(query.title ?? '')} THEN ${MAX_SEARCH_WORDS + 1} ELSE 0 END)`,
-                    ...words.map(
-                      (word) =>
-                        Prisma.sql`(CASE WHEN normalized_title LIKE ${`%${word}%`} THEN 1 ELSE 0 END)`,
+                    Prisma.sql`(CASE WHEN ${skuMatch} THEN ${MAX_SEARCH_WORDS + 1} ELSE 0 END)`,
+                    ...titleMatches.map(
+                      (match) =>
+                        Prisma.sql`(CASE WHEN ${match} THEN 1 ELSE 0 END)`,
                     ),
                   ],
                   ' + ',
                 )} AS score
               FROM sheet_catalog_items
+              -- Exclude zero-score rows before materializing the ranking.
               WHERE ${where}
+                AND (${Prisma.join([skuMatch, ...titleMatches], ' OR ')})
             )
             SELECT key, title, item_type, attributes
             FROM scored
-            WHERE score > 0 AND score = (SELECT max(score) FROM scored)
+            WHERE score = (SELECT max(score) FROM scored)
             ORDER BY title ASC, key ASC
             LIMIT ${query.limit} OFFSET ${query.offset}`);
     return rows.map((row) => ({
