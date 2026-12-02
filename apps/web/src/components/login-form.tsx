@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { announceSessionChange } from '@/lib/session-sync';
+import { rememberSlot } from '@/lib/session-slot';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -31,6 +31,7 @@ interface SignInAnswer {
   /** Signed in without a second factor; offer it (owner 2026-12-01). */
   mfaSuggested?: boolean;
   challenge?: string;
+  slot?: number;
 }
 
 /**
@@ -54,7 +55,6 @@ export function LoginForm(): ReactNode {
   function finish(opened: Panel): void {
     // Another person may have used this browser: nothing of theirs stays.
     queryClient.clear();
-    announceSessionChange();
     router.replace(opened === 'console' ? '/console' : '/today');
   }
 
@@ -81,6 +81,7 @@ export function LoginForm(): ReactNode {
         return;
       }
       setPanel(result.panel);
+      if (result.panel === 'app') rememberSlot(result.slot);
       if (result.challenge && result.mfaRequired) {
         setChallenge(result.challenge);
         setStep('code');
@@ -99,7 +100,6 @@ export function LoginForm(): ReactNode {
       }
       if (result.mfaSuggested) {
         queryClient.clear();
-        announceSessionChange();
         setStep('suggest');
         return;
       }
@@ -121,7 +121,13 @@ export function LoginForm(): ReactNode {
           method: 'POST',
           body,
         });
-      else await api('/api/v1/auth/login/mfa', { method: 'POST', body });
+      else {
+        const done = await api<{ slot?: number }>('/api/v1/auth/login/mfa', {
+          method: 'POST',
+          body,
+        });
+        rememberSlot(done?.slot);
+      }
       finish(panel);
     });
 

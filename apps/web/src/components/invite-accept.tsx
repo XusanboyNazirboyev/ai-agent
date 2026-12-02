@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
-import { announceSessionChange } from '@/lib/session-sync';
+import { rememberSlot } from '@/lib/session-slot';
 import { api, ApiError, errorKey, platformApi } from '@/lib/api';
 import type { InvitePreview } from '@/lib/types';
 import { AuthCard } from './auth-card';
@@ -65,11 +65,13 @@ export function InviteAccept(props: { kind: Kind }): ReactNode {
     try {
       if (props.kind === 'platform')
         await platformApi(path, { method: 'POST', body });
-      else await api(path, { method: 'POST', body });
+      else
+        rememberSlot(
+          (await api<{ slot?: number }>(path, { method: 'POST', body }))?.slot,
+        );
       setPassword('');
       setRepeat('');
       queryClient.clear();
-      announceSessionChange();
       router.replace(props.kind === 'platform' ? '/login' : '/today');
     } catch (failure) {
       setError(errorKey(failure));

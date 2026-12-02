@@ -332,6 +332,7 @@
   "connection.reconnecting": "Qayta ulanmoqda…",
   "connection.polling": "Aloqa yo‘q, vaqti-vaqti bilan yangilanmoqda",
   "notify.newHandover": "Suhbatga operator kerak",
+  "errors.TOO_MANY_ACCOUNTS": "Bu brauzerda 5 ta akkaunt ochiq. Yangisiga kirish uchun avval bittasidan chiqing.",
   "errors.UNAUTHENTICATED": "Qaytadan kiring.",
   "errors.INVALID_CREDENTIALS": "Pochta yoki parol noto‘g‘ri.",
   "errors.LOCKED": "Hisob vaqtincha bloklangan. Keyinroq urinib ko‘ring.",

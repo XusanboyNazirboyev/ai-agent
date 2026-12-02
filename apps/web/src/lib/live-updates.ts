@@ -1,5 +1,6 @@
 'use client';
 
+import { currentSlot } from './session-slot';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -125,7 +126,7 @@ export function useLiveUpdates(
 
     const open = (): void => {
       if (disposed) return;
-      source = new EventSource('/api/v1/events');
+      source = new EventSource(`/api/v1/events?slot=${currentSlot()}`);
       source.onopen = (): void => {
         if (poll) clearInterval(poll);
         poll = undefined;

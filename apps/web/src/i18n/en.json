@@ -332,6 +332,7 @@
   "connection.reconnecting": "Reconnecting…",
   "connection.polling": "Offline, refreshing periodically",
   "notify.newHandover": "A conversation needs an operator",
+  "errors.TOO_MANY_ACCOUNTS": "Five accounts are already open in this browser. Sign out of one to sign in to another.",
   "errors.UNAUTHENTICATED": "Please sign in again.",
   "errors.INVALID_CREDENTIALS": "Invalid email or password.",
   "errors.LOCKED": "This account is temporarily locked. Try again later.",

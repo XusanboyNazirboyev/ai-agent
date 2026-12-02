@@ -332,6 +332,7 @@
   "connection.reconnecting": "Переподключение…",
   "connection.polling": "Нет связи, обновляем периодически",
   "notify.newHandover": "Диалогу нужен оператор",
+  "errors.TOO_MANY_ACCOUNTS": "В этом браузере уже открыто 5 аккаунтов. Чтобы войти в новый, сначала выйдите из одного.",
   "errors.UNAUTHENTICATED": "Войдите снова.",
   "errors.INVALID_CREDENTIALS": "Неверная почта или пароль.",
   "errors.LOCKED": "Учётная запись временно заблокирована. Попробуйте позже.",

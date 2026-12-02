@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { currentSlot } from './session-slot';
 
 function filenameFromDisposition(
   value: string | null,
@@ -19,7 +20,7 @@ export async function downloadCsv(
       method: 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { accept: 'text/csv' },
+      headers: { accept: 'text/csv', 'x-session-slot': String(currentSlot()) },
     });
   } catch {
     throw new ApiError(0, 'NETWORK');

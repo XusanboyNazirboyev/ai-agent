@@ -21,6 +21,8 @@ describe('api helpers and the two CSRF cookies (ADR 047 §1)', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    sessionStorage.clear();
+    localStorage.clear();
     clearCookies();
   });
 
@@ -39,6 +41,19 @@ describe('api helpers and the two CSRF cookies (ADR 047 §1)', () => {
   it('platform calls echo only the platform CSRF cookie on writes', async () => {
     await platformApi('/api/v1/platform/plans', { method: 'POST', body: {} });
     expect(sentHeaders()['x-csrf-token']).toBe('platform-csrf');
+  });
+
+  it('tenant calls name the tab slot and echo that slot CSRF cookie', async () => {
+    sessionStorage.setItem('ac_slot', '2');
+    document.cookie = 'ac_csrf_2=slot2-csrf; path=/';
+    await api('/api/v1/team/invites', { method: 'POST', body: {} });
+    expect(sentHeaders()['x-session-slot']).toBe('2');
+    expect(sentHeaders()['x-csrf-token']).toBe('slot2-csrf');
+  });
+
+  it('platform calls send no slot', async () => {
+    await platformApi('/api/v1/platform/tenants');
+    expect(sentHeaders()['x-session-slot']).toBeUndefined();
   });
 
   it('reads send no CSRF header', async () => {

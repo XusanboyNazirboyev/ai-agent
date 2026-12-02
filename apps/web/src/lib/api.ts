@@ -1,5 +1,7 @@
 import en from '@/i18n/en.json';
 
+import { csrfCookieFor, currentSlot } from './session-slot';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -11,8 +13,6 @@ export class ApiError extends Error {
   }
 }
 
-/** The tenant session's CSRF cookie (ADR 020). */
-export const TENANT_CSRF_COOKIE = 'ac_csrf';
 /** The platform console's CSRF cookie (ADR 047 §1); never the tenant one. */
 export const PLATFORM_CSRF_COOKIE = 'ac_platform_csrf';
 
@@ -49,8 +49,11 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     headers['content-type'] = options.contentType ?? 'text/plain';
   else if (options.body !== undefined)
     headers['content-type'] = 'application/json';
+  // Tenant calls name this tab's account slot; the console has one session.
+  const slot = currentSlot();
+  if (!options.csrfCookie) headers['x-session-slot'] = String(slot);
   if (method !== 'GET') {
-    const csrf = readCookie(options.csrfCookie ?? TENANT_CSRF_COOKIE);
+    const csrf = readCookie(options.csrfCookie ?? csrfCookieFor(slot));
     if (csrf) headers['x-csrf-token'] = csrf;
   }
   if (options.command) headers['idempotency-key'] = crypto.randomUUID();

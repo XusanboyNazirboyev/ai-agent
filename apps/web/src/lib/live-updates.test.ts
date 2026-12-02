@@ -116,7 +116,7 @@ describe('useLiveUpdates with a bad event (AUD-12)', () => {
     readyState = 1;
     onopen: (() => void) | null = null;
     onerror: (() => void) | null = null;
-    constructor() {
+    constructor(readonly url: string) {
       FakeEventSource.last = this;
     }
     addEventListener(type: string, listener: (m: MessageEvent) => void): void {
@@ -139,6 +139,7 @@ describe('useLiveUpdates with a bad event (AUD-12)', () => {
         createElement(QueryClientProvider, { client }, children),
     });
     const stream = FakeEventSource.last!;
+    expect(stream.url).toBe('/api/v1/events?slot=0');
     const refetchedAll = (): boolean =>
       invalidate.mock.calls.some(
         ([filters]) =>

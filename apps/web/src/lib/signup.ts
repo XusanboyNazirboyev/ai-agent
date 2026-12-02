@@ -32,7 +32,7 @@ export type SignupStatus =
   | { status: 'PENDING' }
   | { status: 'EXPIRED' }
   | { status: 'REFUSED'; reason?: string | null }
-  | { status: 'CONFIRMED'; signedIn?: boolean };
+  | { status: 'CONFIRMED'; signedIn?: boolean; slot?: number };
 
 /** The plan code from `?plan=`, only when it looks like a code. */
 export function planFromSearch(search: string): string | undefined {

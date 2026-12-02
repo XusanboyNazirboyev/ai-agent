@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
-import { announceSessionChange } from '@/lib/session-sync';
+import { rememberSlot } from '@/lib/session-slot';
 import { api, errorKey } from '@/lib/api';
 import type { PublicPlans } from '@/lib/public-site';
 import {
@@ -121,9 +121,9 @@ export function SignupPage(): ReactNode {
     return (
       <ConfirmStep
         created={created}
-        onSignedIn={() => {
+        onSignedIn={(slot) => {
+          rememberSlot(slot);
           queryClient.clear();
-          announceSessionChange();
           router.replace('/today?welcome=1');
         }}
         onRestart={() => {
@@ -261,7 +261,7 @@ export function SignupPage(): ReactNode {
 /** Step 2: open the bot, share the phone, and wait here until it is confirmed. */
 export function ConfirmStep(props: {
   created: SignupCreated;
-  onSignedIn: () => void;
+  onSignedIn: (slot?: number) => void;
   onRestart: () => void;
 }): ReactNode {
   const { t } = useI18n();
@@ -286,7 +286,8 @@ export function ConfirmStep(props: {
         if (stopped) return;
         setPollError(false);
         const action = pollAction(status);
-        if (action === 'welcome') onSignedIn();
+        if (action === 'welcome')
+          onSignedIn(status.status === 'CONFIRMED' ? status.slot : undefined);
         else if (action !== 'wait') setState(action);
       } catch {
         if (!stopped) setPollError(true);
