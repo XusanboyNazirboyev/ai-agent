@@ -36,6 +36,6 @@ import { LlmUsageStore } from './llm-usage.store.js';
         createLlmProvider(llmEnvironment(config)),
     },
   ],
-  exports: [AgentConversationService, LlmBudgetLedger],
+  exports: [AgentConversationService, LlmBudgetLedger, LLM_PROVIDER],
 })
 export class AgentModule {}

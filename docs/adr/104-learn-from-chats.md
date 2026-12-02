@@ -37,6 +37,21 @@ Table `faq_suggestions` (migration 20261209090000, RLS like other tenant tables)
 ## Steps
 1. Schema, `FaqWriter`, suggestions endpoints with tests (done).
 2. Extraction service: LLM clustering, hard-fact blanking, dedupe, 90-day cleanup.
-3. Instagram/Facebook importer after consent; connect flow.
+3. Instagram/Facebook importer after consent; connect flow (done, see below).
 4. Weekly job over local conversations and the tenant switch.
 5. Web UI (Knowledge page, consent dialog, i18n uz/ru/en, What's new).
+
+## Step 3: importer (implemented 2026-12-02)
+- Code: `apps/api/src/learning/` (scanner, BullMQ queue `agentcore-chat-learning`, consent/status in `tenant.config.learning`: `consentAt`, `consentBy`, `scans[channelAccountId]` = status, counts, error code), Graph reads `listConversations` / `conversationMessages` in `instagram-graph.ts`, endpoints `POST /api/v1/knowledge/suggestions/scan` and `GET .../scan-status`.
+- Consent: `POST scan` with `confirmProviderMayReadText: true` stores consent once (audited `knowledge.learning_consent_granted`); later scans omit it. Without consent the endpoint answers 403 `CONSENT_REQUIRED` and nothing is read. After consent, a successful Instagram/Facebook connect enqueues the scan itself (`onConnected`).
+- Gate before any read: consent AND (LLM provider in `LLM_TRUSTED_PROVIDERS`, or test account, or `LLM_ALLOW_REAL_CUSTOMER_DATA`); otherwise the scan records `DATA_PROTECTION`.
+- Limits: 200 most recent conversations, 20 messages each; the LLM runs on the cheap tier through `tenantStructured` (tenant ledger and budget). Re-scan merges evidence (`evidence_count +=`); APPROVED and DISMISSED questions are skipped.
+- Verified in the docs (read 2026-12-02): `GET /<IG_ID|me>/conversations?platform=instagram` (graph.instagram.com, Instagram User token, `instagram_business_basic` + `instagram_business_manage_messages`); `GET /<PAGE_ID>/conversations?platform=messenger` (Page token); `GET /<CONVERSATION_ID>?fields=messages` returns message `id` + `created_time`; `GET /<MESSAGE_ID>?fields=id,created_time,from,to,message`; details only for the 20 most recent, older ones answer a "message deleted" error.
+- Unverified (not on those pages): `paging.next` for these endpoints (followed only on the same host; Graph API convention); the error code of the "deleted" answer (any `rejected` error skips that message, token/permission/rate/temporary errors fail the scan, retryable ones are retried by BullMQ); ordering of the message list (code sorts by `created_time` and keeps the last 20); rate limits (one request per message, up to ~4,200 calls per scan); whether a Unified-login system-user token may read conversations (that credential is refused with `UNSUPPORTED_CREDENTIAL`); Messenger token permissions list (`pages_messaging` etc.) beyond what the page states.
+- Shortcut: status is a read-modify-write of the tenant JSON without a lock.
+
+### Step 3 review notes (2026-12-02)
+
+- Unified-login tokens (every "Continue with Instagram" connection) read from `graph.facebook.com/{ig-user-id}/conversations`, as Meta's "Migrate to the Instagram API with Unified Login" table states (read 2026-12-02); `platform=instagram` on that host is unverified until a live staging scan.
+- Module split: `ChatLearningModule` (consent, requests, status, queue producer) is imported by WebInbox and must not import the agent; `ChatLearningWorkerModule` (scanner + BullMQ worker) imports AgentModule and is registered in AppModule. The first wiring closed a cycle (WebInbox -> learning -> Agent -> Actions -> Handover -> WebInbox) that only `app.startup.integration.spec.ts` caught.
+

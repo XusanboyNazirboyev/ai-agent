@@ -16,6 +16,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ChatLearningService } from '../learning/chat-learning.service.js';
 import { z } from 'zod';
 import {
   readInstagramCredential,
@@ -166,6 +167,7 @@ export class InstagramConnectController {
     private readonly ledger: OAuthStateLedger,
     // Optional only so specs can build it by hand; Nest always provides it.
     @Optional() privileged?: PrivilegedDatabase,
+    @Optional() private readonly learning?: ChatLearningService,
   ) {
     this.crossTenant = privileged?.db ?? prisma;
   }
@@ -462,6 +464,8 @@ export class InstagramConnectController {
         return this.save(who, me, token, via, true);
       throw error;
     }
+    // ADR 104: with consent already given, the chat scan starts by itself.
+    await this.learning?.onConnected(who.tenantId, id);
     return this.summary(who.tenantId, id);
   }
 

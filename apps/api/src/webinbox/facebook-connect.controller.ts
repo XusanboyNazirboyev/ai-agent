@@ -15,6 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ChatLearningService } from '../learning/chat-learning.service.js';
 import { z } from 'zod';
 import { FacebookOAuthClient } from '../channels/facebook/facebook-oauth.js';
 import {
@@ -136,6 +137,7 @@ export class FacebookConnectController {
     private readonly ledger: OAuthStateLedger,
     // Optional only so specs can build it by hand; Nest always provides it.
     @Optional() privileged?: PrivilegedDatabase,
+    @Optional() private readonly learning?: ChatLearningService,
   ) {
     this.crossTenant = privileged?.db ?? prisma;
   }
@@ -371,6 +373,8 @@ export class FacebookConnectController {
       if ((error as { code?: unknown } | null)?.code !== 'P2002') throw error;
       id = await write(await find());
     }
+    // ADR 104: with consent already given, the chat scan starts by itself.
+    await this.learning?.onConnected(who.tenantId, id);
     return this.summary(who.tenantId, id);
   }
 

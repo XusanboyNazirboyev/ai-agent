@@ -11,6 +11,7 @@ import { AmocrmController } from './amocrm.controller.js';
 import { CrmStageSyncController } from './crm-stage-sync.controller.js';
 import { ConnectorsModule } from '../connectors/connectors.module.js';
 import { ConnectorRolesController } from './connector-roles.controller.js';
+import { ChatLearningModule } from '../learning/chat-learning.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { TelegramManagement } from '../channels/telegram/telegram-management.js';
 import { InstagramGraphClient } from '../channels/instagram/instagram-graph.js';
@@ -84,6 +85,7 @@ import { MetaSentLedger } from '../channels/meta/meta-sent-ledger.js';
     PersistenceModule,
     ConnectorsModule,
     KnowledgeModule,
+    ChatLearningModule,
     SecretsModule,
     AccessModule,
     TeamModule,

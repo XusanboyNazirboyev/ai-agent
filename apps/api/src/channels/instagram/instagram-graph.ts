@@ -88,6 +88,20 @@ export function classifyInstagramError(
   return 'rejected';
 }
 
+/** One connected account to read history from (ADR 104). */
+export interface ConversationsTarget {
+  readonly platform: 'instagram' | 'messenger';
+  /** IG user id, or Facebook Page id. */
+  readonly accountId: string;
+  readonly token: string;
+  /**
+   * A Unified-login token: Instagram reads go to graph.facebook.com (Meta's
+   * "Migrate to the Instagram API with Unified Login": List conversations
+   * `GET graph.facebook.com/{ig-user-id}/conversations`, read 2026-12-02).
+   */
+  readonly unified?: boolean;
+}
+
 export type InstagramFetch = typeof fetch;
 export const INSTAGRAM_FETCH = Symbol('INSTAGRAM_FETCH');
 
@@ -392,6 +406,115 @@ export class InstagramGraphClient {
         message: { text },
       },
     );
+  }
+
+  /**
+   * ADR 104: reads one account's conversations (Conversations API, read
+   * 2026-12-02): `GET /<ID>/conversations?platform=instagram|messenger` returns
+   * `data[].id`. Instagram uses graph.instagram.com with an Instagram User
+   * token; Messenger uses graph.facebook.com with the Page token. Paging
+   * (`paging.next`) is NOT described on those pages (Graph API convention,
+   * unverified); only a next URL on the same host is followed.
+   */
+  async listConversations(
+    target: ConversationsTarget,
+    nextUrl?: string,
+  ): Promise<{ readonly ids: string[]; readonly next?: string }> {
+    const base = this.conversationsBase(target);
+    let url: URL;
+    if (nextUrl) {
+      url = new URL(nextUrl);
+      if (url.origin !== new URL(base).origin)
+        throw new InstagramApiError('rejected', null, 200);
+    } else {
+      url = new URL(
+        `${base}/${requireId(target.accountId, 'account id')}/conversations`,
+      );
+      url.searchParams.set('platform', target.platform);
+      url.searchParams.set('access_token', target.token);
+    }
+    const body = (await this.call(url.toString(), {
+      method: 'GET',
+      redirect: 'error',
+    })) as {
+      data?: { id?: unknown }[];
+      paging?: { next?: unknown };
+    } | null;
+    const ids = (body?.data ?? [])
+      .map((row) => row.id)
+      .filter((id): id is string => typeof id === 'string');
+    const next =
+      typeof body?.paging?.next === 'string' ? body.paging.next : undefined;
+    return { ids, ...(next ? { next } : {}) };
+  }
+
+  private conversationsBase(target: ConversationsTarget): string {
+    return target.platform === 'instagram' && !target.unified
+      ? this.base
+      : this.facebookBase;
+  }
+
+  /**
+   * ADR 104: the text messages of one conversation, oldest first. Only the
+   * 20 most recent have details; an older one answers "deleted" (an error of
+   * unknown code, so any `rejected` error skips that message). `from.id`
+   * equal to the account id means staff. Non-text messages are skipped.
+   */
+  async conversationMessages(
+    target: ConversationsTarget,
+    conversationId: string,
+  ): Promise<{ from: 'customer' | 'staff'; text: string }[]> {
+    const base = this.conversationsBase(target);
+    const list = new URL(
+      `${base}/${requireId(conversationId, 'conversation id')}`,
+    );
+    list.searchParams.set('fields', 'messages');
+    list.searchParams.set('access_token', target.token);
+    const body = (await this.call(list.toString(), {
+      method: 'GET',
+      redirect: 'error',
+    })) as {
+      messages?: { data?: { id?: unknown; created_time?: unknown }[] };
+    } | null;
+    const time = (value: unknown): number => {
+      const n = typeof value === 'number' ? value : Number(value);
+      return Number.isFinite(n) ? n : Date.parse(String(value)) / 1000 || 0;
+    };
+    const ids = (body?.messages?.data ?? [])
+      .filter(
+        (m): m is { id: string; created_time?: unknown } =>
+          typeof m.id === 'string',
+      )
+      .sort((a, b) => time(a.created_time) - time(b.created_time))
+      .slice(-20);
+    const out: { from: 'customer' | 'staff'; text: string }[] = [];
+    for (const { id } of ids) {
+      const url = new URL(`${base}/${requireId(id, 'message id')}`);
+      url.searchParams.set('fields', 'id,created_time,from,to,message');
+      url.searchParams.set('access_token', target.token);
+      let message: {
+        from?: { id?: unknown };
+        message?: unknown;
+      } | null;
+      try {
+        message = (await this.call(url.toString(), {
+          method: 'GET',
+          redirect: 'error',
+        })) as typeof message;
+      } catch (error) {
+        if (error instanceof InstagramApiError && error.kind === 'rejected')
+          continue;
+        throw error;
+      }
+      const text = typeof message?.message === 'string' ? message.message : '';
+      const fromId = message?.from?.id;
+      if (!text.trim() || typeof fromId !== 'string') continue;
+      out.push({
+        from: fromId === target.accountId ? 'staff' : 'customer',
+        text,
+      });
+    }
+    return out;
   }
 
   /** Unified login: sends one text as the account on graph.facebook.com. */

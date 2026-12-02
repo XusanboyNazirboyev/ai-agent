@@ -20,6 +20,11 @@ import {
 import { z } from 'zod';
 import type { FaqSuggestion } from '../generated/prisma/client.js';
 import { questionKey } from '../core/knowledge/question-key.js';
+import {
+  ChatLearningService,
+  LearningConsentRequiredError,
+} from '../learning/chat-learning.service.js';
+import type { ScanRecord } from '../learning/learning-state.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import {
   FAQ_ANSWER_MAX,
@@ -43,6 +48,11 @@ const Edit = z
     language: z.enum(['uz', 'ru', 'en']),
   })
   .partial();
+// Consent is given once (confirm true), later re-scans omit it.
+const Scan = z.object({
+  channelAccountId: z.string().uuid(),
+  confirmProviderMayReadText: z.boolean().optional(),
+});
 const Status = z.enum(['PENDING', 'APPROVED', 'DISMISSED']).default('PENDING');
 
 export interface SuggestionItem {
@@ -73,6 +83,7 @@ export class KnowledgeSuggestionsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly writer: FaqWriter,
+    private readonly learning: ChatLearningService,
   ) {}
 
   private principal(
@@ -141,6 +152,45 @@ export class KnowledgeSuggestionsController {
         createdAt: row.createdAt,
       })),
     };
+  }
+
+  /** ADR 104: owner consent (once) and a scan of the account's recent chats. */
+  @Post('scan')
+  @HttpCode(202)
+  async scan(
+    @Req() request: InboxRequest,
+    @Body() body: unknown,
+  ): Promise<{ queued: true }> {
+    const principal = this.principal(request);
+    const parsed = Scan.safeParse(body);
+    if (!parsed.success)
+      throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
+    if (parsed.data.confirmProviderMayReadText === true)
+      await this.learning.grantConsent(
+        principal.tenantId,
+        principal.operatorId,
+      );
+    try {
+      await this.learning.request(
+        principal.tenantId,
+        parsed.data.channelAccountId,
+      );
+    } catch (error) {
+      if (error instanceof LearningConsentRequiredError)
+        throw err(ForbiddenException, 'CONSENT_REQUIRED', 'errors.forbidden');
+      if ((error as Error).message === 'NOT_FOUND')
+        throw err(NotFoundException, 'NOT_FOUND', 'errors.notFound');
+      throw error;
+    }
+    return { queued: true };
+  }
+
+  @Get('scan-status')
+  async scanStatus(@Req() request: InboxRequest): Promise<{
+    consentAt: string | null;
+    scans: Record<string, ScanRecord>;
+  }> {
+    return this.learning.status(this.principal(request).tenantId);
   }
 
   @Patch(':id')

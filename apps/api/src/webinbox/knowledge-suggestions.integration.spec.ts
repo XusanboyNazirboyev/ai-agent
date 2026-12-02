@@ -27,6 +27,7 @@ const controller = tenantScoped(
   new KnowledgeSuggestionsController(
     prisma,
     new FaqWriter(prisma, knowledge, embedder),
+    {} as never,
   ),
 );
 afterAll(async () => {
