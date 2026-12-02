@@ -47,10 +47,11 @@ export const GENERAL_PACK: DomainPack = DomainPackSchema.parse({
       requiredFor: ['search'],
       searchFilter: { kind: 'title' },
       questions: {
-        'uz-Latn': 'Qaysi mahsulot yoki xizmat sizni qiziqtiradi?',
-        'uz-Cyrl': 'Қайси маҳсулот ёки хизмат сизни қизиқтиради?',
-        ru: 'Какой товар или услуга вас интересует?',
-        en: 'Which product or service are you interested in?',
+        // Owner 2026-12-02: an open question, the same as the greeting's.
+        'uz-Latn': 'Sizga qanday yordam bera olaman?',
+        'uz-Cyrl': 'Сизга қандай ёрдам бера оламан?',
+        ru: 'Чем могу помочь?',
+        en: 'How can I help you?',
       },
       retryHint: {
         'uz-Latn': 'Iltimos, kerakli mahsulot yoki xizmat nomini yozing.',

@@ -1397,7 +1397,11 @@ export async function runAgentTurn(
       // The bare question: the small model copied the hint word for word.
       ask: missing.questions[localeId] ?? question,
     });
-    return finish(worded ?? `${prefix}${question}`.trim(), 'ASKED_SLOT', {
+    // A greeting that already asks the question is not followed by it again.
+    const fallback = prefix.includes(question)
+      ? prefix
+      : `${prefix}${question}`;
+    return finish(worded ?? fallback.trim(), 'ASKED_SLOT', {
       askedSlot: missing.key,
     });
   }
