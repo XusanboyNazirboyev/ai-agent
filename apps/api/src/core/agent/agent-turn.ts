@@ -1182,37 +1182,51 @@ export async function runAgentTurn(
     });
   }
 
+  // ADR 060: no catalog tool but a knowledge tool: the business is described
+  // by its knowledge texts, not by a catalog.
+  const knowledgeOnly =
+    !schedulingTurn &&
+    tools !== undefined &&
+    !tools.available().includes('search_catalog') &&
+    tools.available().includes('knowledge_search');
   // ADR 041: "what can you do", small talk and mild frustration are answered
   // by code (no facts), followed by the next missing question. The customer
   // is talking, so these turns are progress and never count toward STUCK.
   // Frustration a second time in a row goes to a person.
+  const talkReply = async (
+    kind: 'capabilities' | 'small_talk' | 'frustration',
+  ): Promise<AgentTurnResult> => {
+    const lead =
+      kind === 'capabilities'
+        ? (pack.capabilities[localeId] ?? locale().templates.capabilities)
+        : kind === 'small_talk'
+          ? locale().templates.smallTalk
+          : locale().templates.frustration;
+    const next = firstMissing(pack, slots, 'search');
+    const tail = next?.questions[localeId] ?? locale().templates.anythingElse;
+    const worded = await conversationalReply({
+      kind,
+      // Small talk answers the message itself; the template is only a
+      // fallback, never something to convey.
+      convey: kind === 'small_talk' ? '' : lead,
+      ask: tail,
+    });
+    return finish(worded ?? `${lead} ${tail}`.trim(), 'ANSWERED', {
+      askedSlot: kind === 'frustration' ? FRUSTRATION_MARK : next?.key,
+    });
+  };
   if (
     switchedFor !== 'repeat' &&
-    (intent === 'capabilities' ||
+    // Owner 2026-12-02: without a catalog, "what can you do / offer" is
+    // answered from the knowledge texts first (below).
+    ((intent === 'capabilities' && !knowledgeOnly) ||
       intent === 'small_talk' ||
       intent === 'frustration')
   ) {
     const previous = input.progress?.priorTurns.at(-1);
     if (intent === 'frustration' && previous?.askedSlot === FRUSTRATION_MARK)
       return handover('COMPLAINT');
-    const lead =
-      intent === 'capabilities'
-        ? (pack.capabilities[localeId] ?? locale().templates.capabilities)
-        : intent === 'small_talk'
-          ? locale().templates.smallTalk
-          : locale().templates.frustration;
-    const next = firstMissing(pack, slots, 'search');
-    const tail = next?.questions[localeId] ?? locale().templates.anythingElse;
-    const worded = await conversationalReply({
-      kind: intent,
-      // Small talk answers the message itself; the template is only a
-      // fallback, never something to convey.
-      convey: intent === 'small_talk' ? '' : lead,
-      ask: tail,
-    });
-    return finish(worded ?? `${lead} ${tail}`.trim(), 'ANSWERED', {
-      askedSlot: intent === 'frustration' ? FRUSTRATION_MARK : next?.key,
-    });
+    return talkReply(intent);
   }
 
   // ADR 072: a request this business does not serve is said so, with what
@@ -1298,12 +1312,7 @@ export async function runAgentTurn(
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog
   // search to ask search slots for.
-  const knowledgeTurn =
-    !regulated &&
-    !schedulingTurn &&
-    tools !== undefined &&
-    !tools.available().includes('search_catalog') &&
-    tools.available().includes('knowledge_search');
+  const knowledgeTurn = !regulated && knowledgeOnly;
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
@@ -1330,7 +1339,7 @@ export async function runAgentTurn(
     !namedItem &&
     !regulated &&
     !schedulingTurn &&
-    (!knowledgeTurn || intent === 'catalog_overview')
+    !knowledgeTurn
   ) {
     const unsureLanguage = languageStop(
       decideBeforeFacts(
@@ -1499,7 +1508,9 @@ export async function runAgentTurn(
       knowledgeOutcome.outcome !== 'FOUND' ||
       !facts.list().some((fact) => fact.value.kind === 'knowledge')
     )
-      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
+      return intent === 'capabilities' || intent === 'catalog_overview'
+        ? talkReply('capabilities')
+        : (collectDetailsThenHandover(true, true) ?? handover('NO_DATA'));
   } else if (
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))

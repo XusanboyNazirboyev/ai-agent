@@ -17,11 +17,11 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
   tools: ['knowledge_search'],
   capabilities: {
     'uz-Latn':
-      'Men shu kompaniyaning yordamchisiman: dasturimiz imkoniyatlari haqida aytib beraman va arizangizni qabul qilaman; narxni menejer hisoblab, siz bilan bog‘lanadi.',
+      'Men shu kompaniyaning yordamchisiman: dasturimiz imkoniyatlari haqida aytib beraman va savollaringizga javob beraman.',
     'uz-Cyrl':
-      'Мен шу компаниянинг ёрдамчисиман: дастуримиз имкониятлари ҳақида айтиб бераман ва аризангизни қабул қиламан; нархни менежер ҳисоблаб, сиз билан боғланади.',
-    ru: 'Я помощник этой компании: рассказываю о возможностях нашей программы и принимаю вашу заявку; цену рассчитает менеджер и свяжется с вами.',
-    en: "I'm this company's assistant: I can tell you what our software does and take your request, and a manager prepares the price and contacts you.",
+      'Мен шу компаниянинг ёрдамчисиман: дастуримиз имкониятлари ҳақида айтиб бераман ва саволларингизга жавоб бераман.',
+    ru: 'Я помощник этой компании: рассказываю о возможностях нашей программы и отвечаю на ваши вопросы.',
+    en: "I'm this company's assistant: I can tell you what our software does and answer your questions.",
   },
   prompt: {
     businessRole:
@@ -29,6 +29,7 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
     rules: [
       'Never state, estimate or compare prices, plans or discounts; a manager prepares the price and contacts the prospect.',
       'Never promise a feature, an integration, a deadline or a free period that the knowledge did not confirm.',
+      'Do not bring up prices or the manager unless the customer asks about the price.',
     ],
   },
   contactQuestion: {

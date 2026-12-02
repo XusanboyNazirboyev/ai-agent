@@ -2,6 +2,12 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/knowledge-search-and-offer)
+
+- **Knowledge search was off in every chat (owner report on the software@1 test chat).** `agent-conversation.service.ts` imported `KnowledgeService` with `import type`, so decorator metadata carried `Function` and Nest injected `undefined` into the `@Optional()` parameter: no turn ever had `knowledge_search` (prod log: `toolCalls: 0`, `NO_DATA`), while uploads worked (another module imports the class). Value import; `app.startup.integration.spec.ts` now asserts the agent holds the app's `KnowledgeService` (fails before the fix). A scan of every injected constructor found no other type-only class.
+- Owner: "what do you offer" got the assistant's introduction with an unprompted price sentence. Without a catalog, `capabilities` and `catalog_overview` are answered from knowledge first (the next detail asked after), the introduction only when nothing is found (before: introduction, or "cannot show the catalog"). software@1 and travel@2 introductions no longer mention prices or a manager; both packs' rules say not to bring them up unasked. Tests: software spec 9 (3 fail without the core change).
+- Checks: api tsc, eslint, unit 5229 passed; integration agent + startup + test-chat 45 passed. Staging gate: `LLM_TRUSTED_PROVIDERS` includes gemini, so real chats search knowledge too.
+
 ## 2026-12-02 (fix/embedding-error-reason)
 
 - Owner saw "Embedding xizmati javob bermadi. Keyinroq urinib ko‘ring" on a knowledge upload; the real cause was a rejected Gemini key (staging key rotated the same day, backup `.env.production.bak-gemini-20261202T101936Z`). Every knowledge write path (documents, FAQ, suggestion approval through `FaqWriter`) now logs the failure as a code (`knowledge.ingest_failed`, never text) and answers `EMBEDDING_KEY_INVALID` ("administrator must update the key", uz-Latn/ru/en) when the provider rejects its key; FAQ import and approve-all stop at it like at `KNOWLEDGE_DISABLED`. Test `webinbox/faq-writer.spec.ts`. Checks: api tsc, eslint, unit 5224 passed; learning + suggestions integration 19 passed; web i18n/api vitest 42 passed; format:check clean.

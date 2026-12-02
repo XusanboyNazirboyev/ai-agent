@@ -127,4 +127,44 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(result.reply).toContain(pack.slots[0]!.questions['uz-Latn']);
     expect(result.phoneRequested).toBeFalsy();
   });
+
+  it.each(['catalog_overview', 'capabilities'])(
+    '"what do you offer" (%s) is answered from knowledge, then the staff count is asked',
+    async (intent) => {
+      const { result } = await run(
+        'Menga nima taklif qila olasiz?',
+        [
+          extraction({}, intent, 'uz', 'Latn', pack),
+          { kind: 'tools', text: '{{F1}}' },
+        ],
+        found,
+      );
+      expect(result.outcome).toBe('ANSWERED');
+      expect(result.reply).toContain(FEATURES);
+      expect(result.reply).toContain(pack.slots[0]!.questions['uz-Latn']);
+    },
+  );
+
+  it.each(['catalog_overview', 'capabilities'])(
+    '"what do you offer" (%s) with nothing in knowledge introduces the assistant, without a word about price',
+    async (intent) => {
+      const { result } = await run(
+        'Menga nima taklif qila olasiz?',
+        [extraction({}, intent, 'uz', 'Latn', pack)],
+        empty,
+      );
+      expect(result.outcome).toBe('ANSWERED');
+      expect(result.handover).toBeUndefined();
+      expect(result.reply).toContain(pack.capabilities['uz-Latn']);
+      expect(result.reply).not.toMatch(/narx|menejer/iu);
+    },
+  );
+
+  it('no introduction text mentions a price or a manager unasked (software@1, travel@2)', () => {
+    for (const p of [pack, packByKey('travel')!])
+      for (const text of Object.values(p.capabilities))
+        expect(text).not.toMatch(
+          /narx|нарх|менежер|menejer|цен|менеджер|price|manager/iu,
+        );
+  });
 });

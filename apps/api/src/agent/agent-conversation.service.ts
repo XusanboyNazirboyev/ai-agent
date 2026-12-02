@@ -52,7 +52,9 @@ import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
 import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
 import { SchedulingActionsService } from '../scheduling/scheduling-actions.service.js';
 import { KnowledgeRetriever } from '../knowledge/knowledge-retriever.js';
-import type { KnowledgeService } from '../knowledge/knowledge.service.js';
+// A value import: Nest reads the class from decorator metadata (a type-only
+// import left knowledge search off in every chat until 2026-12-02).
+import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { ActionService } from '../actions/action.service.js';
 import { LlmBudgetLedger } from './llm-budget-ledger.js';
 import { businessProfileOf, ownerRulesOf } from './business-profile.js';

@@ -48,6 +48,19 @@ describe('application startup', () => {
     await app?.close();
   });
 
+  it('the agent gets its optional services (a type-only import left knowledge off, 2026-12-02)', async () => {
+    const { AgentConversationService } = await import(
+      './agent/agent-conversation.service.js'
+    );
+    const { KnowledgeService } = await import(
+      './knowledge/knowledge.service.js'
+    );
+    const agent = app.get(AgentConversationService) as unknown as {
+      knowledgeStore?: unknown;
+    };
+    expect(agent.knowledgeStore).toBe(app.get(KnowledgeService));
+  });
+
   it('resolves every provider and serves the health endpoint', async () => {
     const response = await fetch(`${await app.getUrl()}/health`);
     expect(response.status).toBe(200);
