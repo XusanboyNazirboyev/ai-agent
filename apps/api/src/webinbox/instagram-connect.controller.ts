@@ -37,6 +37,7 @@ import {
 import type { AppEnvironment } from '../config/environment.js';
 import type { ChannelAccount } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { releaseDisconnected } from './channel-release.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import { activateChannelAccount, channelSlotFree } from './channel-limit.js';
@@ -398,19 +399,15 @@ export class InstagramConnectController {
     });
     let existing: { id: string } | null = found;
     if (found && found.tenantId !== who.tenantId) {
-      // Owner 2026-12-02: an account another workspace disconnected (switched
-      // off, every token deleted) goes to whoever proves control of it now;
-      // the old workspace keeps its conversations under a released id. One
-      // still connected there is refused without saying whose.
-      const tokens = await this.crossTenant.channelSecret.count({
-        where: { tenantId: found.tenantId, channelAccountId: found.id },
-      });
-      if (found.status !== 'DISABLED' || tokens > 0)
+      // A disconnected account is released to this workspace; one still
+      // connected there is refused without saying whose.
+      if (
+        !(await releaseDisconnected(this.crossTenant, found, [
+          'instagram_access_token',
+          'instagram_system_user_token',
+        ]))
+      )
         throw refuse('ALREADY_CONNECTED');
-      await this.crossTenant.channelAccount.updateMany({
-        where: { id: found.id, tenantId: found.tenantId, status: 'DISABLED' },
-        data: { externalAccountId: `released:${found.id}` },
-      });
       existing = null;
     }
     const displayName = me.username ? `@${me.username}` : null;

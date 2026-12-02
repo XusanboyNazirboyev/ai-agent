@@ -404,6 +404,23 @@ describe('connecting a Facebook Page for Messenger (ADR 040)', () => {
     expect(
       await db.channelAccount.count({ where: { tenantId: other.tenantId } }),
     ).toBe(0);
+    // Once the first tenant disconnects it, the Page is released to the other.
+    const first = await db.channelAccount.findFirstOrThrow({
+      where: { tenantId: t.tenantId, channelType: 'facebook' },
+    });
+    await s.controller.disconnect(t.request, first.id);
+    await s2.controller.complete(other.request, {
+      code: CODE,
+      state: stateOf(s2, other.request),
+    });
+    expect(
+      await db.channelAccount.findUniqueOrThrow({ where: { id: first.id } }),
+    ).toMatchObject({ externalAccountId: `released:${first.id}` });
+    expect(
+      await db.channelAccount.count({
+        where: { tenantId: other.tenantId, externalAccountId: pageId },
+      }),
+    ).toBe(1);
   });
 
   it('is for owners and admins only', async () => {

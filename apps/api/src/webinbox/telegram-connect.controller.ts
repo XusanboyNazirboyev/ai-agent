@@ -36,6 +36,7 @@ import {
 } from '../channels/telegram/telegram-management.js';
 import type { ChannelAccount } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { releaseDisconnected } from './channel-release.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
@@ -267,13 +268,18 @@ export class TelegramConnectController {
     const bot = await this.telegram(() => this.management.getMe(token));
     const displayName = bot.username ? `@${bot.username}` : bot.name || null;
 
-    const existing = await this.crossTenant.channelAccount.findFirst({
+    const found = await this.crossTenant.channelAccount.findFirst({
       where: { channelType: 'telegram', externalAccountId: bot.id },
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, status: true },
     });
-    // Another tenant's bot looks the same as an unusable one: no oracle.
-    if (existing && existing.tenantId !== who.tenantId)
-      throw refuse('ALREADY_CONNECTED');
+    let existing: { id: string } | null = found;
+    if (found && found.tenantId !== who.tenantId) {
+      // A bot another workspace disconnected is released to this one; one
+      // still connected there looks the same as an unusable one: no oracle.
+      if (!(await releaseDisconnected(this.crossTenant, found, ['bot_token'])))
+        throw refuse('ALREADY_CONNECTED');
+      existing = null;
+    }
     // AUD-04: the account row, its secrets and the audit entry are written
     // together; a failure leaves either all of them or none.
     const keepWebhookSecret =

@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/release-disconnected-channels)
+
+- Owner: Telegram and Facebook also said "already connected" after the other workspace disconnected. One shared rule for all three channels (`webinbox/channel-release.ts`): an account another workspace disconnected (DISABLED, its tokens deleted) is released (old row keeps its history as `released:<id>`); a merely disabled one is still refused. Integration: telegram/facebook/instagram connect 57/57. AGENT_LESSONS: fix sibling channels together.
+
 ## 2026-12-02 (fix/panel-themes)
 
 - Console and workspace keep separate themes in one browser (Codex's uncommitted fix from the main checkout, reviewed and shipped; ADR 047 amendment). Each panel starts from the old shared choice. Web tsc, unit 10/10 (preferences, sales site, header), eslint, format:check; the console-header e2e runs in CI.
