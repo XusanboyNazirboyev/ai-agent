@@ -5,7 +5,8 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 ## 2026-12-02 (feat/knowledge-document-edit, API step)
 
 - **Knowledge documents can now be read and edited (owner: "nega bilimlar bazasida hujjatlarni edit qilish yo'q?").** Only overlapping chunks were stored, so no full text existed. Migration `20261210090000_knowledge_document_content` (additive `knowledge_documents.content TEXT NULL`); upload/replace/edit store the text. `GET api/v1/knowledge/documents/:id` returns `{id,title,text,language,topic,regulated}` (any signed-in user; legacy rows without content are rebuilt from chunks by `rebuildText`, marked as a shortcut); `PUT` (OWNER/ADMIN, same body as upload) keeps the id and re-ingests via the shared `store()` path, audit `knowledge.document_updated`, duplicate title -> 409 `DOCUMENT_TITLE_EXISTS` (i18n in uz-Latn/ru/en). Source rule: an edit keeps the document's source; upload finds an uploaded document by title first, so a renamed document is still replaced.
-- Checks: api tsc, eslint, prettier; unit 5236 passed; integration webinbox + knowledge 82 passed; web i18n 33 passed. Web UI is the next step; strict-RLS CI run not done locally.
+- Checks: api tsc, eslint, prettier; unit 5236 passed; integration webinbox + knowledge 82 passed; web i18n 33 passed. strict-RLS CI run not done locally.
+- **Web part:** Edit button (`document-edit`, pencil, OWNER/ADMIN) on each document row loads `GET :id` and opens the existing `DocumentDialog` prefilled (new optional `initial` prop, heading `documents.editTitle`); save calls `PUT` and refreshes the list; same error mapping. i18n `documents.edit`, `documents.editTitle`, `whatsNew.documentEdit` (uz-Latn/ru/en) + APP_UPDATES `documentEdit`. e2e: edit -> save -> renamed in list (`bot-knowledge.spec.ts`).
 
 ## 2026-12-02 (fix/answer-after-contact-question)
 

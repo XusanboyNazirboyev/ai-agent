@@ -28,6 +28,10 @@ export function DocumentsPanel(): ReactNode {
   const queryClient = useQueryClient();
   const canChange = operator.role === 'OWNER' || operator.role === 'ADMIN';
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState<{
+    id: string;
+    draft: DocumentDraft;
+  } | null>(null);
   const [deleting, setDeleting] = useState<KnowledgeDocumentItem | null>(null);
 
   const query = useQuery({
@@ -50,6 +54,49 @@ export function DocumentsPanel(): ReactNode {
     onSuccess: () => {
       toast(t('toast.documentSaved'));
       setUploading(false);
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+    },
+  });
+  const load = useMutation({
+    mutationFn: (item: KnowledgeDocumentItem) =>
+      api<{
+        id: string;
+        title: string;
+        text: string;
+        language: string | null;
+        topic: string | null;
+        regulated: boolean;
+      }>(`/api/v1/knowledge/documents/${item.id}`),
+    onSuccess: (doc) => {
+      save.reset();
+      setEditing({
+        id: doc.id,
+        draft: {
+          title: doc.title,
+          text: doc.text,
+          language: doc.language ?? '',
+          topic: doc.topic ?? '',
+          regulated: doc.regulated,
+        },
+      });
+    },
+  });
+  const save = useMutation({
+    mutationFn: ({ id, draft }: { id: string; draft: DocumentDraft }) =>
+      api(`/api/v1/knowledge/documents/${id}`, {
+        method: 'PUT',
+        body: {
+          title: draft.title,
+          text: draft.text,
+          language: draft.language || null,
+          topic: draft.topic || null,
+          regulated: draft.regulated,
+          confirmProviderMayReadText: true,
+        },
+      }),
+    onSuccess: () => {
+      toast(t('toast.documentSaved'));
+      setEditing(null);
       void queryClient.invalidateQueries({ queryKey: ['documents'] });
     },
   });
@@ -87,13 +134,13 @@ export function DocumentsPanel(): ReactNode {
             {t('knowledge.readOnly')}
           </p>
         ) : null}
-        {remove.isError ? (
+        {remove.isError || load.isError ? (
           <p
             role="alert"
             className="flex items-center gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
           >
             <Icon name="alert" />
-            {t(errorKey(remove.error))}
+            {t(errorKey(remove.error ?? load.error))}
           </p>
         ) : null}
         {canChange ? (
@@ -158,20 +205,37 @@ export function DocumentsPanel(): ReactNode {
                   {item.title}
                 </h2>
                 {canChange ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="trash"
-                    data-testid="document-delete"
-                    onClick={() => {
-                      remove.reset();
-                      setDeleting(item);
-                    }}
-                  >
-                    <span className="sr-only">
-                      {t('documents.delete')}: {item.title}
-                    </span>
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="pencil"
+                      data-testid="document-edit"
+                      loading={load.isPending && load.variables?.id === item.id}
+                      onClick={() => {
+                        remove.reset();
+                        load.mutate(item);
+                      }}
+                    >
+                      <span className="sr-only">
+                        {t('documents.edit')}: {item.title}
+                      </span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="trash"
+                      data-testid="document-delete"
+                      onClick={() => {
+                        remove.reset();
+                        setDeleting(item);
+                      }}
+                    >
+                      <span className="sr-only">
+                        {t('documents.delete')}: {item.title}
+                      </span>
+                    </Button>
+                  </div>
                 ) : null}
               </div>
               {item.preview ? (
@@ -207,13 +271,21 @@ export function DocumentsPanel(): ReactNode {
         </ul>
       </div>
 
+      {/* One dialog for both modes: a second one would double every test id. */}
       <DocumentDialog
-        open={uploading}
+        open={uploading || editing !== null}
+        initial={editing?.draft}
         limits={limits}
-        busy={upload.isPending}
-        error={upload.error}
-        onSave={(draft) => upload.mutate(draft)}
-        onCancel={() => setUploading(false)}
+        busy={editing ? save.isPending : upload.isPending}
+        error={editing ? save.error : upload.error}
+        onSave={(draft) => {
+          if (editing) save.mutate({ id: editing.id, draft });
+          else upload.mutate(draft);
+        }}
+        onCancel={() => {
+          setUploading(false);
+          setEditing(null);
+        }}
       />
       <ConfirmDialog
         open={deleting !== null}

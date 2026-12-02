@@ -271,6 +271,47 @@ test.describe('Knowledge documents', () => {
     await admin.context.close();
   });
 
+  test('a document is opened prefilled, edited and saved under a new title', async ({
+    browser,
+  }) => {
+    const f = fixtures();
+    const stamp = Date.now();
+    const title = `Edit me ${stamp}`;
+    const renamed = `Edited ${stamp}`;
+    const admin = await newSession(browser, f.a.operators.admin.email);
+    const { page } = admin;
+    await page.goto('/agent/knowledge');
+    await page.getByTestId('knowledge-tab-documents').click();
+    await page.getByTestId('document-upload').click();
+    await page.getByTestId('document-title').fill(title);
+    await page.getByTestId('document-text').fill('First text.');
+    await page.getByTestId('document-consent').check();
+    await page.getByTestId('document-save').click();
+    const item = page.getByTestId('document-item').filter({ hasText: title });
+    await expect(item).toHaveCount(1);
+
+    await item.getByTestId('document-edit').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('document-title')).toHaveValue(title);
+    await expect(dialog.getByTestId('document-text')).toHaveValue(
+      'First text.',
+    );
+    await dialog.getByTestId('document-title').fill(renamed);
+    await dialog.getByTestId('document-text').fill('Second text.');
+    await dialog.getByTestId('document-consent').check();
+    await dialog.getByTestId('document-save').click();
+    const edited = page
+      .getByTestId('document-item')
+      .filter({ hasText: renamed });
+    await expect(edited).toContainText('Second text.');
+    await expect(item).toHaveCount(0);
+
+    await edited.getByTestId('document-delete').click();
+    await page.getByRole('dialog').getByTestId('confirm-accept').click();
+    await expect(edited).toHaveCount(0);
+    await admin.context.close();
+  });
+
   test('the upload form fits a 320px screen', async ({ browser }) => {
     const f = fixtures();
     const admin = await newSession(browser, f.a.operators.admin.email, {

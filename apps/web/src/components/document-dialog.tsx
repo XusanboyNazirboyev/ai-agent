@@ -43,6 +43,8 @@ const EMPTY: DocumentDraft = {
 export function DocumentDialog(props: {
   open: boolean;
   limits: { text: number; title: number };
+  /** Edit mode: prefilled values and its own heading. */
+  initial?: DocumentDraft;
   busy: boolean;
   error: unknown;
   onSave: (draft: DocumentDraft) => void;
@@ -66,7 +68,7 @@ export function DocumentDialog(props: {
     if (!dialog) return;
     const reset = (): void => {
       selection.current += 1;
-      setDraft(EMPTY);
+      setDraft(props.initial ?? EMPTY);
       setConsent(false);
       setFileProblem(null);
       setReading(false);
@@ -146,7 +148,7 @@ export function DocumentDialog(props: {
     >
       <form onSubmit={submit} className="flex flex-col gap-4 p-5">
         <h2 id={titleId} className="text-lg font-semibold">
-          {t('documents.dialogTitle')}
+          {t(props.initial ? 'documents.editTitle' : 'documents.dialogTitle')}
         </h2>
         <div className="flex flex-col gap-1.5 text-sm font-medium">
           <span>{t('documents.file')}</span>
