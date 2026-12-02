@@ -2,16 +2,23 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
+import { useShell } from './app-shell';
 import { DocumentsPanel } from './documents-panel';
 import { KnowledgeGapsPanel } from './knowledge-gaps-panel';
 import { FaqPanel } from './knowledge-page';
+import { SuggestionsPanel } from './learn-from-chats';
 
-type Tab = 'faq' | 'documents' | 'gaps';
-const TABS: Tab[] = ['faq', 'documents', 'gaps'];
+type Tab = 'faq' | 'documents' | 'gaps' | 'suggestions';
 
 /** The knowledge base: FAQ entries and uploaded documents, in two tabs. */
 export function KnowledgeView(): ReactNode {
   const { t } = useI18n();
+  const { operator } = useShell();
+  // ADR 104: only owner and admin review learned suggestions.
+  const TABS: Tab[] =
+    operator.role === 'OWNER' || operator.role === 'ADMIN'
+      ? ['faq', 'documents', 'gaps', 'suggestions']
+      : ['faq', 'documents', 'gaps'];
   const [tab, setTab] = useState<Tab>('faq');
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -77,8 +84,10 @@ export function KnowledgeView(): ReactNode {
             <FaqPanel />
           ) : tab === 'documents' ? (
             <DocumentsPanel />
-          ) : (
+          ) : tab === 'gaps' ? (
             <KnowledgeGapsPanel />
+          ) : (
+            <SuggestionsPanel />
           )}
         </div>
       </div>

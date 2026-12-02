@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
+import { LearnFromChats } from './learn-from-chats';
 import { CommentRepliesCard } from './comment-replies-card';
 import type { ChannelAccount, ChannelList, TelegramTest } from '@/lib/types';
 import { useShell } from './app-shell';
@@ -394,6 +395,9 @@ function AccountCard(props: {
             {t('channels.disconnect')}
           </Button>
         </div>
+      ) : null}
+      {meta && props.canManage ? (
+        <LearnFromChats accountId={account.id} />
       ) : null}
       <ConfirmDialog
         open={disconnecting}

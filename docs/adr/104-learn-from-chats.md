@@ -63,3 +63,9 @@ Table `faq_suggestions` (migration 20261209090000, RLS like other tenant tables)
 - Cleanup: every tick deletes the tenant's DISMISSED suggestions with `decided_at` older than 90 days (the retention job is per conversation data, so it is not reused).
 - Setting: `PATCH /api/v1/knowledge/suggestions/weekly {weekly: boolean}` (OWNER/ADMIN, audit `knowledge.weekly_learning_changed`); `scan-status` returns `weekly`.
 - Shortcut: one API instance assumed (two instances could both run a tenant in the same tick; merge is idempotent but spends LLM calls).
+
+## Step 5: web (implemented 2026-12-02)
+
+- `apps/web/src/components/learn-from-chats.tsx`: `SuggestionsPanel` (a Suggestions tab in /agent/knowledge, OWNER/ADMIN only) and `LearnFromChats` (on the Instagram and Facebook account cards). Consent is a one-time dialog; the first scan sends `confirmProviderMayReadText: true`, later scans do not. Status polls every 4 s only while a scan is queued or running.
+- Scan errors are shown by code (NO_CONSENT, DATA_PROTECTION, NOT_CONFIGURED, LLM_UNAVAILABLE, META_*, other); API error codes NOT_PENDING, DUPLICATE, ANSWER_REQUIRED, CONSENT_REQUIRED have their own `errors.*` strings.
+
