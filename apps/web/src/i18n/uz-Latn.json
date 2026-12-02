@@ -164,6 +164,8 @@
   "view.slots": "Yig‘ilgan ma’lumotlar",
   "view.noSlots": "Hozircha hech narsa yig‘ilmagan",
   "slot.budget": "Byudjet",
+  "slot.need": "Ehtiyoj",
+  "slot.teamSize": "Xodimlar soni",
   "slot.destination": "Yo‘nalish",
   "slot.format": "Format",
   "slot.goal": "Maqsad",

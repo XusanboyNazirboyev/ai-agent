@@ -18,6 +18,12 @@ describe('slotPairs', () => {
   });
   it('never shows a raw key and skips what has no value', () => {
     expect(slotPairs(null, label)).toEqual([]);
+    // A test chat holds the stored shape { key: { value, source } }.
+    expect(
+      slotPairs({ teamSize: { value: '1', source: 'customer' } }, (key) =>
+        translate('uz-Latn', key),
+      ),
+    ).toEqual([{ label: 'Xodimlar soni', value: '1' }]);
     expect(slotPairs({ nested: { deep: { deeper: 1 } } }, label)).toEqual([]);
   });
   it('humanizes names', () => {

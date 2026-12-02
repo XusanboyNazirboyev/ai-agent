@@ -164,6 +164,8 @@
   "view.slots": "Collected details",
   "view.noSlots": "Nothing collected yet",
   "slot.budget": "Budget",
+  "slot.need": "Need",
+  "slot.teamSize": "Team size",
   "slot.destination": "Destination",
   "slot.format": "Format",
   "slot.goal": "Goal",

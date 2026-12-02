@@ -164,6 +164,8 @@
   "view.slots": "Собранные данные",
   "view.noSlots": "Пока ничего не собрано",
   "slot.budget": "Бюджет",
+  "slot.need": "Потребность",
+  "slot.teamSize": "Число сотрудников",
   "slot.destination": "Направление",
   "slot.format": "Формат",
   "slot.goal": "Цель",

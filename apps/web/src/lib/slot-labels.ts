@@ -11,7 +11,7 @@ export function slotPairs(
   slots: unknown,
   label: (key: string) => string,
 ): Array<{ label: string; value: string }> {
-  return factLines(slots).flatMap((line) => {
+  return factLines(unwrapEntries(slots)).flatMap((line) => {
     const cut = line.indexOf(': ');
     if (cut < 0) return [];
     return [
@@ -37,4 +37,20 @@ export function humanize(key: string): string {
     .trim()
     .toLowerCase();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
+}
+
+/** A stored slot state ({ key: { value, source } }) shown as { key: value }. */
+function unwrapEntries(slots: unknown): unknown {
+  if (!slots || typeof slots !== 'object' || Array.isArray(slots)) return slots;
+  return Object.fromEntries(
+    Object.entries(slots).map(([key, entry]) => [
+      key,
+      entry &&
+      typeof entry === 'object' &&
+      'value' in entry &&
+      'source' in entry
+        ? entry.value
+        : entry,
+    ]),
+  );
 }
