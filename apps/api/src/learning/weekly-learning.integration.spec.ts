@@ -143,7 +143,8 @@ function build(trusted: string[] = ['mock']) {
           ? false
           : undefined,
   } as never;
-  const state = new LearningState(prisma);
+  // As a job or request calls it: under the tenant its first argument names.
+  const state = tenantScoped(new LearningState(prisma), { tenantArg: 0 });
   const scanner = new ChatLearningScanner(
     prisma,
     config,

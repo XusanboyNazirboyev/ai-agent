@@ -198,7 +198,8 @@ function build(fake: Fake, me: string, extra: { trusted?: string[] } = {}) {
           ? false
           : undefined,
   } as never;
-  const state = new LearningState(prisma);
+  // As a job or request calls it: under the tenant its first argument names.
+  const state = tenantScoped(new LearningState(prisma), { tenantArg: 0 });
   const graph = new InstagramGraphClient(
     net.request as unknown as typeof fetch,
   );
@@ -215,7 +216,9 @@ function build(fake: Fake, me: string, extra: { trusted?: string[] } = {}) {
     { tenantArg: 0 },
   );
   const queue = { enqueue: vi.fn(async () => undefined) };
-  const service = new ChatLearningService(prisma, state, queue);
+  const service = tenantScoped(new ChatLearningService(prisma, state, queue), {
+    tenantArg: 0,
+  });
   const controller = tenantScoped(
     new KnowledgeSuggestionsController(prisma, {} as never, service),
   );

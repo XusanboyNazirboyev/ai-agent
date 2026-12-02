@@ -123,10 +123,10 @@ test('an owner enables a Messenger Page, disconnects it and reconnects it', asyn
   await expect(card.getByRole('dialog')).toHaveAccessibleName(
     'Disconnect this Facebook Page?',
   );
-  await card.getByTestId('confirm-cancel').click();
+  await card.getByRole('dialog').getByTestId('confirm-cancel').click();
   await expect(card.getByTestId('account-disable')).toBeVisible();
   await card.getByTestId('account-disconnect').click();
-  await card.getByTestId('confirm-accept').click();
+  await card.getByRole('dialog').getByTestId('confirm-accept').click();
   await expect(card).toHaveCount(0);
 
   await openCallback();

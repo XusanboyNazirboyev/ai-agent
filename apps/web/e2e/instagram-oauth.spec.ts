@@ -165,7 +165,7 @@ test('an admin connects Instagram with one click through Unified login, then ena
 
   await page.goto('/channels/instagram');
   await channel.getByTestId('account-disconnect').click();
-  await channel.getByTestId('confirm-accept').click();
+  await channel.getByRole('dialog').getByTestId('confirm-accept').click();
   await expect(channel).toHaveCount(0);
 
   // A disconnected account leaves the assistant page.

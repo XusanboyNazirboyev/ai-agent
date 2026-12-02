@@ -126,7 +126,7 @@ test('an admin connects an Instagram account with its token, enables and disable
   await expect(page.getByRole('dialog')).toContainText(
     'until you remove it there',
   );
-  await card.getByTestId('confirm-accept').click();
+  await card.getByRole('dialog').getByTestId('confirm-accept').click();
   await expect(card).toHaveCount(0);
   expect(subscribed.length).toBe(subscribedBefore);
 
