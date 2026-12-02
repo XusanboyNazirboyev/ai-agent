@@ -983,6 +983,7 @@
   "handover.reason.LEGAL_UNVERIFIED": "A legal question without a checked answer",
   "handover.reason.ACTION_FAILED": "A confirmed action could not be done",
   "handover.reason.ACTION_OUTCOME_UNKNOWN": "Unknown whether an action went through; please check",
+  "handover.reason.REQUEST_COMPLETE": "Request complete: details collected, a manager takes over",
   "handover.intent.greeting": "greeting",
   "handover.intent.search": "search",
   "handover.intent.details": "details",

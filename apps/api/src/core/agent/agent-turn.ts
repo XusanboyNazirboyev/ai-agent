@@ -569,12 +569,13 @@ export async function runAgentTurn(
   const handover = (
     reason: HandoverReason,
     extra: Partial<AgentTurnResult> = {},
+    text?: string,
   ): AgentTurnResult =>
     // A comment that is not (yet) known to be a question is never answered,
     // not even with a handover notice; operators still see it in the inbox.
     fromComment && (intent === undefined || !COMMENT_REPLY_INTENTS.has(intent))
       ? noReply(extra)
-      : finish(locale().templates.handover[reason], 'HANDOVER', {
+      : finish(text ?? locale().templates.handover[reason], 'HANDOVER', {
           handover: reason,
           ...extra,
         });
@@ -1281,7 +1282,11 @@ export async function runAgentTurn(
         'ANSWERED',
         { phoneRequested: true },
       );
-    return handover('NO_DATA');
+    // Every detail collected: a distinct reason, and the pack may word the
+    // customer text (ADR 102); missing details keep the generic NO_DATA.
+    return detail || !complete
+      ? handover('NO_DATA')
+      : handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId]);
   };
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog

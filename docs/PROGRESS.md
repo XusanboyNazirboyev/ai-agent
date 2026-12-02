@@ -4,6 +4,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-01 (feat/travel-no-price)
 
+- 2026-12-02 (ADR 102 final): new generic handover reason `REQUEST_COMPLETE` (all request details collected, contact asked) with locale templates, web labels uz-Latn/ru/en and an operator-visible code; `NO_DATA` stays when a detail is missing. Optional pack field `handoverMessage` overrides the customer text; travel@2 uses it with the owner-approved promise "menejer bog‘lanadi" (exception recorded in the ADR). No migration (reasonCode is a string).
 - ADR 102 (corrected 2026-12-01): new tour agencies get travel@2. The bot still reads the catalog (tours, dates, free places) but never tells a price: new pack option `hidePrices` removes prices from `list_offers` and disables `get_quote`; go-live no longer needs a catalog for such a pack. A price question asks the missing request details (destination, month, travellers) once each, then once for a phone, then hands over, before any search or model reply. Generic opt-in in core: slot purpose `handover`. Tests: `hide-prices.spec.ts`, `travel-v2.spec.ts`, `knowledge-only-turns.spec.ts`.
 
 ## 2026-12-01 (feat/console-owner-email)

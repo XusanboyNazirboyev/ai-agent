@@ -104,7 +104,8 @@ describe('hidePrices pack (travel@2)', () => {
       { destination: 'Antalya', travelDate: 'July', travellers: '2 adults' },
       { contact: { hasPhone: false, phoneRequested: true } },
     );
-    expect(done.result.handover).toBe('NO_DATA');
+    expect(done.result.handover).toBe('REQUEST_COMPLETE');
+    expect(done.result.reply).toBe(pack.handoverMessage!['en']);
     expect(done.result.facts.some((f) => f.value.kind === 'price')).toBe(false);
   });
 
@@ -133,11 +134,11 @@ describe('hidePrices pack (travel@2)', () => {
     const second = await run(all, {
       contact: { hasPhone: false, phoneRequested: true },
     });
-    expect(second.result.handover).toBe('NO_DATA');
+    expect(second.result.handover).toBe('REQUEST_COMPLETE');
     const withPhone = await run(all, {
       contact: { hasPhone: true, phoneRequested: false },
     });
-    expect(withPhone.result.handover).toBe('NO_DATA');
+    expect(withPhone.result.handover).toBe('REQUEST_COMPLETE');
   });
 
   it('a greeting asks the destination first', async () => {

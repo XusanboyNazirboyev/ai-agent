@@ -157,6 +157,7 @@ export const UZ_LATN: LocalePack = {
         'Kechirasiz, so‘rovingizni hozir yakunlay olmadim. U jamoamiz uchun saqlandi.',
       ACTION_OUTCOME_UNKNOWN:
         'So‘rovingiz o‘tganini tasdiqlay olmadim. U jamoamiz tekshirishi uchun saqlandi.',
+      REQUEST_COMPLETE: 'Rahmat! Ma’lumotlaringiz jamoamizga yuborildi.',
     },
     actions: {
       proposalIntro: 'Iltimos, tekshiring:',
@@ -426,6 +427,7 @@ export const UZ_CYRL: LocalePack = {
         'Кечирасиз, сўровингизни ҳозир якунлай олмадим. У жамоамиз учун сақланди.',
       ACTION_OUTCOME_UNKNOWN:
         'Сўровингиз ўтганини тасдиқлай олмадим. У жамоамиз текшириши учун сақланди.',
+      REQUEST_COMPLETE: 'Раҳмат! Маълумотларингиз жамоамизга юборилди.',
     },
     actions: {
       proposalIntro: 'Илтимос, текширинг:',
@@ -669,6 +671,7 @@ export const RU: LocalePack = {
         'К сожалению, сейчас не удалось выполнить ваш запрос. Он сохранён для нашей команды.',
       ACTION_OUTCOME_UNKNOWN:
         'Не удалось подтвердить, прошёл ли ваш запрос. Он сохранён, чтобы наша команда проверила.',
+      REQUEST_COMPLETE: 'Спасибо! Ваши данные переданы нашей команде.',
     },
     actions: {
       proposalIntro: 'Пожалуйста, проверьте:',
@@ -918,6 +921,7 @@ export const EN: LocalePack = {
         'Sorry, I could not complete your request right now. It has been recorded for our team.',
       ACTION_OUTCOME_UNKNOWN:
         'I could not confirm whether your request went through. It has been recorded for our team to check.',
+      REQUEST_COMPLETE: 'Thank you! Your details have been sent to our team.',
     },
     actions: {
       proposalIntro: 'Please check:',

@@ -40,11 +40,31 @@ price is withheld.
 - The phone is saved by the existing `capturePhone` on every live turn.
   It only fills an empty phone.
 
+## Final decision (2026-12-02)
+
+- Proactive qualification: travel@2 asks destination, travel date and
+  travellers (slots `requiredFor: ['handover']`) before anything else,
+  then asks for a contact with the pack's `contactQuestion` (phone or
+  Telegram @username); no price question is needed to start.
+- The customer's Telegram username is stored on `Contact.username` and
+  shown to operators.
+- New generic handover reason `REQUEST_COMPLETE` ("request complete"):
+  raised when every handover detail was collected and the contact was
+  asked. It has a locale template in every pack, web labels (uz-Latn, ru,
+  en) and is not an enum in the database (`reasonCode` is a string, no
+  migration). `NO_DATA` stays for the case where a detail is still missing
+  (the customer skipped it after being asked once).
+- New optional pack field `handoverMessage` (per locale, max 300): the
+  customer text for `REQUEST_COMPLETE`; without it the locale template is
+  used. travel@2 text: "Rahmat! Arizangiz menejerga yuborildi, u siz bilan
+  tez orada bog‘lanadi." (ru, en, uz-Cyrl equivalents).
+- Owner exception: this text promises that a manager will contact the
+  customer, which breaks the rule that handover templates never promise a
+  reply. The owner approved it explicitly on 2026-12-02. The exception is
+  limited to the pack-provided text; core and locale templates keep the
+  rule (the generic `REQUEST_COMPLETE` template makes no promise).
+
 ## Not done
 
-- The customer's Telegram username is not stored (no Contact field). An
-  operator can already reply in the same chat.
-- The hand-over reason stays `NO_DATA`. A separate "wants a price" reason
-  would need web i18n and was left out.
 - The price-list page still shows for travel@2 tenants, although the bot
   does not use the list.

@@ -258,6 +258,10 @@ export const DomainPackSchema = z
     contactQuestion: z
       .partialRecord(LocaleIdSchema, z.string().min(1).max(300))
       .optional(),
+    /** Customer text when the request details are complete and a person takes over. */
+    handoverMessage: z
+      .partialRecord(LocaleIdSchema, z.string().min(1).max(300))
+      .optional(),
     /** Knowledge retrieval settings (RAG over textual knowledge only). */
     knowledge: z
       .object({

@@ -983,6 +983,7 @@
   "handover.reason.LEGAL_UNVERIFIED": "Юридический вопрос без проверенного ответа",
   "handover.reason.ACTION_FAILED": "Подтверждённое действие не выполнено",
   "handover.reason.ACTION_OUTCOME_UNKNOWN": "Неизвестно, выполнено ли действие — проверьте",
+  "handover.reason.REQUEST_COMPLETE": "Заявка полная: данные собраны, нужен менеджер",
   "handover.intent.greeting": "приветствие",
   "handover.intent.search": "поиск",
   "handover.intent.details": "подробности",

@@ -30,6 +30,7 @@ const REASONS = [
   'LEGAL_UNVERIFIED',
   'ACTION_FAILED',
   'ACTION_OUTCOME_UNKNOWN',
+  'REQUEST_COMPLETE',
 ];
 
 describe('handover reasons', () => {

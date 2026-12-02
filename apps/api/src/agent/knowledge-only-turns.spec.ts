@@ -336,7 +336,7 @@ describe('knowledge turn: request details and phone before hand-over', () => {
       { subject: 'Antalya' },
       { contact: { hasPhone: false, phoneRequested: true } },
     );
-    expect(result.handover).toBe('NO_DATA');
+    expect(result.handover).toBe('REQUEST_COMPLETE');
   });
 
   it('hands over right away when the contact already has a phone', async () => {
@@ -344,6 +344,28 @@ describe('knowledge turn: request details and phone before hand-over', () => {
       'price',
       { subject: 'Antalya' },
       { contact: { hasPhone: true, phoneRequested: false } },
+    );
+    expect(result.handover).toBe('REQUEST_COMPLETE');
+  });
+
+  it('a detail still missing after one ask hands over as NO_DATA', async () => {
+    const { result } = await turn(
+      'price',
+      {},
+      {
+        contact: { hasPhone: true, phoneRequested: false },
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'ASKED_SLOT',
+              askedSlot: 'subject',
+              slotsFilled: 0,
+              textFingerprint: 'x',
+              completedAt: NOW,
+            },
+          ],
+        },
+      },
     );
     expect(result.handover).toBe('NO_DATA');
   });

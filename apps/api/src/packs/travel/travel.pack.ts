@@ -378,6 +378,15 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
     ru: 'Чтобы менеджер связался с вами, напишите номер телефона (или Telegram @username).',
     en: 'So that our manager can contact you, please leave your phone number (or Telegram @username).',
   },
+  // Owner exception (ADR 102): this pack's text promises a manager's contact.
+  handoverMessage: {
+    'uz-Latn':
+      'Rahmat! Arizangiz menejerga yuborildi, u siz bilan tez orada bog‘lanadi.',
+    'uz-Cyrl':
+      'Раҳмат! Аризангиз менежерга юборилди, у сиз билан тез орада боғланади.',
+    ru: 'Спасибо! Ваша заявка передана менеджеру, он скоро свяжется с вами.',
+    en: 'Thank you! Your request has been passed to a manager, who will contact you shortly.',
+  },
   slots: [
     ...TRAVEL_PACK.slots
       .filter((slot) => slot.key === 'destination')

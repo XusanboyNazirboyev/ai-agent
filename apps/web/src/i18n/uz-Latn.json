@@ -983,6 +983,7 @@
   "handover.reason.LEGAL_UNVERIFIED": "Huquqiy savol — tekshirilgan javob yo‘q",
   "handover.reason.ACTION_FAILED": "Tasdiqlangan amal bajarilmadi",
   "handover.reason.ACTION_OUTCOME_UNKNOWN": "Amal bajarildimi-yo‘qmi noma’lum — tekshiring",
+  "handover.reason.REQUEST_COMPLETE": "So‘rov to‘liq: ma’lumotlar yig‘ildi, menejer bog‘lanadi",
   "handover.intent.greeting": "salomlashish",
   "handover.intent.search": "qidirish",
   "handover.intent.details": "batafsil ma’lumot",

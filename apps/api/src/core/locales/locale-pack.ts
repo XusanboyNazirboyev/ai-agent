@@ -43,6 +43,8 @@ export const HANDOVER_REASONS = [
   'ACTION_FAILED',
   /** A confirmed action may or may not have been applied; a person checks. */
   'ACTION_OUTCOME_UNKNOWN',
+  /** A pack's request details are all collected; a person takes the request. */
+  'REQUEST_COMPLETE',
 ] as const;
 export type HandoverReason = (typeof HANDOVER_REASONS)[number];
 
