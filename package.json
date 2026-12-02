@@ -55,7 +55,8 @@
       "multer": ">=2.5.0",
       "mysql2": ">=3.23.1",
       "effect": "^3.22.1",
-      "cross-spawn": "^7.1.0"
+      "cross-spawn": "^7.1.0",
+      "ws": "^8.23.1"
     },
     "auditConfig": {
       "ignoreGhsas": [
