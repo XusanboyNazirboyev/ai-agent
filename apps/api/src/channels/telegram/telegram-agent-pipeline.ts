@@ -25,7 +25,10 @@ import { PrismaService } from '../../persistence/prisma.service.js';
 import { HandoverService } from '../../handover/handover.service.js';
 import { LeadService } from '../../leads/lead.service.js';
 import { ActionService } from '../../actions/action.service.js';
-import { phoneFromCustomerText } from '../../leads/phone.js';
+import {
+  phoneFromCustomerText,
+  usernameFromCustomerText,
+} from '../../leads/phone.js';
 import { selectInboundBatch, type InboundBatch } from './inbound-batch.js';
 import { startTyping } from './typing-indicator.js';
 import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
@@ -947,6 +950,14 @@ export class TelegramAgentPipeline {
             tenantId,
             conversationRow.contactId,
             phone,
+          );
+        const typedUsername = usernameFromCustomerText(claim.text);
+        if (typedUsername && conversationRow)
+          await this.leadService.captureUsername(
+            tx,
+            tenantId,
+            conversationRow.contactId,
+            typedUsername,
           );
         await this.leadService.rescoreFromTurn(tx, {
           tenantId,

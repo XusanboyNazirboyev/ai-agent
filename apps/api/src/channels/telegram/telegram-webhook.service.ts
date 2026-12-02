@@ -259,6 +259,7 @@ export class TelegramWebhookService {
           channelAccountId: channel.id,
           providerUserId: update.userId,
           name: update.displayName,
+          username: update.username,
         });
 
         const conversation = await tx.conversation.upsert({

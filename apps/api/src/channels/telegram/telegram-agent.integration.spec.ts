@@ -1272,6 +1272,20 @@ describe('voice notes (ADR 042)', () => {
     expect(await phoneOf(f)).toBe('901234567');
   });
 
+  it('keeps a typed @username only when the contact has none', async () => {
+    const f = await fixture({ mode: 'LIVE' });
+    const usernameOf = async (): Promise<string | null> =>
+      (
+        await prisma.contact.findFirstOrThrow({
+          where: { tenantId: f.tenantId },
+        })
+      ).username;
+    await f.processor.process(await receive(f, '@ali_vali'));
+    expect(await usernameOf()).toBe('ali_vali');
+    await f.processor.process(await receive(f, 't.me/other_name'));
+    expect(await usernameOf()).toBe('ali_vali');
+  });
+
   it('keeps a phone heard in a voice note when the owner chose to accept speech digits', async () => {
     const f = await fixture({
       mode: 'LIVE',

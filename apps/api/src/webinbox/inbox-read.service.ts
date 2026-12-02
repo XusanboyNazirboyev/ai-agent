@@ -85,6 +85,7 @@ export interface ConversationView {
   readonly contact: {
     name: string | null;
     phone: string | null;
+    username: string | null;
     language: string | null;
     script: string | null;
   };
@@ -501,7 +502,13 @@ export class InboxReadService {
       where: { tenantId: principal.tenantId, id: conversationId },
       include: {
         contact: {
-          select: { name: true, phone: true, language: true, script: true },
+          select: {
+            name: true,
+            phone: true,
+            username: true,
+            language: true,
+            script: true,
+          },
         },
         handovers: {
           orderBy: { openedAt: 'desc' },

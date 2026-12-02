@@ -59,6 +59,20 @@ export class LeadService {
     return updated.count === 1;
   }
 
+  /** Stores a @username the customer typed (only if the contact has none). */
+  async captureUsername(
+    tx: Tx,
+    tenantId: string,
+    contactId: string,
+    username: string,
+  ): Promise<boolean> {
+    const updated = await tx.contact.updateMany({
+      where: { tenantId, id: contactId, username: null },
+      data: { username },
+    });
+    return updated.count === 1;
+  }
+
   /** Re-scores from a committed turn's slots and intent (inside its transaction). */
   async rescoreFromTurn(
     tx: Tx,

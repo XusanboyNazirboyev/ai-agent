@@ -862,6 +862,19 @@ export function ConversationViewPane(props: {
                   ? t('view.phone', { phone: view.contact.phone })
                   : t('view.noPhone')}
               </p>
+              {view.contact.username ? (
+                <p>
+                  {t('view.telegram')}{' '}
+                  <a
+                    href={`https://t.me/${view.contact.username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent underline"
+                  >
+                    @{view.contact.username}
+                  </a>
+                </p>
+              ) : null}
             </Section>
             <Section
               title={t('view.lead')}

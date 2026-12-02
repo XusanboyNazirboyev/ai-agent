@@ -6,6 +6,8 @@ export interface ContactIntakeInput {
   providerUserId: string;
   /** Display name from the channel; stored on create, and on update when set. */
   name?: string | null;
+  /** Telegram-reported @username; replaces the stored one when it changed. */
+  username?: string | null;
 }
 
 /**
@@ -30,6 +32,7 @@ export async function upsertContactWithPerson(
 ): Promise<{ id: string }> {
   const { tenantId, channelAccountId, providerUserId } = input;
   const name = input.name ?? undefined;
+  const username = input.username ?? undefined;
   const contact = await tx.contact.upsert({
     where: {
       tenantId_channelAccountId_providerUserId: {
@@ -38,8 +41,8 @@ export async function upsertContactWithPerson(
         providerUserId,
       },
     },
-    create: { tenantId, channelAccountId, providerUserId, name },
-    update: name ? { name } : {},
+    create: { tenantId, channelAccountId, providerUserId, name, username },
+    update: { ...(name ? { name } : {}), ...(username ? { username } : {}) },
     select: { id: true, personId: true },
   });
   if (contact.personId) return { id: contact.id };

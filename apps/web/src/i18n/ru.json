@@ -156,6 +156,7 @@
   "view.reason": "Причина: {code}",
   "view.contact": "Контакт",
   "view.phone": "Телефон: {phone}",
+  "view.telegram": "Telegram:",
   "view.noPhone": "Телефона нет",
   "view.lead": "Лид",
   "view.leadStatus": "Статус лида",

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { extractPhone, phoneFromCustomerText } from './phone.js';
+import {
+  extractPhone,
+  phoneFromCustomerText,
+  usernameFromCustomerText,
+} from './phone.js';
 
 describe('extractPhone', () => {
   it('takes a typed number and ignores a sentence with a number in it', () => {
@@ -48,5 +52,22 @@ describe('phoneFromCustomerText fail-safe', () => {
         speechDigits: undefined as unknown as 'typed',
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('usernameFromCustomerText', () => {
+  it('takes @name and t.me links', () => {
+    expect(usernameFromCustomerText('@ali_vali')).toBe('ali_vali');
+    expect(usernameFromCustomerText('yozing: @Ali_Vali, rahmat')).toBe(
+      'Ali_Vali',
+    );
+    expect(usernameFromCustomerText('https://t.me/ali_vali')).toBe('ali_vali');
+    expect(usernameFromCustomerText('t.me/ali_vali')).toBe('ali_vali');
+  });
+  it('ignores e-mail, short and malformed names', () => {
+    expect(usernameFromCustomerText('ali@gmail.com')).toBeUndefined();
+    expect(usernameFromCustomerText('@abc')).toBeUndefined();
+    expect(usernameFromCustomerText('@1abcde')).toBeUndefined();
+    expect(usernameFromCustomerText('salom')).toBeUndefined();
   });
 });

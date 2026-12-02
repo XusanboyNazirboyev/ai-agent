@@ -254,7 +254,7 @@ export class HandoverNotificationService {
     const contact = handover.conversation.contact;
     const lines = [
       `${t.handover}: ${handover.reasonCode}`,
-      `${t.contact}: ${contact.name ?? '-'}${contact.phone ? ` / ${contact.phone}` : ''}`,
+      `${t.contact}: ${contact.name ?? '-'}${contact.phone ? ` / ${contact.phone}` : ''}${contact.username ? ` / @${contact.username}` : ''}`,
       `${t.language}: ${handover.conversation.language ?? '?'}/${handover.conversation.script ?? '?'}`,
       `${t.slots}: ${slotEntries.join(', ') || t.none}`,
       `${t.lead}: ${lead ? `${lead.score} (${lead.reasonCodes.join(', ')})` : t.none}`,

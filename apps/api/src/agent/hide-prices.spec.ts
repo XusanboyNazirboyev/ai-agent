@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AgentTurnInput } from '../core/agent/agent-turn.js';
 import { AgentTools } from '../core/agent/tools.js';
 import { FactStore } from '../core/agent/facts.js';
 import { TurnBudget } from '../core/llm/budget.js';
@@ -13,14 +14,13 @@ import {
 
 const pack = TRAVEL_PACK_V2;
 const noPhone = { hasPhone: false, phoneRequested: false };
-const asked = (askedSlot: string): Record<string, unknown> => ({
+const asked = (askedSlot: string): AgentTurnInput['progress'] => ({
   priorTurns: [
     {
       outcome: 'ASKED_SLOT',
       askedSlot,
       slotsFilled: 1,
       textFingerprint: 'x',
-      completedAt: new Date('2026-10-23T09:59:00Z'),
     },
   ],
 });

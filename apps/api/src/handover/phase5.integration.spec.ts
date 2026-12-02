@@ -243,6 +243,10 @@ describe('operator notification', () => {
         idempotencyKey: `lead:${w.conversationId}`,
       },
     });
+    await db.contact.update({
+      where: { id: w.contactId },
+      data: { username: 'ali_vali' },
+    });
     const notifier = new FakeNotifier();
     const service = scoped(new HandoverNotificationService(prisma, notifier));
     await service.process(
@@ -255,6 +259,7 @@ describe('operator notification', () => {
     const card = notifier.cards[0];
     expect(card.target.operatorChatId).toBe('-100777');
     expect(card.text).toContain('GUARDRAIL');
+    expect(card.text).toContain('@ali_vali');
     expect(card.text).toContain('subject=IELTS');
     expect(card.text).toContain('WARM (CONCRETE_ITEM)');
     expect(card.text).toContain('IELTS kursi narxi?');

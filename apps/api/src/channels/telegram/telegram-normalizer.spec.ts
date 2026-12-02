@@ -5,6 +5,20 @@ import {
 } from './telegram-normalizer.js';
 
 describe('normalizeTelegramUpdate', () => {
+  it('carries the sender @username', () => {
+    const update = normalizeTelegramUpdate({
+      update_id: 1,
+      message: {
+        message_id: 2,
+        date: 1_800_000_000,
+        chat: { id: 5 },
+        from: { id: 5, username: 'ali_vali' },
+        text: 'Salom',
+      },
+    });
+    expect(update).toMatchObject({ kind: 'text', username: 'ali_vali' });
+  });
+
   it('maps a text update into the channel contract without forwarding raw fields', () => {
     expect(
       normalizeTelegramUpdate({

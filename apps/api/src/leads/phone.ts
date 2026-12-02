@@ -37,3 +37,16 @@ export function phoneFromCustomerText(
   if (options.fromSpeech && options.speechDigits !== 'accept') return undefined;
   return extractPhone(text);
 }
+
+/**
+ * A Telegram @username (or t.me link) the customer typed as a contact.
+ * Telegram rules: 5-32 chars, starts with a letter. An e-mail (x@y.z) is not one.
+ */
+export function usernameFromCustomerText(text: string): string | undefined {
+  const m =
+    /(?:^|[^\w@.])@([A-Za-z][A-Za-z0-9_]{4,31})(?![\w@]|\.\w)/u.exec(text) ??
+    /(?:^|[^\w])(?:https?:\/\/)?t\.me\/([A-Za-z][A-Za-z0-9_]{4,31})(?![\w])/iu.exec(
+      text,
+    );
+  return m?.[1];
+}

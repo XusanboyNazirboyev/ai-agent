@@ -156,6 +156,7 @@
   "view.reason": "Sabab: {code}",
   "view.contact": "Kontakt",
   "view.phone": "Telefon: {phone}",
+  "view.telegram": "Telegram:",
   "view.noPhone": "Telefon yo‘q",
   "view.lead": "Lid",
   "view.leadStatus": "Lid holati",

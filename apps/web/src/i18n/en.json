@@ -156,6 +156,7 @@
   "view.reason": "Reason: {code}",
   "view.contact": "Contact",
   "view.phone": "Phone: {phone}",
+  "view.telegram": "Telegram:",
   "view.noPhone": "No phone",
   "view.lead": "Lead",
   "view.leadStatus": "Lead status",

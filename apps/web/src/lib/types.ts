@@ -263,7 +263,12 @@ export interface ConversationView {
     /** Tags on the conversation (ADR 071, additive). */
     tags?: TagRef[];
   };
-  contact: { name: string | null; phone: string | null };
+  contact: {
+    name: string | null;
+    phone: string | null;
+    /** Telegram @username without the "@". */
+    username?: string | null;
+  };
   handover: {
     id: string;
     reasonCode: string;

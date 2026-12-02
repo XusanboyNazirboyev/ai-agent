@@ -622,6 +622,8 @@ model Contact {
   providerUserId   String         @map("provider_user_id") @db.VarChar(200)
   name             String?        @db.VarChar(200)
   phone            String?        @db.VarChar(40)
+  /// Telegram @username without the "@" (reported by Telegram, or typed by the customer).
+  username         String?        @db.VarChar(64)
   language         String?        @db.VarChar(16)
   script           String?        @db.VarChar(16)
   consentStatus    ConsentStatus  @default(UNKNOWN) @map("consent_status")

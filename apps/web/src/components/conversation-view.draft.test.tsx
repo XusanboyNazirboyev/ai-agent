@@ -176,6 +176,19 @@ afterEach(() => {
 });
 
 describe('ConversationView draft ownership (AUD-11)', () => {
+  it('links the customer Telegram @username in the contact panel', async () => {
+    mockApiFor({
+      conversationA: {
+        ...conversationA,
+        contact: { ...conversationA.contact, username: 'ali_vali' },
+      },
+    });
+    renderPane('conv-a');
+    const link = await screen.findByRole('link', { name: '@ali_vali' });
+    expect(link.getAttribute('href')).toBe('https://t.me/ali_vali');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
   it('labels a video attachment even when it has no message text', async () => {
     mockApiFor({
       conversationA: {

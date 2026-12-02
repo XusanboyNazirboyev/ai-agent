@@ -61,6 +61,7 @@ let nextId = 5_000_000 + Math.floor(Math.random() * 1_000_000);
 function telegramText(
   userId: number,
   text: string,
+  username?: string,
 ): Extract<ReturnType<typeof normalizeTelegramUpdate>, { kind: 'text' }> {
   const id = ++nextId;
   const normalized = normalizeTelegramUpdate({
@@ -69,7 +70,7 @@ function telegramText(
       message_id: id,
       date: Math.floor(Date.now() / 1_000),
       chat: { id: userId },
-      from: { id: userId, first_name: 'Ada' },
+      from: { id: userId, first_name: 'Ada', username },
       text,
     },
   });
@@ -108,6 +109,35 @@ describe('Person above Contact (ADR 052, slice A)', () => {
     const contacts = await db.contact.findMany({ where: { tenantId } });
     expect(contacts).toHaveLength(1);
     expect(contacts[0]?.personId).toBe(persons[0]?.id);
+  });
+
+  it('stores the Telegram @username and follows a change', async () => {
+    const { tenantId, channelAccountId } = await tenantWithAccount();
+    const service = new TelegramWebhookService(
+      app as unknown as PrismaService,
+      {
+        get: (key: string) =>
+          ({
+            TELEGRAM_CHANNEL_ACCOUNT_ID: channelAccountId,
+            TELEGRAM_WEBHOOK_SECRET: 'integration-secret',
+            TELEGRAM_RATE_LIMIT_PER_MINUTE: 120,
+          })[key],
+      } as unknown as ConfigService<AppEnvironment, true>,
+      undefined,
+      { db } as unknown as PrivilegedDatabase,
+    );
+    const usernameOf = async (): Promise<string | null> =>
+      (await db.contact.findFirstOrThrow({ where: { tenantId } })).username;
+    const send = async (text: string, username?: string): Promise<unknown> =>
+      runWithTenant(tenantId, () =>
+        service.accept(channelAccountId, telegramText(43, text, username)),
+      );
+    await send('hello', 'ada_first');
+    expect(await usernameOf()).toBe('ada_first');
+    await send('again'); // no username in the update: kept
+    expect(await usernameOf()).toBe('ada_first');
+    await send('again', 'ada_second');
+    expect(await usernameOf()).toBe('ada_second');
   });
 
   it('concurrent intake for one new user yields one contact and one person', async () => {
