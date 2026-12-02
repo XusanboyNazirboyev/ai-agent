@@ -204,9 +204,12 @@ const PACK_CHAT_LOCALES = [
 ] as const;
 
 describe.each(
-  [...DOMAIN_PACKS.values()].flatMap((pack) =>
-    PACK_CHAT_LOCALES.map((dialogue) => ({ pack, ...dialogue })),
-  ),
+  // A pack that hides prices never quotes (covered in hide-prices.spec.ts).
+  [...DOMAIN_PACKS.values()]
+    .filter((pack) => !pack.hidePrices)
+    .flatMap((pack) =>
+      PACK_CHAT_LOCALES.map((dialogue) => ({ pack, ...dialogue })),
+    ),
 )(
   'uploaded catalog conversations for $pack.key ($locale)',
   ({

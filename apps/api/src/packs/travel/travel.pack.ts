@@ -370,21 +370,67 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       'Never state, estimate or compare prices; a manager prepares the price and contacts the traveller.',
     ],
   },
-  slots: TRAVEL_PACK.slots
-    .filter((slot) => slot.key !== 'budget')
-    .map((slot) => ({
-      ...slot,
-      requiredFor:
-        slot.key === 'destination'
-          ? ['search', 'handover']
-          : slot.key === 'travelMonth' || slot.key === 'partySize'
-            ? ['handover']
-            : [],
-    })),
+  contactQuestion: {
+    'uz-Latn':
+      'Menejerimiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+    'uz-Cyrl':
+      'Менежеримиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
+    ru: 'Чтобы менеджер связался с вами, напишите номер телефона (или Telegram @username).',
+    en: 'So that our manager can contact you, please leave your phone number (or Telegram @username).',
+  },
+  slots: [
+    ...TRAVEL_PACK.slots
+      .filter((slot) => slot.key === 'destination')
+      .map((slot) => ({ ...slot, requiredFor: ['search', 'handover'] })),
+    {
+      key: 'travelDate',
+      type: 'text',
+      description:
+        'When the traveller wants to go: a month or an exact date, as written.',
+      maxLength: 60,
+      requiredFor: ['handover'],
+      questions: {
+        'uz-Latn': 'Qachon sayohat qilmoqchisiz? Oy yoki aniq sanani yozing.',
+        'uz-Cyrl': 'Қачон саёҳат қилмоқчисиз? Ой ёки аниқ санани ёзинг.',
+        ru: 'Когда вы хотите поехать? Напишите месяц или точную дату.',
+        en: 'When would you like to travel? Write a month or an exact date.',
+      },
+      retryHint: {
+        'uz-Latn': 'Iltimos, oy yoki sanani yozing.',
+        'uz-Cyrl': 'Илтимос, ой ёки санани ёзинг.',
+        ru: 'Пожалуйста, напишите месяц или дату.',
+        en: 'Please write a month or a date.',
+      },
+    },
+    {
+      key: 'travellers',
+      type: 'text',
+      description:
+        'Who travels: the number of adults and children, as written.',
+      maxLength: 60,
+      requiredFor: ['handover'],
+      questions: {
+        'uz-Latn': 'Necha kishi borasiz? Kattalar va bolalar sonini yozing.',
+        'uz-Cyrl': 'Неча киши борасиз? Катталар ва болалар сонини ёзинг.',
+        ru: 'Сколько человек поедет? Напишите число взрослых и детей.',
+        en: 'How many people are travelling? Write the number of adults and children.',
+      },
+      retryHint: {
+        'uz-Latn': 'Iltimos, kattalar va bolalar sonini yozing.',
+        'uz-Cyrl': 'Илтимос, катталар ва болалар сонини ёзинг.',
+        ru: 'Пожалуйста, напишите число взрослых и детей.',
+        en: 'Please write the number of adults and children.',
+      },
+    },
+  ],
   leadScoring: {
     ...TRAVEL_PACK.leadScoring!,
     rules: TRAVEL_PACK.leadScoring!.rules.filter(
       (rule) => rule.when.kind !== 'quote_shown',
+    ).map((rule) =>
+      rule.when.kind === 'slot_present' && rule.when.slot === 'travelMonth'
+        ? { ...rule, when: { ...rule.when, slot: 'travelDate' } }
+        : rule,
     ),
   },
   crmTemplate: {
@@ -393,8 +439,6 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       (field) => field.key !== 'budget',
     ),
   },
-  actions: TRAVEL_PACK.actions.map((action) => ({
-    ...action,
-    fields: action.fields.filter((field) => field.name !== 'slots.budget'),
-  })),
+  // One flow: details and a phone, then a manager (no confirmed action).
+  actions: [],
 });

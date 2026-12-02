@@ -16,8 +16,8 @@ describe('travel@2 (no prices, owner 2026-12-01)', () => {
     expect(TRAVEL_PACK_V2.tools).not.toContain('get_quote');
     expect(TRAVEL_PACK_V2.slots.map((s) => s.key)).toEqual([
       'destination',
-      'travelMonth',
-      'partySize',
+      'travelDate',
+      'travellers',
     ]);
     expect(TRAVEL_PACK_V2.slots.map((s) => s.requiredFor)).toEqual([
       ['search', 'handover'],
@@ -26,9 +26,8 @@ describe('travel@2 (no prices, owner 2026-12-01)', () => {
     ]);
     const codes = TRAVEL_PACK_V2.leadScoring!.rules.map((r) => r.code);
     expect(codes).not.toContain('QUOTE_SHOWN');
-    expect(
-      TRAVEL_PACK_V2.actions[0]!.fields.some((f) => f.name === 'slots.budget'),
-    ).toBe(false);
+    expect(TRAVEL_PACK_V2.actions).toEqual([]);
+    expect(TRAVEL_PACK_V2.contactQuestion?.['uz-Latn']).toContain('@username');
   });
 
   it('go-live: catalog is optional for a travel@2 tenant', async () => {

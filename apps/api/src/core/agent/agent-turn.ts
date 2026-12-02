@@ -1246,18 +1246,26 @@ export async function runAgentTurn(
   const regulated = intent === 'regulated_info';
   // A pack may opt in (slots with requiredFor 'handover') to be asked its
   // request details once each, then once for a phone number, before a person
-  // takes over. Runs when `wanted`, or right after a handover slot was answered.
+  // takes over. Runs when `wanted`, when every detail is known, or (if
+  // `afterAnswer`) right after a handover slot was answered.
   const collectDetailsThenHandover = (
     wanted: boolean,
+    afterAnswer: boolean,
   ): AgentTurnResult | undefined => {
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
-    const answeredHandoverSlot = pack.slots.some(
-      (slot) =>
-        slot.key === lastAsked &&
-        slot.requiredFor.includes('handover') &&
-        slots[slot.key] !== undefined,
-    );
-    if (!wanted && !answeredHandoverSlot) return undefined;
+    const answeredHandoverSlot =
+      afterAnswer &&
+      pack.slots.some(
+        (slot) =>
+          slot.key === lastAsked &&
+          slot.requiredFor.includes('handover') &&
+          slots[slot.key] !== undefined,
+      );
+    // The customer gave every detail at once: straight to the phone step.
+    const complete =
+      pack.slots.some((slot) => slot.requiredFor.includes('handover')) &&
+      firstMissing(pack, slots, 'handover') === undefined;
+    if (!wanted && !answeredHandoverSlot && !complete) return undefined;
     const detail = firstMissing(pack, slots, 'handover');
     // Asked once and still missing: never loop, a person takes it from here.
     const question = detail?.questions[localeId];
@@ -1268,9 +1276,11 @@ export async function runAgentTurn(
       !input.contact.hasPhone &&
       !input.contact.phoneRequested
     )
-      return finish(locale().templates.phoneRequest, 'ANSWERED', {
-        phoneRequested: true,
-      });
+      return finish(
+        pack.contactQuestion?.[localeId] ?? locale().templates.phoneRequest,
+        'ANSWERED',
+        { phoneRequested: true },
+      );
     return handover('NO_DATA');
   };
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
@@ -1321,7 +1331,9 @@ export async function runAgentTurn(
       ),
     );
     if (unsureLanguage) return unsureLanguage;
-    const next = firstMissing(pack, slots, 'search');
+    const next =
+      firstMissing(pack, slots, 'search') ??
+      firstMissing(pack, slots, 'handover');
     const listed = await catalogList(
       [locale().templates.catalogIntro],
       [next?.questions[localeId] ?? locale().templates.anythingElse],
@@ -1344,7 +1356,9 @@ export async function runAgentTurn(
   // A pack that hides prices never reaches search, quote or the model with a
   // price question: it collects the request details and a phone, then hands over.
   if (pack.hidePrices && !knowledgeTurn && !regulated && !schedulingTurn) {
-    const details = collectDetailsThenHandover(intent === 'price');
+    // An answered detail is not a trigger here: the catalog answer comes
+    // first and the next detail is asked after it (nextQuestion).
+    const details = collectDetailsThenHandover(intent === 'price', false);
     if (details) return details;
   }
 
@@ -1448,6 +1462,7 @@ export async function runAgentTurn(
     // request details, then once for a phone number, before the hand-over.
     const details = collectDetailsThenHandover(
       intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
+      true,
     );
     if (details) return details;
     try {
@@ -1550,7 +1565,8 @@ export async function runAgentTurn(
 
   // 6. Guardrail (also for the code-rendered fallback below), one
   // regeneration, then a safe code-rendered fallback.
-  const quoteMissing = firstMissing(pack, slots, 'quote');
+  const quoteMissing =
+    firstMissing(pack, slots, 'quote') ?? firstMissing(pack, slots, 'handover');
   // ADR 073 A2: a detail asked for in the previous reply and still missing is
   // not asked again; the reply offers the options or a person instead.
   const askedBefore =

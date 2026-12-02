@@ -92,22 +92,68 @@ describe('hidePrices pack (travel@2)', () => {
     };
     const first = await run({ destination: 'Antalya' }, {});
     expect(first.result.outcome).toBe('ASKED_SLOT');
-    expect(first.result.askedSlot).toBe('travelMonth');
+    expect(first.result.askedSlot).toBe('travelDate');
     expect(first.usage.length).toBe(1); // extraction only
     const phone = await run(
-      { destination: 'Antalya', travelMonth: 'July' },
-      { progress: asked('partySize') },
+      { destination: 'Antalya', travelDate: 'July', travellers: '2 adults' },
+      { progress: asked('travellers') },
     );
     expect(phone.result.phoneRequested).toBe(true);
+    expect(phone.result.reply).toBe(pack.contactQuestion!['en']);
     const done = await run(
-      { destination: 'Antalya', travelMonth: 'July', partySize: '2' },
+      { destination: 'Antalya', travelDate: 'July', travellers: '2 adults' },
       { contact: { hasPhone: false, phoneRequested: true } },
     );
     expect(done.result.handover).toBe('NO_DATA');
     expect(done.result.facts.some((f) => f.value.kind === 'price')).toBe(false);
   });
 
-  it('an availability question keeps the normal catalog flow (searches)', async () => {
+  it('all details in one message: phone question, no repeat, then hand-over; a phone hands over at once', async () => {
+    const all = {
+      destination: 'Antalya',
+      travelDate: 'July',
+      travellers: '2 adults',
+    };
+    const run = (
+      slots: Record<string, string | null>,
+      input: Record<string, unknown>,
+    ): ReturnType<typeof runTurn> =>
+      runTurn({
+        provider: new ScriptedLlmProvider([
+          extraction(slots, 'other', 'en', 'Latn', pack),
+        ]),
+        text: 'Antalya in July, 2 adults',
+        pack,
+        connector: tourismConnector(),
+        input: { conversationLocale: 'en', ...input },
+      });
+    const first = await run(all, { contact: noPhone });
+    expect(first.result.phoneRequested).toBe(true);
+    expect(first.result.reply).toBe(pack.contactQuestion!['en']);
+    const second = await run(all, {
+      contact: { hasPhone: false, phoneRequested: true },
+    });
+    expect(second.result.handover).toBe('NO_DATA');
+    const withPhone = await run(all, {
+      contact: { hasPhone: true, phoneRequested: false },
+    });
+    expect(withPhone.result.handover).toBe('NO_DATA');
+  });
+
+  it('a greeting asks the destination first', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'greeting', 'en', 'Latn', pack),
+      ]),
+      text: 'Hello',
+      pack,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.askedSlot).toBe('destination');
+  });
+
+  it('a catalog question mid-flow is answered, then the next missing detail is asked', async () => {
     const { result } = await runTurn({
       provider: new ScriptedLlmProvider([
         extraction(
@@ -117,14 +163,37 @@ describe('hidePrices pack (travel@2)', () => {
           'Latn',
           pack,
         ),
-        { kind: 'tools', text: 'ok' },
+        { kind: 'tools', text: `Yes. ${pack.slots[1]!.questions['en']}` },
       ]),
       text: 'Are there places to Antalya?',
       pack,
       connector: tourismConnector(),
       input: { conversationLocale: 'en', contact: noPhone },
     });
-    expect(result.askedSlot).not.toBe('travelMonth');
     expect(result.facts.some((f) => f.value.kind === 'price')).toBe(false);
+    expect(result.askedSlot).toBe('travelDate');
+  });
+
+  it('an answered detail is followed by the catalog answer, then the next detail', async () => {
+    const { result, usage } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Antalya' }, 'other', 'en', 'Latn', pack),
+        {
+          kind: 'tools',
+          text: `We have tours. ${pack.slots[1]!.questions['en']}`,
+        },
+      ]),
+      text: 'Antalya',
+      pack,
+      connector: tourismConnector(),
+      input: {
+        conversationLocale: 'en',
+        contact: noPhone,
+        progress: asked('destination'),
+      },
+    });
+    expect(usage.length).toBeGreaterThan(1); // the model answered, not a bare question
+    expect(result.facts.some((f) => f.value.kind === 'price')).toBe(false);
+    expect(result.askedSlot).toBe('travelDate');
   });
 });
