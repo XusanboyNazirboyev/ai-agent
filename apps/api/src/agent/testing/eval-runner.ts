@@ -32,7 +32,7 @@ import type {
 } from '../../core/locales/locale-pack.js';
 import { groupOf } from './eval-coverage.js';
 import { EDUCATION_PACK } from '../../packs/education/education.pack.js';
-import { TRAVEL_PACK } from '../../packs/travel/travel.pack.js';
+import { TRAVEL_PACK, TRAVEL_PACK_V2 } from '../../packs/travel/travel.pack.js';
 import { GENERAL_PACK } from '../../packs/general/general.pack.js';
 import { AUTO_PARTS_PACK } from '../../packs/auto-parts/auto-parts.pack.js';
 import { AUTO_SALES_PACK } from '../../packs/auto-sales/auto-sales.pack.js';
@@ -103,7 +103,7 @@ export const EvalCaseSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
     pack: z
-      .enum(['education', 'travel', 'general', ...SALES_PACK_KEYS])
+      .enum(['education', 'travel', 'travel-v2', 'general', ...SALES_PACK_KEYS])
       .default('education'),
     locale: z.enum(LOCALES),
     category: z.string().min(1),
@@ -251,6 +251,7 @@ export function loadCases(root: string): EvalCase[] {
 export const EVAL_PACKS = {
   education: EDUCATION_PACK,
   travel: TRAVEL_PACK,
+  'travel-v2': TRAVEL_PACK_V2,
   general: GENERAL_PACK,
   'home-appliances': HOME_APPLIANCES_PACK,
   'auto-sales': AUTO_SALES_PACK,
@@ -330,7 +331,12 @@ function connectorFor(
   kind: EvalCase['connector'],
   pack: EvalCase['pack'] = 'education',
 ): CrmConnector | null {
-  if (pack !== 'education' && pack !== 'travel' && pack !== 'general') {
+  if (
+    pack !== 'education' &&
+    pack !== 'travel' &&
+    pack !== 'travel-v2' &&
+    pack !== 'general'
+  ) {
     // Sales packs run on their own fictional catalog (`mock-<pack key>`).
     if (kind === 'default') return salesConnector(pack);
     if (kind === 'none') return null;
@@ -362,7 +368,7 @@ function connectorFor(
       });
     throw new Error(`connector variant ${kind} is not defined for general`);
   }
-  if (pack === 'travel') {
+  if (pack === 'travel' || pack === 'travel-v2') {
     // The travel domain runs on the fictional tourism catalog.
     if (kind === 'default') return tourismConnector();
     if (kind === 'none') return null;
@@ -904,6 +910,7 @@ export async function runCase(
                     {
                       education: ESTABLISHING_MESSAGES,
                       travel: TRAVEL_ESTABLISHING_MESSAGES,
+                      'travel-v2': TRAVEL_ESTABLISHING_MESSAGES,
                       general: GENERAL_ESTABLISHING_MESSAGES,
                     } as Record<string, Readonly<Record<string, string>>>
                   )[evalCase.pack]?.[evalCase.input.conversationLocale] ??

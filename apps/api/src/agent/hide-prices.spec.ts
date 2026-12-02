@@ -197,4 +197,27 @@ describe('hidePrices pack (travel@2)', () => {
     expect(result.facts.some((f) => f.value.kind === 'price')).toBe(false);
     expect(result.askedSlot).toBe('travelDate');
   });
+
+  it('code asks the next detail when the model did not, and never asks the phone early', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          { destination: 'Antalya' },
+          'availability',
+          'en',
+          'Latn',
+          pack,
+        ),
+        { kind: 'tools', text: 'Yes, we have tours to Antalya.' },
+      ]),
+      text: 'Are there tours to Antalya?',
+      pack,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.reply).toContain(pack.slots[1]!.questions['en']!);
+    expect(result.askedSlot).toBe('travelDate');
+    expect(result.phoneRequested).not.toBe(true);
+    expect(result.reply).not.toContain(pack.contactQuestion!['en']!);
+  });
 });

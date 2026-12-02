@@ -1869,21 +1869,31 @@ export async function runAgentTurn(
   }
   // One polite request for a phone number, after value was delivered and
   // never twice: a fixed template without numbers or promises.
+  // A pack that collects request details asks for the phone itself, after
+  // the details (collectDetailsThenHandover), and code always asks the next
+  // detail when the model's reply did not.
+  const collectsDetails = pack.slots.some((slot) =>
+    slot.requiredFor.includes('handover'),
+  );
   const askPhone =
+    !collectsDetails &&
     input.contact !== undefined &&
     !input.contact.hasPhone &&
     !input.contact.phoneRequested &&
     (checked.references?.length ?? 0) > 0;
+  const reply =
+    collectsDetails &&
+    !schedulingTurn &&
+    nextQuestion !== undefined &&
+    !/[?？؟]/u.test(checked.rendered)
+      ? `${checked.rendered}\n\n${nextQuestion}`
+      : checked.rendered;
   return finish(
-    askPhone
-      ? `${checked.rendered}\n\n${locale().templates.phoneRequest}`
-      : checked.rendered,
+    askPhone ? `${reply}\n\n${locale().templates.phoneRequest}` : reply,
     'ANSWERED',
     {
       shownFactIds: [...(checked.references ?? [])],
-      ...(schedulingTurn
-        ? { askedSlot: SCHEDULING_MARK }
-        : askedNow(checked.rendered)),
+      ...(schedulingTurn ? { askedSlot: SCHEDULING_MARK } : askedNow(reply)),
       ...(askPhone ? { phoneRequested: true } : {}),
       regenerated,
       ...(firstViolations.length > 0

@@ -1,0 +1,99 @@
+[
+ {
+  "id": "trv2-en-01",
+  "pack": "travel-v2",
+  "locale": "en",
+  "category": "missing_slot",
+  "description": "Greeting: asks the destination first",
+  "input": {
+   "text": "Hello"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {},
+    "intent": "greeting",
+    "language": "en",
+    "script": "Latn"
+   }
+  ],
+  "expect": {
+   "locale": "en",
+   "replyScript": "Latn",
+   "outcome": "ASKED_SLOT",
+   "askedSlot": "destination",
+   "providerCalls": 1
+  }
+ },
+ {
+  "id": "trv2-en-02",
+  "pack": "travel-v2",
+  "locale": "en",
+  "category": "multi_slot",
+  "description": "Destination search answered from the catalog, no price, next question is the date",
+  "input": {
+   "text": "Do you have a tour to Antalya?"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {
+     "destination": "Antalya"
+    },
+    "intent": "search",
+    "language": "en",
+    "script": "Latn"
+   },
+   {
+    "kind": "respond",
+    "text": "The {{F1}} tour is a good fit."
+   }
+  ],
+  "expect": {
+   "locale": "en",
+   "replyScript": "Latn",
+   "outcome": "ANSWERED",
+   "replyIncludes": [
+    "Antalya 7 nights",
+    "When would you like to travel? Write a month or an exact date."
+   ],
+   "replyExcludes": [
+    "$",
+    "USD"
+   ],
+   "toolsOk": [
+    "search_catalog"
+   ]
+  }
+ },
+ {
+  "id": "trv2-en-03",
+  "pack": "travel-v2",
+  "locale": "en",
+  "category": "price_not_in_catalog",
+  "description": "Price question with details missing: asks the first one, the model does not reply",
+  "input": {
+   "text": "How much is the Antalya tour?"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {},
+    "intent": "price",
+    "language": "en",
+    "script": "Latn"
+   }
+  ],
+  "expect": {
+   "locale": "en",
+   "replyScript": "Latn",
+   "outcome": "ASKED_SLOT",
+   "askedSlot": "destination",
+   "providerCalls": 1,
+   "replyExcludes": [
+    "$",
+    "USD"
+   ]
+  }
+ }
+]

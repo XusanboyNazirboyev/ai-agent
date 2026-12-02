@@ -1,0 +1,99 @@
+[
+ {
+  "id": "trv2-ru-01",
+  "pack": "travel-v2",
+  "locale": "ru",
+  "category": "missing_slot",
+  "description": "Greeting: asks the destination first",
+  "input": {
+   "text": "Здравствуйте"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {},
+    "intent": "greeting",
+    "language": "ru",
+    "script": "Cyrl"
+   }
+  ],
+  "expect": {
+   "locale": "ru",
+   "replyScript": "Cyrl",
+   "outcome": "ASKED_SLOT",
+   "askedSlot": "destination",
+   "providerCalls": 1
+  }
+ },
+ {
+  "id": "trv2-ru-02",
+  "pack": "travel-v2",
+  "locale": "ru",
+  "category": "multi_slot",
+  "description": "Destination search answered from the catalog, no price, next question is the date",
+  "input": {
+   "text": "Есть тур в Анталью?"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {
+     "destination": "Antalya"
+    },
+    "intent": "search",
+    "language": "ru",
+    "script": "Cyrl"
+   },
+   {
+    "kind": "respond",
+    "text": "Тур {{F1}} подходит."
+   }
+  ],
+  "expect": {
+   "locale": "ru",
+   "replyScript": "Cyrl",
+   "outcome": "ANSWERED",
+   "replyIncludes": [
+    "Antalya 7 nights",
+    "Когда вы хотите поехать? Напишите месяц или точную дату."
+   ],
+   "replyExcludes": [
+    "$",
+    "USD"
+   ],
+   "toolsOk": [
+    "search_catalog"
+   ]
+  }
+ },
+ {
+  "id": "trv2-ru-03",
+  "pack": "travel-v2",
+  "locale": "ru",
+  "category": "price_not_in_catalog",
+  "description": "Price question with details missing: asks the first one, the model does not reply",
+  "input": {
+   "text": "Сколько стоит тур в Анталью?"
+  },
+  "scripted": [
+   {
+    "kind": "extract",
+    "slots": {},
+    "intent": "price",
+    "language": "ru",
+    "script": "Cyrl"
+   }
+  ],
+  "expect": {
+   "locale": "ru",
+   "replyScript": "Cyrl",
+   "outcome": "ASKED_SLOT",
+   "askedSlot": "destination",
+   "providerCalls": 1,
+   "replyExcludes": [
+    "$",
+    "USD"
+   ]
+  }
+ }
+]
