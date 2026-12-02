@@ -796,7 +796,7 @@
   "toast.channelDisconnected": "Бот отключён.",
   "toast.groupSaved": "Группа операторов сохранена.",
   "errors.INVALID_TOKEN": "Это не токен бота.",
-  "errors.ALREADY_CONNECTED": "Этот бот уже подключён к другому рабочему пространству.",
+  "errors.ALREADY_CONNECTED": "Этот аккаунт подключён к другому рабочему пространству. Сначала отключите его там, затем попробуйте снова.",
   "errors.NOT_CONNECTED": "Сначала подключите бота.",
   "errors.SECRETS_NOT_CONFIGURED": "На сервере нет ключа шифрования для токенов ботов.",
   "errors.PUBLIC_URL_NOT_CONFIGURED": "На сервере не задан публичный адрес для вебхука.",

@@ -387,18 +387,32 @@ export class InstagramConnectController {
     via: Via,
     retried = false,
   ): Promise<ChannelAccountSummary> {
-    const existing = await this.crossTenant.channelAccount.findUnique({
+    const found = await this.crossTenant.channelAccount.findUnique({
       where: {
         channelType_externalAccountId: {
           channelType: 'instagram',
           externalAccountId: me.userId,
         },
       },
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, status: true },
     });
-    // Another tenant's account: refuse without saying whose.
-    if (existing && existing.tenantId !== who.tenantId)
-      throw refuse('ALREADY_CONNECTED');
+    let existing: { id: string } | null = found;
+    if (found && found.tenantId !== who.tenantId) {
+      // Owner 2026-12-02: an account another workspace disconnected (switched
+      // off, every token deleted) goes to whoever proves control of it now;
+      // the old workspace keeps its conversations under a released id. One
+      // still connected there is refused without saying whose.
+      const tokens = await this.crossTenant.channelSecret.count({
+        where: { tenantId: found.tenantId, channelAccountId: found.id },
+      });
+      if (found.status !== 'DISABLED' || tokens > 0)
+        throw refuse('ALREADY_CONNECTED');
+      await this.crossTenant.channelAccount.updateMany({
+        where: { id: found.id, tenantId: found.tenantId, status: 'DISABLED' },
+        data: { externalAccountId: `released:${found.id}` },
+      });
+      existing = null;
+    }
     const displayName = me.username ? `@${me.username}` : null;
     const [keep, drop] =
       via === 'oauth'
