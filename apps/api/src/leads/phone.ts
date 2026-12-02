@@ -50,3 +50,17 @@ export function usernameFromCustomerText(text: string): string | undefined {
     );
   return m?.[1];
 }
+
+/**
+ * ADR 102: a typed @name is the customer's own contact only on the turn that
+ * answered the contact question and completed the request; elsewhere it may
+ * name someone else ("write to @friend").
+ */
+export function contactUsernameFromTurn(
+  handover: string | undefined,
+  text: string,
+): string | undefined {
+  return handover === 'REQUEST_COMPLETE'
+    ? usernameFromCustomerText(text)
+    : undefined;
+}

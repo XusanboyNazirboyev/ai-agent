@@ -27,7 +27,7 @@ import { LeadService } from '../../leads/lead.service.js';
 import { ActionService } from '../../actions/action.service.js';
 import {
   phoneFromCustomerText,
-  usernameFromCustomerText,
+  contactUsernameFromTurn,
 } from '../../leads/phone.js';
 import { selectInboundBatch, type InboundBatch } from './inbound-batch.js';
 import { startTyping } from './typing-indicator.js';
@@ -951,7 +951,12 @@ export class TelegramAgentPipeline {
             conversationRow.contactId,
             phone,
           );
-        const typedUsername = usernameFromCustomerText(claim.text);
+        // ADR 102: a typed @name counts only as the answer to the contact
+        // question (the turn that completes the request), never "@friend".
+        const typedUsername = contactUsernameFromTurn(
+          result.handover,
+          claim.text,
+        );
         if (typedUsername && conversationRow)
           await this.leadService.captureUsername(
             tx,

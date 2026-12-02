@@ -473,7 +473,9 @@ export class AgentTools {
           titleFact,
           title: item.title,
           ...(item.description ? { description: item.description } : {}),
-          attributes: item.attributes,
+          attributes: this.context.pack.hidePrices
+            ? withoutPriceAttributes(item.attributes)
+            : item.attributes,
         };
       }),
     });
@@ -1285,4 +1287,18 @@ export class AgentTools {
         };
     }
   }
+}
+
+/**
+ * ADR 102: a pack that hides prices never shows the model an attribute that
+ * names a price (a sheet or CRM may map a price column there). The guardrail
+ * stays the backstop for prices written into free text.
+ */
+const PRICE_ATTRIBUTE =
+  /price|cost|amount|fee|tariff|narx|нарх|цен|стоим|тариф|сумм/iu;
+export function withoutPriceAttributes<T>(attributes: T): T {
+  if (!attributes || typeof attributes !== 'object') return attributes;
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([key]) => !PRICE_ATTRIBUTE.test(key)),
+  ) as T;
 }

@@ -3,6 +3,7 @@ import {
   extractPhone,
   phoneFromCustomerText,
   usernameFromCustomerText,
+  contactUsernameFromTurn,
 } from './phone.js';
 
 describe('extractPhone', () => {
@@ -69,5 +70,15 @@ describe('usernameFromCustomerText', () => {
     expect(usernameFromCustomerText('@abc')).toBeUndefined();
     expect(usernameFromCustomerText('@1abcde')).toBeUndefined();
     expect(usernameFromCustomerText('salom')).toBeUndefined();
+  });
+});
+
+describe('contactUsernameFromTurn', () => {
+  it('keeps a typed @name only on the turn that completed the request', () => {
+    expect(contactUsernameFromTurn('REQUEST_COMPLETE', '@ali_vali')).toBe(
+      'ali_vali',
+    );
+    expect(contactUsernameFromTurn('NO_DATA', '@ali_vali')).toBeUndefined();
+    expect(contactUsernameFromTurn(undefined, '@ali_vali')).toBeUndefined();
   });
 });

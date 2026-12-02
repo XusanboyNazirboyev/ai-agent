@@ -517,9 +517,13 @@ export class AgentConversationService implements OnModuleInit {
               // Owner 2026-11-23: ask again after a day, not never again; a
               // returning customer without a phone is asked once more.
               createdAt: { gte: new Date(Date.now() - PHONE_ASK_AGAIN_MS) },
-              OR: INITIAL_LOCALE_PACKS.map((pack) => ({
-                text: { contains: pack.templates.phoneRequest },
-              })),
+              // ADR 102: a pack may ask for the contact in its own words.
+              OR: [
+                ...INITIAL_LOCALE_PACKS.map(
+                  (locale) => locale.templates.phoneRequest,
+                ),
+                ...Object.values(pack.contactQuestion ?? {}),
+              ].map((text) => ({ text: { contains: text } })),
             },
             select: { id: true },
           }),

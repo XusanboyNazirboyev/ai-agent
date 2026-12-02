@@ -1262,10 +1262,12 @@ export async function runAgentTurn(
           slot.requiredFor.includes('handover') &&
           slots[slot.key] !== undefined,
       );
+    // A pack that collects no details hands a wanted question over at once,
+    // exactly as before ADR 102.
+    if (!pack.slots.some((slot) => slot.requiredFor.includes('handover')))
+      return wanted ? handover('NO_DATA') : undefined;
     // The customer gave every detail at once: straight to the phone step.
-    const complete =
-      pack.slots.some((slot) => slot.requiredFor.includes('handover')) &&
-      firstMissing(pack, slots, 'handover') === undefined;
+    const complete = firstMissing(pack, slots, 'handover') === undefined;
     if (!wanted && !answeredHandoverSlot && !complete) return undefined;
     const detail = firstMissing(pack, slots, 'handover');
     // Asked once and still missing: never loop, a person takes it from here.

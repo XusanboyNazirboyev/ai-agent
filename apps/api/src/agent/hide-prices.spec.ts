@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentTurnInput } from '../core/agent/agent-turn.js';
-import { AgentTools } from '../core/agent/tools.js';
+import { AgentTools, withoutPriceAttributes } from '../core/agent/tools.js';
 import { FactStore } from '../core/agent/facts.js';
 import { TurnBudget } from '../core/llm/budget.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
@@ -219,5 +219,17 @@ describe('hidePrices pack (travel@2)', () => {
     expect(result.askedSlot).toBe('travelDate');
     expect(result.phoneRequested).not.toBe(true);
     expect(result.reply).not.toContain(pack.contactQuestion!['en']!);
+  });
+
+  it('price-like attributes are never shown to the model', () => {
+    expect(
+      withoutPriceAttributes({
+        nights: '7',
+        Narxi: '1200',
+        price_usd: '900',
+        Цена: '100',
+        hotel: '4*',
+      }),
+    ).toEqual({ nights: '7', hotel: '4*' });
   });
 });

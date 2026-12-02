@@ -108,6 +108,17 @@ describe('knowledge turn (ADR 060)', () => {
     },
   );
 
+  it('a pack without handover slots hands a price question over at once, even without a phone', async () => {
+    const { result } = await ask(
+      'How much is it?',
+      [extraction({}, 'price')],
+      found(),
+      { input: { contact: { hasPhone: false, phoneRequested: false } } },
+    );
+    expect(result.handover).toBe('NO_DATA');
+    expect(result.phoneRequested).not.toBe(true);
+  });
+
   it('hands over NO_DATA when the search finds nothing', async () => {
     const { result } = await ask(
       'Do you have parking?',
