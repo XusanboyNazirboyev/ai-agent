@@ -797,7 +797,7 @@
   "toast.channelDisconnected": "Bot uzildi.",
   "toast.groupSaved": "Operatorlar guruhi saqlandi.",
   "errors.INVALID_TOKEN": "Bu bot tokeni emas.",
-  "errors.ALREADY_CONNECTED": "Bu bot boshqa ish maydoniga allaqachon ulangan.",
+  "errors.ALREADY_CONNECTED": "Bu hisob boshqa ish maydoniga ulangan. Avval u yerda uzing, keyin qayta urinib ko‘ring.",
   "errors.NOT_CONNECTED": "Avval botni ulang.",
   "errors.SECRETS_NOT_CONFIGURED": "Serverda bot tokenlari uchun shifrlash kaliti yo‘q.",
   "errors.PUBLIC_URL_NOT_CONFIGURED": "Serverda webhook uchun ommaviy manzil belgilanmagan.",

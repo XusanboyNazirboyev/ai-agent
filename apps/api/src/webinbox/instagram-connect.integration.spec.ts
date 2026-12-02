@@ -582,6 +582,35 @@ describe('connecting an Instagram professional account from the web API', () => 
     expect(again.id).toBe(first.id);
   });
 
+  it('an account another tenant disconnected can be connected here; a merely disabled one cannot', async () => {
+    const s = setup();
+    const a = await tenant();
+    const b = await tenant();
+    const first = await s.controller.connect(a.request, {
+      accessToken: TOKEN,
+    });
+    // Switched off but the token is kept: still that workspace's account.
+    await s.controller.disable(a.request, first.id);
+    await expect(
+      s.controller.connect(b.request, { accessToken: TOKEN }),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_CONNECTED' } });
+    // Disconnected (every token deleted): released to whoever proves control.
+    await s.controller.disconnect(a.request, first.id);
+    const moved = await s.controller.connect(b.request, {
+      accessToken: TOKEN,
+    });
+    expect(moved.id).not.toBe(first.id);
+    const old = await db.channelAccount.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(old.tenantId).toBe(a.tenantId);
+    expect(old.externalAccountId).toBe(`released:${first.id}`);
+    expect(
+      (await db.channelAccount.findUniqueOrThrow({ where: { id: moved.id } }))
+        .tenantId,
+    ).toBe(b.tenantId);
+  });
+
   it('comment replies (owner 2026-11-24): on subscribes comments, a refusal changes nothing, words are kept, owners/admins only', async () => {
     const s = setup();
     const t = await tenant();

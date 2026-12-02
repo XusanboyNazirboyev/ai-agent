@@ -797,7 +797,7 @@
   "toast.channelDisconnected": "Bot disconnected.",
   "toast.groupSaved": "Operator group saved.",
   "errors.INVALID_TOKEN": "That is not a valid bot token.",
-  "errors.ALREADY_CONNECTED": "This bot is already connected to another workspace.",
+  "errors.ALREADY_CONNECTED": "This account is connected to another workspace. Disconnect it there first, then try again.",
   "errors.NOT_CONNECTED": "Connect the bot first.",
   "errors.SECRETS_NOT_CONFIGURED": "The server has no encryption key for bot tokens.",
   "errors.PUBLIC_URL_NOT_CONFIGURED": "The server has no public address for the webhook.",
