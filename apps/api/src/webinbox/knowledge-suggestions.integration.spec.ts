@@ -129,6 +129,24 @@ describe('FAQ suggestions', () => {
     ).rejects.toMatchObject({ response: { code: 'NOT_PENDING' } });
   });
 
+  it('two approves and a dismiss at once leave one decision and one FAQ', async () => {
+    const a = await world();
+    const row = await a.suggest('Is there a discount for kids?', 'Ask us.');
+    const results = await Promise.allSettled([
+      controller.approve(a.as('OWNER'), row.id),
+      controller.approve(a.as('OWNER'), row.id),
+      controller.dismiss(a.as('OWNER'), row.id),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const saved = await db.faqSuggestion.findUniqueOrThrow({
+      where: { id: row.id },
+    });
+    const faqs = await db.knowledgeDocument.count({
+      where: { tenantId: a.t.id, source: { startsWith: 'faq:' } },
+    });
+    expect(faqs).toBe(saved.status === 'APPROVED' ? 1 : 0);
+  });
+
   it('refuses an empty answer, accepts it after an edit', async () => {
     const a = await world();
     const row = await a.suggest('Do you have parking?', null);

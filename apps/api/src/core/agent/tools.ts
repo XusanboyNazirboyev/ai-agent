@@ -1,3 +1,4 @@
+import { statesPrice } from './guardrails.js';
 import {
   unifyApostrophes,
   updatedLatnToLegacy,
@@ -1110,7 +1111,12 @@ export class AgentTools {
         query,
       });
     const minScore = this.context.pack.knowledge.minScore;
-    const relevant = result.passages.filter((p) => p.score >= minScore);
+    // A pack that hides prices never shows one from a text either (any
+    // document or FAQ, owner-written or learned): such a passage is skipped.
+    const hidePrices = this.context.pack.hidePrices === true;
+    const relevant = result.passages.filter(
+      (p) => p.score >= minScore && !(hidePrices && statesPrice(p.text)),
+    );
     const outcome: ToolOutcomeType =
       relevant.length > 0 ? 'FOUND' : 'NOT_FOUND';
     this.trace.push({

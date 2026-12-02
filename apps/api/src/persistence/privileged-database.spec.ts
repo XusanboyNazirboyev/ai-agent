@@ -87,6 +87,7 @@ const ALLOWED = new Map([
     'pending calls due analysis, claimed by attempt (ADR 085)',
   ],
   ['leads/lead-sync.service.ts', 'CRM writes to retry or recover'],
+  ['learning/chat-learning-worker.module.ts', 'weekly learning lists tenants'],
   ['retention/retention.service.ts', 'tenants to purge'],
   ['actions/action.service.ts', 'stale proposals, retries, recoveries'],
   ['handover/handover-sla.service.ts', 'overdue handovers'],

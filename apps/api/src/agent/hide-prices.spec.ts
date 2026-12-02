@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { AgentTurnInput } from '../core/agent/agent-turn.js';
 import { AgentTools, withoutPriceAttributes } from '../core/agent/tools.js';
 import { FactStore } from '../core/agent/facts.js';
+import type {
+  KnowledgePassage,
+  KnowledgeSearchResult,
+} from '../core/knowledge/passage.js';
 import { TurnBudget } from '../core/llm/budget.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import { TRAVEL_PACK, TRAVEL_PACK_V2 } from '../packs/travel/travel.pack.js';
@@ -231,5 +235,59 @@ describe('hidePrices pack (travel@2)', () => {
         hotel: '4*',
       }),
     ).toEqual({ nights: '7', hotel: '4*' });
+  });
+});
+
+describe('hidePrices and knowledge texts', () => {
+  const passage = (documentId: string, text: string): KnowledgePassage => ({
+    documentId,
+    text,
+    title: 'FAQ',
+    source: 'faq',
+    updatedAt: '2026-12-01T00:00:00Z',
+    regulated: false,
+    topic: null,
+    score: 0.9,
+  });
+  const knowledgeFacts = async (
+    forPack: typeof TRAVEL_PACK,
+  ): Promise<string[]> => {
+    const facts = new FactStore();
+    const tools = new AgentTools({
+      connector: tourismConnector(),
+      pack: forPack,
+      facts,
+      budget: new TurnBudget(TEST_LIMITS, {
+        conversationSpentNano: 0,
+        tenantMonthSpentNano: 0,
+      }),
+      timeoutMs: 200,
+      now: (): Date => new Date('2026-10-23T10:00:00Z'),
+      scope: { tenantId: 'tenant-eval', conversationId: 'c' },
+      knowledge: {
+        search: (): Promise<KnowledgeSearchResult> =>
+          Promise.resolve({
+            ok: true as const,
+            passages: [
+              passage('priced', 'Antalya turi 7 kun, narxi 650 $ dan.'),
+              passage('plain', 'Vizani o‘zimiz rasmiylashtiramiz.'),
+            ],
+          }),
+      },
+    });
+    await tools.searchKnowledge('tur haqida');
+    return facts
+      .list()
+      .flatMap((f) => (f.value.kind === 'knowledge' ? [f.value.text] : []));
+  };
+
+  it('travel@2 never takes a passage that states a price as a fact', async () => {
+    expect(await knowledgeFacts(pack)).toEqual([
+      'Vizani o‘zimiz rasmiylashtiramiz.',
+    ]);
+  });
+
+  it('travel@1 keeps both passages', async () => {
+    expect(await knowledgeFacts(TRAVEL_PACK)).toHaveLength(2);
   });
 });

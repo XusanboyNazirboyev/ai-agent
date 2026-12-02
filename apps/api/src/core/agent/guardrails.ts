@@ -100,11 +100,16 @@ export function titleHardFact(
   return null;
 }
 
+/** Whether free text states a money amount or a bare price. */
+export function statesPrice(text: string): boolean {
+  const lower = unifyApostrophes(text).toLowerCase();
+  return CURRENCY.test(lower) || PRICE_LIKE.test(lower);
+}
+
 /** Whether free text states a money amount, a date/time or a bare price. */
 export function statesPriceOrDate(text: string): boolean {
-  const lower = unifyApostrophes(text).toLowerCase();
   return (
-    CURRENCY.test(lower) || DATE_OR_TIME.test(lower) || PRICE_LIKE.test(lower)
+    statesPrice(text) || DATE_OR_TIME.test(unifyApostrophes(text).toLowerCase())
   );
 }
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -222,13 +221,12 @@ export class KnowledgeSuggestionsController {
     const parsed = Edit.safeParse(body);
     if (!parsed.success)
       throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
-    const row = await this.load(principal.tenantId, id);
-    if (row.status !== 'PENDING')
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
+    await this.load(principal.tenantId, id);
     const { question, answer, language } = parsed.data;
+    let changed: number;
     try {
-      await this.prisma.faqSuggestion.update({
-        where: { id },
+      ({ count: changed } = await this.prisma.faqSuggestion.updateMany({
+        where: { id, tenantId: principal.tenantId, status: 'PENDING' },
         data: {
           ...(question ? { question, questionKey: questionKey(question) } : {}),
           ...(answer !== undefined
@@ -239,12 +237,14 @@ export class KnowledgeSuggestionsController {
             : {}),
           ...(language ? { language } : {}),
         },
-      });
+      }));
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002')
         throw err(ConflictException, 'DUPLICATE', 'errors.conflict');
       throw error;
     }
+    if (changed !== 1)
+      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
     await this.audit(principal, 'knowledge.suggestion_edited', id);
     return { id };
   }
@@ -260,28 +260,39 @@ export class KnowledgeSuggestionsController {
   ): Promise<void> {
     if (!row.answer)
       throw err(BadRequestException, 'ANSWER_REQUIRED', 'errors.invalidBody');
-    const faqId = randomUUID();
-    await this.writer.save(
-      principal,
-      faqId,
-      {
-        question: row.question,
-        answer: row.answer,
-        language: ['uz', 'ru', 'en'].includes(row.language)
-          ? row.language
-          : null,
-        regulated: false,
-      },
-      'knowledge.faq_created',
-    );
-    await this.prisma.faqSuggestion.update({
-      where: { id: row.id },
+    // Claim the row first, so a concurrent approve or dismiss gets NOT_PENDING;
+    // the FAQ id is the suggestion id, so writing it again replaces it.
+    const claimed = await this.prisma.faqSuggestion.updateMany({
+      where: { id: row.id, tenantId: principal.tenantId, status: 'PENDING' },
       data: {
         status: 'APPROVED',
-        faqDocumentId: faqId,
+        faqDocumentId: row.id,
         decidedAt: new Date(),
       },
     });
+    if (claimed.count !== 1)
+      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
+    try {
+      await this.writer.save(
+        principal,
+        row.id,
+        {
+          question: row.question,
+          answer: row.answer,
+          language: ['uz', 'ru', 'en'].includes(row.language)
+            ? row.language
+            : null,
+          regulated: false,
+        },
+        'knowledge.faq_created',
+      );
+    } catch (error) {
+      await this.prisma.faqSuggestion.updateMany({
+        where: { id: row.id, tenantId: principal.tenantId, status: 'APPROVED' },
+        data: { status: 'PENDING', faqDocumentId: null, decidedAt: null },
+      });
+      throw error;
+    }
     await this.audit(principal, 'knowledge.suggestion_approved', row.id);
   }
 
@@ -332,8 +343,7 @@ export class KnowledgeSuggestionsController {
     if (row.status !== 'PENDING')
       throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
     await this.approveRow(principal, row);
-    const done = await this.load(principal.tenantId, id);
-    return { id, faqDocumentId: done.faqDocumentId! };
+    return { id, faqDocumentId: id };
   }
 
   @Post(':id/dismiss')
@@ -343,13 +353,13 @@ export class KnowledgeSuggestionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ id: string }> {
     const principal = this.principal(request);
-    const row = await this.load(principal.tenantId, id);
-    if (row.status !== 'PENDING')
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
-    await this.prisma.faqSuggestion.update({
-      where: { id },
+    await this.load(principal.tenantId, id);
+    const { count } = await this.prisma.faqSuggestion.updateMany({
+      where: { id, tenantId: principal.tenantId, status: 'PENDING' },
       data: { status: 'DISMISSED', decidedAt: new Date() },
     });
+    if (count !== 1)
+      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
     await this.audit(principal, 'knowledge.suggestion_dismissed', id);
     return { id };
   }
