@@ -26,10 +26,14 @@ import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
-export const FAQ_SOURCE_PREFIX = 'faq:';
-/** Question + answer must stay one chunk (maxChars 900) so an answer is read back exactly. */
-export const FAQ_QUESTION_MAX = 200;
-export const FAQ_ANSWER_MAX = 600;
+import { FaqWriter } from './faq-writer.service.js';
+import {
+  FAQ_ANSWER_MAX,
+  FAQ_QUESTION_MAX,
+  FAQ_SOURCE_PREFIX,
+} from './faq-writer.service.js';
+
+export { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX, FAQ_SOURCE_PREFIX };
 const MAX_FAQ = 500;
 
 const FaqEntry = z.object({
@@ -81,13 +85,17 @@ export interface FaqItem {
 @Controller('api/v1/knowledge/faq')
 @UseGuards(SessionGuard)
 export class KnowledgeFaqController {
+  private readonly writer: FaqWriter;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly knowledge: KnowledgeService,
     @Optional()
     @Inject(EMBEDDING_PROVIDER)
     private readonly embedder: EmbeddingProvider | undefined,
-  ) {}
+  ) {
+    this.writer = new FaqWriter(prisma, knowledge, embedder);
+  }
 
   private requireWriter(request: InboxRequest): void {
     const role = request.principal!.role;
@@ -167,7 +175,12 @@ export class KnowledgeFaqController {
         i18nKey: 'errors.faqLimit',
       });
     const id = randomUUID();
-    await this.save(request, id, faq, 'knowledge.faq_created');
+    await this.writer.save(
+      request.principal!,
+      id,
+      faq,
+      'knowledge.faq_created',
+    );
     return { id };
   }
 
@@ -233,10 +246,10 @@ export class KnowledgeFaqController {
       }
       const id = known ?? randomUUID();
       try {
-        await this.save(
-          request,
+        await this.writer.save(
+          request.principal!,
           id,
-          { ...entry.data, confirmProviderMayReadText: true },
+          entry.data,
           known ? 'knowledge.faq_updated' : 'knowledge.faq_created',
         );
       } catch (error) {
@@ -267,7 +280,12 @@ export class KnowledgeFaqController {
     this.requireWriter(request);
     const faq = this.parse(body);
     await this.requireExisting(request, id);
-    await this.save(request, id, faq, 'knowledge.faq_updated');
+    await this.writer.save(
+      request.principal!,
+      id,
+      faq,
+      'knowledge.faq_updated',
+    );
     return { id };
   }
 
@@ -316,72 +334,5 @@ export class KnowledgeFaqController {
         message: 'Not found',
         i18nKey: 'errors.notFound',
       });
-  }
-
-  private async save(
-    request: InboxRequest,
-    id: string,
-    faq: z.infer<typeof Faq>,
-    action: string,
-  ): Promise<void> {
-    const embedder = this.embedder;
-    if (!embedder)
-      throw new ServiceUnavailableException({
-        code: 'KNOWLEDGE_DISABLED',
-        message: 'Knowledge search is not configured',
-        i18nKey: 'errors.knowledgeDisabled',
-      });
-    const principal = request.principal!;
-    let result;
-    try {
-      result = await this.knowledge.ingest(
-        {
-          tenantId: principal.tenantId,
-          title: faq.question,
-          source: `${FAQ_SOURCE_PREFIX}${id}`,
-          sourceUpdatedAt: new Date(),
-          // The stored passage is the answer alone: it is what the customer is shown.
-          text: faq.answer,
-          ...(faq.language ? { language: faq.language } : {}),
-          topic: 'faq',
-          regulated: faq.regulated,
-          embeddingModel: embedder.model,
-        },
-        async (chunks) => {
-          // The vector covers question + answer so questions find their answer.
-          const embedded = await embedder.embed(
-            chunks.map((chunk) => `${faq.question}\n${chunk}`),
-          );
-          return { vectors: embedded.vectors, model: embedder.model };
-        },
-      );
-    } catch {
-      throw new ServiceUnavailableException({
-        code: 'EMBEDDING_FAILED',
-        message: 'The embedding provider failed',
-        i18nKey: 'errors.embeddingFailed',
-      });
-    }
-    if (result.status === 'REJECTED')
-      throw new BadRequestException({
-        code: 'INVALID_BODY',
-        message: 'Invalid body',
-        i18nKey: 'errors.invalidBody',
-      });
-    await this.prisma.auditEvent.create({
-      data: {
-        tenantId: principal.tenantId,
-        actorType: 'OPERATOR',
-        actorId: principal.operatorId,
-        action,
-        entityType: 'knowledge_faq',
-        entityId: id,
-        safeInputSummary: {
-          questionLength: faq.question.length,
-          answerLength: faq.answer.length,
-          regulated: faq.regulated,
-        },
-      },
-    });
   }
 }

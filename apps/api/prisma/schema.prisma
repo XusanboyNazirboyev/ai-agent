@@ -241,6 +241,7 @@ model Tenant {
   updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   connectors             TenantConnector[]
+  faqSuggestions         FaqSuggestion[]
   catalogSyncRuns        CatalogSyncRun[]
   connectorRoles         TenantConnectorRole[]
   crmStageSyncs          CrmStageSync[]
@@ -538,6 +539,7 @@ model ChannelAccount {
   inboundEvents     InboundEvent[]
   agentTurns        AgentTurn[]
   secrets           ChannelSecret[]
+  faqSuggestions    FaqSuggestion[]
 
   @@unique([tenantId, id])
   // Provider routing resolves the tenant from this globally unique account key.
@@ -1268,6 +1270,46 @@ model FollowUp {
 /// of prices, dates, seats or availability (D1): those come from the CRM.
 /// `source` and `sourceUpdatedAt` are the internal attribution; for a
 /// `regulated` document the update date is also shown to the customer.
+enum FaqSuggestionSource {
+  IMPORT_INSTAGRAM
+  IMPORT_FACEBOOK
+  CONVERSATIONS
+}
+
+enum FaqSuggestionStatus {
+  PENDING
+  APPROVED
+  DISMISSED
+}
+
+/// ADR 104: a question customers ask often plus the staff answer, learned from
+/// chats and waiting for the owner. Only an approved one becomes a FAQ
+/// document (faqDocumentId). `hasHardFact` means the answer held a price,
+/// date, seat count, discount or promise and was blanked (D1/D5).
+model FaqSuggestion {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  tenantId         String              @map("tenant_id") @db.Uuid
+  channelAccountId String?             @map("channel_account_id") @db.Uuid
+  source           FaqSuggestionSource
+  question         String              @db.VarChar(200)
+  answer           String?             @db.VarChar(600)
+  language         String              @db.VarChar(8)
+  evidenceCount    Int                 @default(1) @map("evidence_count")
+  hasHardFact      Boolean             @default(false) @map("has_hard_fact")
+  status           FaqSuggestionStatus @default(PENDING)
+  faqDocumentId    String?             @map("faq_document_id") @db.Uuid
+  questionKey      String              @map("question_key") @db.VarChar(200)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  decidedAt        DateTime?           @map("decided_at") @db.Timestamptz(6)
+  tenant           Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channelAccount   ChannelAccount?     @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Restrict)
+
+  // Partial unique index (one PENDING per question) lives in the migration SQL.
+  @@index([tenantId, status, evidenceCount])
+  @@map("faq_suggestions")
+}
+
 model KnowledgeDocument {
   id              String           @id @default(uuid(7)) @db.Uuid
   tenantId        String           @map("tenant_id") @db.Uuid

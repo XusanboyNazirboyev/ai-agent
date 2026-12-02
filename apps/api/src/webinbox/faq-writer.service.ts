@@ -1,0 +1,102 @@
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
+import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
+import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { PrismaService } from '../persistence/prisma.service.js';
+import type { InboxPrincipal } from './session.service.js';
+
+export const FAQ_SOURCE_PREFIX = 'faq:';
+/** Question + answer must stay one chunk (maxChars 900) so an answer is read back exactly. */
+export const FAQ_QUESTION_MAX = 200;
+export const FAQ_ANSWER_MAX = 600;
+
+export interface FaqToSave {
+  question: string;
+  answer: string;
+  language?: string | null | undefined;
+  regulated: boolean;
+}
+
+/** Writes one FAQ entry as a knowledge document (ADR 019) and audits it. */
+@Injectable()
+export class FaqWriter {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly knowledge: KnowledgeService,
+    @Optional()
+    @Inject(EMBEDDING_PROVIDER)
+    private readonly embedder: EmbeddingProvider | undefined,
+  ) {}
+
+  async save(
+    principal: InboxPrincipal,
+    id: string,
+    faq: FaqToSave,
+    action: string,
+  ): Promise<void> {
+    const embedder = this.embedder;
+    if (!embedder)
+      throw new ServiceUnavailableException({
+        code: 'KNOWLEDGE_DISABLED',
+        message: 'Knowledge search is not configured',
+        i18nKey: 'errors.knowledgeDisabled',
+      });
+    let result;
+    try {
+      result = await this.knowledge.ingest(
+        {
+          tenantId: principal.tenantId,
+          title: faq.question,
+          source: `${FAQ_SOURCE_PREFIX}${id}`,
+          sourceUpdatedAt: new Date(),
+          // The stored passage is the answer alone: it is what the customer is shown.
+          text: faq.answer,
+          ...(faq.language ? { language: faq.language } : {}),
+          topic: 'faq',
+          regulated: faq.regulated,
+          embeddingModel: embedder.model,
+        },
+        async (chunks) => {
+          // The vector covers question + answer so questions find their answer.
+          const embedded = await embedder.embed(
+            chunks.map((chunk) => `${faq.question}\n${chunk}`),
+          );
+          return { vectors: embedded.vectors, model: embedder.model };
+        },
+      );
+    } catch {
+      throw new ServiceUnavailableException({
+        code: 'EMBEDDING_FAILED',
+        message: 'The embedding provider failed',
+        i18nKey: 'errors.embeddingFailed',
+      });
+    }
+    if (result.status === 'REJECTED')
+      throw new BadRequestException({
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        i18nKey: 'errors.invalidBody',
+      });
+    await this.prisma.auditEvent.create({
+      data: {
+        tenantId: principal.tenantId,
+        actorType: 'OPERATOR',
+        actorId: principal.operatorId,
+        action,
+        entityType: 'knowledge_faq',
+        entityId: id,
+        safeInputSummary: {
+          questionLength: faq.question.length,
+          answerLength: faq.answer.length,
+          regulated: faq.regulated,
+        },
+      },
+    });
+  }
+}

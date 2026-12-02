@@ -62,6 +62,8 @@ import { TelegramConnectController } from './telegram-connect.controller.js';
 import { InstagramConnectController } from './instagram-connect.controller.js';
 import { KnowledgeDocumentsController } from './knowledge-documents.controller.js';
 import { KnowledgeFaqController } from './knowledge-faq.controller.js';
+import { KnowledgeSuggestionsController } from './knowledge-suggestions.controller.js';
+import { FaqWriter } from './faq-writer.service.js';
 import { InboxController } from './inbox.controller.js';
 import { InboxEventBus } from './inbox-event-bus.js';
 import { InboxEventsService } from './inbox-events.service.js';
@@ -97,6 +99,7 @@ import { MetaSentLedger } from '../channels/meta/meta-sent-ledger.js';
     TelegramConnectController,
     InstagramConnectController,
     KnowledgeFaqController,
+    KnowledgeSuggestionsController,
     KnowledgeGapsController,
     KnowledgeDocumentsController,
     ContactsController,
@@ -128,6 +131,7 @@ import { MetaSentLedger } from '../channels/meta/meta-sent-ledger.js';
     TelephonyController,
   ],
   providers: [
+    FaqWriter,
     ManualLeadService,
     LeadArchiveService,
     PeopleService,
