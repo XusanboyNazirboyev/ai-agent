@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/general-help-question, software pack)
+
+- Owner: new pack `software@1` (ADR 102 amendment) for selling software per user, first for the owner's CRM site: knowledge only, no prices, asks the staff count, then once for a phone or @username, then hands over with "Rahmat! Arizangiz menejerga yuborildi…". Offered at signup as "Dasturiy ta’minot (SaaS) sotuvi". Detail-collecting packs (software@1, travel@2) now collect the details and phone also when the knowledge has no answer or a second catalog search is empty. Tests: `packs/software/software.spec.ts` (4), `hide-prices.spec.ts` +1 (both new flow tests fail without the core change); signup e2e for software and general passed. Checks: api tsc, eslint, unit 5222 passed.
+
 ## 2026-12-02 (fix/general-help-question)
 
 - Owner: the general pack asks "Sizga qanday yordam bera olaman?" (uz-Cyrl, ru, en the same as each locale's greeting question) instead of "Qaysi mahsulot yoki xizmat sizni qiziqtiradi?". The fallback reply no longer repeats a question the greeting already asks ("Salom" got the greeting followed by the same question). Test `general-pack-question.spec.ts` (4 locales; fails without the fix). Checks: api tsc, eslint, unit 5217 passed.

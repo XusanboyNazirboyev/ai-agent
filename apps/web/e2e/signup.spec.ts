@@ -24,6 +24,7 @@ const packs = [
   'logistics',
   'auto-parts',
   'general',
+  'software',
 ] as const;
 const locales = ['uz-Latn', 'en', 'ru'] as const;
 const header = E2E_ENV.PLATFORM_TELEGRAM_WEBHOOK_SECRET;

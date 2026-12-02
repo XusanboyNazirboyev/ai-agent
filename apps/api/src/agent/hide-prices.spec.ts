@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentTurnInput } from '../core/agent/agent-turn.js';
+import { NO_RESULTS_MARK } from '../core/agent/agent-turn.js';
 import { AgentTools, withoutPriceAttributes } from '../core/agent/tools.js';
+import { INITIAL_LOCALE_PACKS } from '../locales/locale-packs.js';
 import { FactStore } from '../core/agent/facts.js';
 import type {
   KnowledgePassage,
@@ -111,6 +113,28 @@ describe('hidePrices pack (travel@2)', () => {
     expect(done.result.handover).toBe('REQUEST_COMPLETE');
     expect(done.result.reply).toBe(pack.handoverMessage!['en']);
     expect(done.result.facts.some((f) => f.value.kind === 'price')).toBe(false);
+  });
+
+  it('a second empty search says so and still collects the details and the phone before a person takes over', async () => {
+    const en = INITIAL_LOCALE_PACKS.find((l) => l.id === 'en')!;
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Mars' }, 'search', 'en', 'Latn', pack),
+      ]),
+      text: 'Any tours to Mars?',
+      pack,
+      connector: tourismConnector(),
+      input: {
+        conversationLocale: 'en',
+        contact: noPhone,
+        progress: asked(NO_RESULTS_MARK),
+      },
+    });
+    expect(result.handover).toBeUndefined();
+    expect(result.askedSlot).toBe('travelDate');
+    expect(result.reply).toBe(
+      `${en.templates.noResults} ${pack.slots[1]!.questions['en']}`,
+    );
   });
 
   it('all details in one message: phone question, no repeat, then hand-over; a phone hands over at once', async () => {

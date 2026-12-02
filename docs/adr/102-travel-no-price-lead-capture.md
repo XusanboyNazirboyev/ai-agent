@@ -75,3 +75,9 @@ Owner: move existing tour agencies too. Migration
 `20261208100000_travel_tenants_to_v2` sets `pack_version = '2'` for every
 `travel@1` tenant (data only). Old action proposals keep their own
 `packRef` (travel@1 stays registered), so they still resolve.
+
+## Amendment 2026-12-02: software@1 and handovers without an answer
+
+- Owner: a pack for selling software per user (first tenant: a CRM for travel agencies) that never tells a price and gets a phone number. `software@1` is knowledge-only (`knowledge_search`), `hidePrices`, one handover detail `teamSize` ("how many staff will use the system"), then the pack's `contactQuestion` once, then `REQUEST_COMPLETE` with the travel@2 `handoverMessage` text (same owner exception).
+- A pack that collects details no longer hands over without them: a knowledge turn with nothing found, and a second empty catalog search ("nothing found" kept in front), go through `collectDetailsThenHandover` first. Packs without handover slots are unchanged.
+

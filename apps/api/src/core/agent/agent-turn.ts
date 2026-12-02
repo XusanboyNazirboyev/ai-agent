@@ -1248,11 +1248,14 @@ export async function runAgentTurn(
   // A pack may opt in (slots with requiredFor 'handover') to be asked its
   // request details once each, then once for a phone number, before a person
   // takes over. Runs when `wanted`, when every detail is known, or (if
-  // `afterAnswer`) right after a handover slot was answered.
+  // `afterAnswer`) right after a handover slot was answered. `lead` (e.g.
+  // "nothing found") comes before the question it asks.
   const collectDetailsThenHandover = (
     wanted: boolean,
     afterAnswer: boolean,
+    lead = '',
   ): AgentTurnResult | undefined => {
+    const say = (text: string): string => (lead ? `${lead} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
       afterAnswer &&
@@ -1273,14 +1276,16 @@ export async function runAgentTurn(
     // Asked once and still missing: never loop, a person takes it from here.
     const question = detail?.questions[localeId];
     if (detail && question && lastAsked !== detail.key)
-      return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
+      return finish(say(question), 'ASKED_SLOT', { askedSlot: detail.key });
     if (
       input.contact &&
       !input.contact.hasPhone &&
       !input.contact.phoneRequested
     )
       return finish(
-        pack.contactQuestion?.[localeId] ?? locale().templates.phoneRequest,
+        say(
+          pack.contactQuestion?.[localeId] ?? locale().templates.phoneRequest,
+        ),
         'ANSWERED',
         { phoneRequested: true },
       );
@@ -1487,12 +1492,14 @@ export async function runAgentTurn(
         });
       throw error;
     }
+    // Nothing to answer from: a pack that collects request details still
+    // asks them and the phone first, so the person who answers can call back.
     if (
       !knowledgeOutcome.ok ||
       knowledgeOutcome.outcome !== 'FOUND' ||
       !facts.list().some((fact) => fact.value.kind === 'knowledge')
     )
-      return handover('NO_DATA');
+      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
   } else if (
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))
@@ -1567,6 +1574,16 @@ export async function runAgentTurn(
         askedSlot: NO_RESULTS_MARK,
         shownFactIds: alternatives.references,
       });
+    // A pack that collects request details asks them and the phone before a
+    // person takes the request over, as on a knowledge turn.
+    if (pack.slots.some((slot) => slot.requiredFor.includes('handover'))) {
+      const details = collectDetailsThenHandover(
+        true,
+        true,
+        locale().templates.noResults,
+      );
+      if (details) return details;
+    }
     return finish(
       `${locale().templates.noResults} ${locale().templates.offerOperator}`,
       'NO_RESULTS',

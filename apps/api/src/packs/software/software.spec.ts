@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  KnowledgeSearch,
+  KnowledgeSearchResult,
+} from '../../core/knowledge/passage.js';
+import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
+import { extraction, runTurn } from '../../agent/testing/agent-harness.js';
+import { DOMAIN_PACKS, SIGNUP_PACK_KEYS, packByKey } from '../registry.js';
+import { SOFTWARE_PACK as pack } from './software.pack.js';
+
+const FEATURES =
+  'The system collects customers from Telegram, Instagram and WhatsApp in one place.';
+const port = (result: KnowledgeSearchResult): KnowledgeSearch => ({
+  search: (): Promise<KnowledgeSearchResult> => Promise.resolve(result),
+});
+const found = port({
+  ok: true,
+  passages: [
+    {
+      documentId: 'doc-features',
+      text: FEATURES,
+      title: 'Features',
+      source: 'Features',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      regulated: false,
+      topic: null,
+      score: 0.9,
+    },
+  ],
+});
+const empty = port({ ok: true, passages: [] });
+const noPhone = { hasPhone: false, phoneRequested: false };
+const askedTeam = {
+  priorTurns: [
+    {
+      outcome: 'ASKED_SLOT' as const,
+      askedSlot: 'teamSize',
+      slotsFilled: 0,
+      textFingerprint: 'x',
+    },
+  ],
+};
+const run = (
+  text: string,
+  steps: ConstructorParameters<typeof ScriptedLlmProvider>[0],
+  knowledge: KnowledgeSearch,
+  input: Record<string, unknown> = {},
+): ReturnType<typeof runTurn> =>
+  runTurn({
+    provider: new ScriptedLlmProvider(steps),
+    text,
+    pack,
+    connector: null,
+    knowledge,
+    input: { conversationLocale: 'uz-Latn', contact: noPhone, ...input },
+  });
+
+describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
+  it('is registered and offered at signup; knowledge only, prices hidden', () => {
+    expect(DOMAIN_PACKS.get('software@1')).toBe(pack);
+    expect(packByKey('software')).toBe(pack);
+    expect(SIGNUP_PACK_KEYS).toContain('software');
+    expect(pack.hidePrices).toBe(true);
+    expect(pack.tools).toEqual(['knowledge_search']);
+    expect(pack.slots.map((s) => [s.key, s.requiredFor])).toEqual([
+      ['teamSize', ['handover']],
+    ]);
+    expect(pack.contactQuestion?.['uz-Latn']).toContain('@username');
+    expect(pack.actions).toEqual([]);
+  });
+
+  it('a price question asks the staff count, then the phone, then hands over with the pack text', async () => {
+    const first = await run(
+      'Narxi qancha?',
+      [extraction({}, 'price', 'uz', 'Latn', pack)],
+      found,
+    );
+    expect(first.result.outcome).toBe('ASKED_SLOT');
+    expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+    expect(first.usage).toHaveLength(1); // extraction only, no model reply
+    const phone = await run(
+      '5 ta',
+      [extraction({ teamSize: '5' }, 'other', 'uz', 'Latn', pack)],
+      found,
+      { progress: askedTeam },
+    );
+    expect(phone.result.phoneRequested).toBe(true);
+    expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+    const done = await run(
+      '+998 90 123 45 67',
+      [extraction({ teamSize: '5' }, 'other', 'uz', 'Latn', pack)],
+      found,
+      { contact: { hasPhone: true, phoneRequested: true } },
+    );
+    expect(done.result.handover).toBe('REQUEST_COMPLETE');
+    expect(done.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
+  });
+
+  it('a question the knowledge cannot answer still asks the staff count and the phone before a person takes over', async () => {
+    const first = await run(
+      '1C bilan ishlaydimi?',
+      [extraction({}, 'other', 'uz', 'Latn', pack)],
+      empty,
+    );
+    expect(first.result.handover).toBeUndefined();
+    expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+    const phone = await run(
+      '3 kishi',
+      [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
+      empty,
+      { progress: askedTeam },
+    );
+    expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+  });
+
+  it('a feature question is answered from knowledge, then code asks the staff count', async () => {
+    const { result } = await run(
+      'Qaysi kanallarni ulaydi?',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ],
+      found,
+    );
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.reply).toContain(FEATURES);
+    expect(result.reply).toContain(pack.slots[0]!.questions['uz-Latn']);
+    expect(result.phoneRequested).toBeFalsy();
+  });
+});

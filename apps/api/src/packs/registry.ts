@@ -11,6 +11,7 @@ import { LOGISTICS_PACK } from './logistics/logistics.pack.js';
 import { REAL_ESTATE_PACK } from './real-estate/real-estate.pack.js';
 import { copy } from './sales/sales-pack.js';
 import { SERVICES_PACK } from './services/services.pack.js';
+import { SOFTWARE_PACK } from './software/software.pack.js';
 import { TRAVEL_PACK, TRAVEL_PACK_V2 } from './travel/travel.pack.js';
 import { WHOLESALE_PACK } from './wholesale/wholesale.pack.js';
 
@@ -126,6 +127,15 @@ const PACKS = [
       'Авто эҳтиёт қисмлари',
       'Автозапчасти',
       'Auto parts',
+    ),
+  ],
+  [
+    SOFTWARE_PACK,
+    copy(
+      'Dasturiy ta’minot (SaaS) sotuvi',
+      'Дастурий таъминот (SaaS) сотуви',
+      'Продажа программ (SaaS)',
+      'Software (SaaS) sales',
     ),
   ],
   [
