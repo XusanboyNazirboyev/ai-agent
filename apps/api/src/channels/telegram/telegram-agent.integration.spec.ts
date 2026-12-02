@@ -31,6 +31,7 @@ import {
   type ScriptStep,
 } from '../../core/llm/scripted-llm-provider.js';
 import { retireForeignBacklog } from './testing/outbox.js';
+import { TRAVEL_PACK_V2 } from '../../packs/travel/travel.pack.js';
 import { UZ_LATN } from '../../locales/locale-packs.js';
 import type { PrismaService } from '../../persistence/prisma.service.js';
 import type { PrivilegedDatabase } from '../../persistence/privileged-database.js';
@@ -179,6 +180,7 @@ async function fixture(options: {
   responder?: (call: ScriptRequest) => ScriptStep;
   policy?: AgentModePolicy;
   connectorConfig?: Record<string, string>;
+  pack?: { key: string; version: string };
   overrides?: Partial<AppEnvironment>;
 }): Promise<Fixture> {
   const suffix = randomUUID();
@@ -189,8 +191,8 @@ async function fixture(options: {
       defaultLocale: 'uz-Latn',
       supportedLocales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
       timezone: 'Asia/Tashkent',
-      packKey: 'education',
-      packVersion: '1',
+      packKey: options.pack?.key ?? 'education',
+      packVersion: options.pack?.version ?? '1',
     },
   });
   await prisma.tenantConnector.create({
@@ -1479,4 +1481,90 @@ describe('early "typing…" while a voice note is transcribed', () => {
     expect(await early(shadow.tenantId, quiet.id)).toBeUndefined();
     expect(sendChatAction).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('travel@2 lead capture (ADR 102)', () => {
+  const ALL = {
+    destination: 'Antalya',
+    travelDate: 'iyul',
+    travellers: '2 kattalar, 1 bola',
+  };
+  const step = (slots: Record<string, string | null>): ScriptStep =>
+    extraction(slots, 'other', 'uz', 'Latn', TRAVEL_PACK_V2);
+  const q = (key: string): string =>
+    TRAVEL_PACK_V2.slots.find((s) => s.key === key)!.questions['uz-Latn']!;
+  const contactQ = TRAVEL_PACK_V2.contactQuestion!['uz-Latn']!;
+
+  async function run(last: string): Promise<{ f: Fixture; texts: string[] }> {
+    const script: Record<string, string>[] = [
+      {},
+      { destination: ALL.destination },
+      { destination: ALL.destination, travelDate: ALL.travelDate },
+      ALL,
+      ALL,
+    ];
+    let turn = -1;
+    const f = await fixture({
+      mode: 'LIVE',
+      pack: { key: 'travel', version: '2' },
+      connectorConfig: { sourceSystem: 'mock-tourism' },
+      // One extraction per customer turn; wording calls get no draft.
+      responder: (call) => {
+        if (call.type === 'structured') turn += 1;
+        return call.type === 'structured'
+          ? step(script[Math.min(turn, 4)])
+          : { kind: 'tools', text: '' };
+      },
+    });
+    const texts: string[] = [];
+    for (const text of [
+      'Salom',
+      'Antalya',
+      'iyul',
+      '2 kattalar, 1 bola',
+      last,
+    ]) {
+      await f.processor.process(await receive(f, text));
+      const out = await prisma.message.findMany({
+        where: { tenantId: f.tenantId, direction: 'OUTBOUND' },
+        orderBy: { createdAt: 'asc' },
+      });
+      texts.push((out.at(-1)?.text as string | null) ?? '');
+    }
+    return { f, texts };
+  }
+
+  it.each([
+    ['@ali_vali', { username: 'ali_vali', phone: null }],
+    ['+998 90 123 45 67', { username: null, phone: '+998901234567' }],
+  ])(
+    'asks one detail at a time, the contact once, then hands over (%s)',
+    async (last, contact) => {
+      const { f, texts } = await run(last);
+      expect(texts[0]).toContain(q('destination'));
+      expect(texts[1]).toContain(q('travelDate'));
+      expect(texts[2]).toContain(q('travellers'));
+      expect(texts[3]).toBe(contactQ);
+      expect(texts[4]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
+      for (const t of texts) expect(t).not.toMatch(/\$|USD|UZS|so['‘’]?m\b/iu);
+      expect(texts.filter((t) => t === contactQ)).toHaveLength(1);
+      expect(
+        await prisma.handover.findFirstOrThrow({
+          where: { tenantId: f.tenantId },
+        }),
+      ).toMatchObject({ reasonCode: 'REQUEST_COMPLETE' });
+      expect(
+        await prisma.contact.findFirstOrThrow({
+          where: { tenantId: f.tenantId },
+        }),
+      ).toMatchObject(contact);
+      expect(
+        (
+          await prisma.conversation.findFirstOrThrow({
+            where: { tenantId: f.tenantId },
+          })
+        ).state,
+      ).toBe('WAITING_OPERATOR');
+    },
+  );
 });
