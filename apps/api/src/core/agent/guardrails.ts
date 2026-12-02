@@ -100,6 +100,14 @@ export function titleHardFact(
   return null;
 }
 
+/** Whether free text states a money amount, a date/time or a bare price. */
+export function statesPriceOrDate(text: string): boolean {
+  const lower = unifyApostrophes(text).toLowerCase();
+  return (
+    CURRENCY.test(lower) || DATE_OR_TIME.test(lower) || PRICE_LIKE.test(lower)
+  );
+}
+
 /** Whether a code-rendered list must leave this title out (AUD-10). */
 export function titleCarriesHardFact(
   title: string,

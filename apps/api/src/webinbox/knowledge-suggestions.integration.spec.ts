@@ -12,7 +12,7 @@ import {
   tenantScoped,
 } from '../persistence/testing/test-clients.js';
 import { FaqWriter } from './faq-writer.service.js';
-import { questionKey } from './knowledge-suggestions.controller.js';
+import { questionKey } from '../core/knowledge/question-key.js';
 import { KnowledgeSuggestionsController } from './knowledge-suggestions.controller.js';
 
 loadEnv({ path: resolve(process.cwd(), '../../.env'), quiet: true });

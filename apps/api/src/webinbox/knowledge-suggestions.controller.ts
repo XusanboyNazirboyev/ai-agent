@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { FaqSuggestion } from '../generated/prisma/client.js';
+import { questionKey } from '../core/knowledge/question-key.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import {
   FAQ_ANSWER_MAX,
@@ -29,11 +30,6 @@ import { SessionGuard, type InboxRequest } from './session.guard.js';
 
 const MAX_LIST = 200;
 const MAX_APPROVE_ALL = 200;
-
-/** Same normalisation as the knowledge-gaps grouping: one pending row per question. */
-export function questionKey(question: string): string {
-  return question.replace(/\s+/gu, ' ').trim().toLocaleLowerCase();
-}
 
 const collapse = (value: string): string => value.replace(/\s+/gu, ' ').trim();
 const Edit = z
