@@ -6,6 +6,10 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 - ADR 103: several tenant accounts in one browser (session slots 0-4, `x-session-slot` / `?slot=`, per-slot logout), API + web (commits 9b963588, 518a956c). New e2e `session-tabs.spec.ts`; release note `severalAccounts` (uz-Latn/ru/en). Checks: web tsc clean, vitest (app-updates, i18n, session) 47 passed, eslint clean, format:check clean, e2e 10 passed. Not covered: SSE, second-tenant account.
 
+## 2026-12-02 (fix/panel-themes)
+
+- Console and workspace keep separate themes in one browser (Codex's uncommitted fix from the main checkout, reviewed and shipped; ADR 047 amendment). Each panel starts from the old shared choice. Web tsc, unit 10/10 (preferences, sales site, header), eslint, format:check; the console-header e2e runs in CI.
+
 ## 2026-12-01 (feat/travel-no-price)
 
 - 2026-12-02: existing travel@1 tenants move to travel@2 (data migration, owner). Account menu shows the sign-in e-mail (tenant app and console). `ws` 8.23.1 override for GHSA-37g9-w4hg-h9qr (CI audit).
