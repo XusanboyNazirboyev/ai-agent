@@ -128,6 +128,36 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(result.phoneRequested).toBeFalsy();
   });
 
+  it('after the phone question, a question is answered from knowledge; only a contact hands over (owner 2026-12-02)', async () => {
+    const known = {
+      slots: { teamSize: { value: '3', source: 'customer' } },
+      contact: { hasPhone: false, phoneRequested: true },
+    };
+    const question = await run(
+      'dastur haqida qisqacha malumot ber',
+      [
+        extraction({ teamSize: '3' }, 'details', 'uz', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ],
+      found,
+      known,
+    );
+    expect(question.result.outcome).toBe('ANSWERED');
+    expect(question.result.handover).toBeUndefined();
+    expect(question.result.reply).toContain(FEATURES);
+    expect(question.result.reply).not.toContain(
+      pack.contactQuestion!['uz-Latn'],
+    );
+    const contact = await run(
+      '@omon_client',
+      [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
+      found,
+      { ...known, contact: { ...known.contact, givenNow: true } },
+    );
+    expect(contact.result.handover).toBe('REQUEST_COMPLETE');
+    expect(contact.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
+  });
+
   it.each(['catalog_overview', 'capabilities'])(
     '"what do you offer" (%s) is answered from knowledge, then the staff count is asked',
     async (intent) => {

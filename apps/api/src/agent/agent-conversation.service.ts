@@ -59,6 +59,7 @@ import { ActionService } from '../actions/action.service.js';
 import { LlmBudgetLedger } from './llm-budget-ledger.js';
 import { businessProfileOf, ownerRulesOf } from './business-profile.js';
 import { LlmUsageStore } from './llm-usage.store.js';
+import { extractPhone, usernameFromCustomerText } from '../leads/phone.js';
 
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
 
@@ -486,8 +487,23 @@ export class AgentConversationService implements OnModuleInit {
     const stuckWindowMs =
       (this.config.get('STUCK_WINDOW_MINUTES', { infer: true }) ??
         DEFAULT_STUCK_WINDOW_MINUTES) * 60_000;
+    // ADR 102: a pack may ask for the contact in its own words.
+    const phoneAskTexts = [
+      ...INITIAL_LOCALE_PACKS.map((locale) => locale.templates.phoneRequest),
+      ...Object.values(pack.contactQuestion ?? {}),
+    ].filter((text): text is string => text !== undefined);
     const [priorTurns, lastHandover, contactRow, phoneAsked] = sandbox
-      ? [[], null, null, null]
+      ? [
+          [],
+          null,
+          null,
+          // A test chat keeps no rows: its own history says what was asked.
+          sandbox.history.some(
+            (entry) =>
+              entry.role === 'agent' &&
+              phoneAskTexts.some((text) => entry.text.includes(text)),
+          ),
+        ]
       : await Promise.all([
           this.prisma.agentTurn.findMany({
             where: { tenantId, conversationId, status: 'COMMITTED' },
@@ -519,13 +535,7 @@ export class AgentConversationService implements OnModuleInit {
               // Owner 2026-11-23: ask again after a day, not never again; a
               // returning customer without a phone is asked once more.
               createdAt: { gte: new Date(Date.now() - PHONE_ASK_AGAIN_MS) },
-              // ADR 102: a pack may ask for the contact in its own words.
-              OR: [
-                ...INITIAL_LOCALE_PACKS.map(
-                  (locale) => locale.templates.phoneRequest,
-                ),
-                ...Object.values(pack.contactQuestion ?? {}),
-              ].map((text) => ({ text: { contains: text } })),
+              OR: phoneAskTexts.map((text) => ({ text: { contains: text } })),
             },
             select: { id: true },
           }),
@@ -625,6 +635,9 @@ export class AgentConversationService implements OnModuleInit {
       contact: {
         hasPhone: Boolean(contactRow?.phone),
         phoneRequested: Boolean(phoneAsked),
+        givenNow: Boolean(
+          extractPhone(request.text) ?? usernameFromCustomerText(request.text),
+        ),
       },
       turnKey: request.turnKey,
       customerText: request.text,

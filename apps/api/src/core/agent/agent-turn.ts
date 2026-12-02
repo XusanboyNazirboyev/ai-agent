@@ -158,6 +158,8 @@ export interface AgentTurnInput {
   readonly contact?: {
     readonly hasPhone: boolean;
     readonly phoneRequested: boolean;
+    /** This message is itself a phone number or @username. */
+    readonly givenNow?: boolean;
   };
 }
 
@@ -1283,9 +1285,22 @@ export async function runAgentTurn(
     // exactly as before ADR 102.
     if (!pack.slots.some((slot) => slot.requiredFor.includes('handover')))
       return wanted ? handover('NO_DATA') : undefined;
-    // The customer gave every detail at once: straight to the phone step.
     const complete = firstMissing(pack, slots, 'handover') === undefined;
-    if (!wanted && !answeredHandoverSlot && !complete) return undefined;
+    // Every detail known and this message gave a detail or a contact: on to
+    // the phone step or the hand-over. Any other message (owner 2026-12-02:
+    // "dastur haqida" after the phone question) is answered instead.
+    const givenNow = input.contact?.givenNow === true;
+    const gaveDetail = pack.slots.some(
+      (slot) =>
+        slot.requiredFor.includes('handover') &&
+        before[slot.key]?.value !== slots[slot.key]?.value,
+    );
+    if (
+      !wanted &&
+      !answeredHandoverSlot &&
+      !(complete && (gaveDetail || givenNow))
+    )
+      return undefined;
     const detail = firstMissing(pack, slots, 'handover');
     // Asked once and still missing: never loop, a person takes it from here.
     const question = detail?.questions[localeId];
@@ -1294,7 +1309,8 @@ export async function runAgentTurn(
     if (
       input.contact &&
       !input.contact.hasPhone &&
-      !input.contact.phoneRequested
+      !input.contact.phoneRequested &&
+      !givenNow
     )
       return finish(
         say(

@@ -8,6 +8,7 @@ import type { AppEnvironment } from '../config/environment.js';
 import { createConnectorRegistry } from '../connectors/connectors.module.js';
 import { TenantConnectorLoader } from '../connectors/sync/tenant-connector-loader.js';
 import { extraction } from './testing/agent-harness.js';
+import { TRAVEL_PACK_V2 } from '../packs/travel/travel.pack.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import {
@@ -243,6 +244,54 @@ describe('test chat sandbox (ADR 065)', () => {
     // The stored slot of that conversation was not used as the starting point.
     expect(computed.slotsBefore).toEqual({});
     expect(await countRows(real.tenantId)).toEqual(before);
+  });
+
+  it('a test chat sees its own earlier phone question and does not ask it again (owner 2026-12-02)', async () => {
+    const tenant = await prisma.tenant.create({
+      data: {
+        slug: `sandbox-${randomUUID()}`,
+        name: 'Sandbox travel fixture',
+        defaultLocale: 'en',
+        supportedLocales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
+        timezone: 'Asia/Tashkent',
+        packKey: 'travel',
+        packVersion: '2',
+      },
+    });
+    await prisma.tenantConnector.create({
+      data: {
+        tenantId: tenant.id,
+        connectorKey: 'mock',
+        status: 'ACTIVE',
+        config: { sourceSystem: 'mock-tourism' },
+      },
+    });
+    const all = { destination: 'Antalya', travelDate: 'July', travellers: '2' };
+    const slots = Object.fromEntries(
+      Object.entries(all).map(([key, value]) => [
+        key,
+        { value, source: 'customer' as const },
+      ]),
+    );
+    const turn = (history: { role: 'agent'; text: string }[]) =>
+      service(
+        new ScriptedLlmProvider([
+          extraction(all, 'price', 'en', 'Latn', TRAVEL_PACK_V2),
+        ]),
+      ).compute({
+        tenantId: tenant.id,
+        conversationId: randomUUID(),
+        turnKey: `sandbox-${randomUUID()}`,
+        text: 'How much is it?',
+        readOnly: true,
+        sandbox: { history, slots, language: 'en', script: 'Latn' },
+      });
+    const asked = TRAVEL_PACK_V2.contactQuestion!['en']!;
+    const first = await turn([]);
+    expect(first.result.reply).toBe(asked);
+    expect(first.result.phoneRequested).toBe(true);
+    const again = await turn([{ role: 'agent', text: asked }]);
+    expect(again.result.handover).toBe('REQUEST_COMPLETE');
   });
 
   it('refuses an unknown workspace like any other turn', async () => {

@@ -2,6 +2,11 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/answer-after-contact-question)
+
+- **After the phone question every message was taken as its answer (owner, software@1 test chat: "dastur haqida qisqacha malumot ber" got the phone question three times).** `collectDetailsThenHandover` moved on whenever every request detail was known, so in a real chat any later question handed over with `REQUEST_COMPLETE`, and the test chat (no stored rows, `phoneRequested` always false) asked for the phone again on every turn. Now, with every detail known and no price/booking intent, only a message that gives a detail or a contact (`contact.givenNow`: the message is a phone number or @username, same helpers as capture) moves on; any other message is answered (from knowledge). The test chat derives "phone already asked" from its own history. Applies to every pack with handover slots (software@1, travel@2).
+- Checks: api tsc, eslint, prettier; unit 5230 passed; integration agent + channels + leads 194 passed. New tests fail on the old code: software spec (question after the phone ask is answered; @username hands over) and test-chat spec (earlier phone question in history is not asked again).
+
 ## 2026-12-02 (fix/knowledge-search-and-offer)
 
 - **Knowledge search was off in every chat (owner report on the software@1 test chat).** `agent-conversation.service.ts` imported `KnowledgeService` with `import type`, so decorator metadata carried `Function` and Nest injected `undefined` into the `@Optional()` parameter: no turn ever had `knowledge_search` (prod log: `toolCalls: 0`, `NO_DATA`), while uploads worked (another module imports the class). Value import; `app.startup.integration.spec.ts` now asserts the agent holds the app's `KnowledgeService` (fails before the fix). A scan of every injected constructor found no other type-only class.
