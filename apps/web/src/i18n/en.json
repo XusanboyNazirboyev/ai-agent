@@ -863,6 +863,7 @@
   "toast.documentDeleted": "Document withdrawn.",
   "errors.DOCUMENT_LIMIT": "The limit of documents is reached.",
   "errors.DOCUMENT_TOO_LARGE": "The document is too large; split it into parts.",
+  "errors.DOCUMENT_TITLE_EXISTS": "A document with this title already exists.",
   "nav.crm": "CRM",
   "more.desc.crm": "Send leads to your CRM.",
   "crm.intro": "Connect your CRM so that every new lead from the chats is also created there. Leads are always kept in tezda too.",

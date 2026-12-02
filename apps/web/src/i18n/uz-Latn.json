@@ -863,6 +863,7 @@
   "toast.documentDeleted": "Hujjat qaytarib olindi.",
   "errors.DOCUMENT_LIMIT": "Hujjatlar chegarasiga yetildi.",
   "errors.DOCUMENT_TOO_LARGE": "Hujjat juda katta; qismlarga bo‘ling.",
+  "errors.DOCUMENT_TITLE_EXISTS": "Bu nomli hujjat allaqachon bor.",
   "nav.crm": "CRM",
   "more.desc.crm": "Lidlarni CRM tizimingizga yuborish.",
   "crm.intro": "Chatlardan kelgan har bir yangi lid CRMda ham yaratilishi uchun CRMni ulang. Lidlar baribir tezdada ham saqlanadi.",

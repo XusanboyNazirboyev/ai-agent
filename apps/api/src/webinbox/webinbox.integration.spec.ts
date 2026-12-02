@@ -2308,6 +2308,71 @@ describe('knowledge documents', () => {
     ]);
   });
 
+  it('reads and edits a document: stored content, legacy rebuild, same id, roles, scope, title clash', async () => {
+    const a = await world('ADMIN');
+    const op = await world('OPERATOR');
+    const b = await world('ADMIN');
+    const sa = { principal: (await signIn(a)).principal } as never;
+    const sop = { principal: (await signIn(op)).principal } as never;
+    const sb = { principal: (await signIn(b)).principal } as never;
+    const c = docs();
+    const text = `Refunds are possible within 14 days.\n\n${Array.from(
+      { length: 60 },
+      (_, i) => `Rule ${i} of the refund policy applies to order ${i * 7}.`,
+    ).join(' ')}`;
+    const first = await c.upload(sa, { ...policy, text });
+    expect(await c.read(sa, first.id)).toMatchObject({
+      id: first.id,
+      title: 'Refund policy',
+      text,
+      language: 'en',
+      regulated: true,
+    });
+    // Legacy: no stored content, text is rebuilt from the chunks.
+    await db.knowledgeDocument.update({
+      where: { id: first.id },
+      data: { content: null },
+    });
+    const legacy = (await c.read(sa, first.id)).text;
+    expect(legacy.replace(/\s+/gu, ' ')).toBe(text.replace(/\s+/gu, ' '));
+    // Edit keeps the id and re-ingests; a rename keeps working with upload.
+    const edited = await c.update(sa, first.id, {
+      ...policy,
+      title: 'Returns policy',
+      text: 'Returns are possible within 30 days.',
+    });
+    expect(edited).toEqual({ id: first.id, chunks: 1 });
+    expect(await c.read(sa, first.id)).toMatchObject({
+      title: 'Returns policy',
+      text: 'Returns are possible within 30 days.',
+    });
+    expect(
+      await c.upload(sa, { ...policy, title: 'returns POLICY', text: 'New.' }),
+    ).toMatchObject({ id: first.id, replaced: true });
+    const old = await c.upload(sa, { ...policy, title: 'Refund policy' });
+    expect(old.id).not.toBe(first.id);
+    expect((await c.list(sa)).items).toHaveLength(2);
+    await expect(
+      c.update(sa, old.id, { ...policy, title: ' returns   policy ' }),
+    ).rejects.toMatchObject({ response: { code: 'DOCUMENT_TITLE_EXISTS' } });
+    await expect(c.update(sop, first.id, policy)).rejects.toMatchObject({
+      response: { code: 'FORBIDDEN' },
+    });
+    await expect(c.update(sb, first.id, policy)).rejects.toMatchObject({
+      response: { code: 'NOT_FOUND' },
+    });
+    await expect(c.read(sb, first.id)).rejects.toMatchObject({
+      response: { code: 'NOT_FOUND' },
+    });
+    const actions = (
+      await db.auditEvent.findMany({
+        where: { tenantId: a.tenantId, entityId: first.id },
+        orderBy: { createdAt: 'asc' },
+      })
+    ).map((row) => row.action);
+    expect(actions).toContain('knowledge.document_updated');
+  });
+
   it('needs the writer role, consent, sane sizes and an embedder; the FAQ cannot be deleted here', async () => {
     const op = await world('OPERATOR');
     const admin = await world('ADMIN');

@@ -863,6 +863,7 @@
   "toast.documentDeleted": "Документ отозван.",
   "errors.DOCUMENT_LIMIT": "Достигнут лимит документов.",
   "errors.DOCUMENT_TOO_LARGE": "Документ слишком большой; разделите его на части.",
+  "errors.DOCUMENT_TITLE_EXISTS": "Документ с таким названием уже есть.",
   "nav.crm": "CRM",
   "more.desc.crm": "Передача лидов в вашу CRM.",
   "crm.intro": "Подключите CRM, чтобы каждый новый лид из чатов создавался и там. Лиды всегда остаются и в tezda.",

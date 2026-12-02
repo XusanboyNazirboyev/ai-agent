@@ -20,6 +20,8 @@ export interface IngestInput {
   /** When the source text was last verified or changed. */
   readonly sourceUpdatedAt: Date;
   readonly text: string;
+  /** Store the trimmed text on the document (editable documents). */
+  readonly keepContent?: boolean;
   readonly language?: string;
   readonly topic?: string;
   readonly regulated?: boolean;
@@ -85,9 +87,13 @@ export class KnowledgeService {
       .digest('hex');
     const existing = await this.prisma.knowledgeDocument.findFirst({
       where: { tenantId: input.tenantId, source: input.source },
-      select: { id: true, contentHash: true, status: true },
+      select: { id: true, contentHash: true, status: true, content: true },
     });
-    if (existing?.contentHash === contentHash && existing.status === 'ACTIVE') {
+    if (
+      existing?.contentHash === contentHash &&
+      existing.status === 'ACTIVE' &&
+      (!input.keepContent || existing.content !== null)
+    ) {
       const count = await this.prisma.knowledgeChunk.count({
         where: { tenantId: input.tenantId, documentId: existing.id },
       });
@@ -119,6 +125,7 @@ export class KnowledgeService {
           topic: input.topic ?? null,
           regulated: input.regulated ?? false,
           contentHash,
+          ...(input.keepContent ? { content: text } : {}),
         },
         update: {
           title: input.title.slice(0, 300),
@@ -128,6 +135,7 @@ export class KnowledgeService {
           regulated: input.regulated ?? false,
           status: 'ACTIVE',
           contentHash,
+          ...(input.keepContent ? { content: text } : {}),
           updatedAt: new Date(),
         },
         select: { id: true },

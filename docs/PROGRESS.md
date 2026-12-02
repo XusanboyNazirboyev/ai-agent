@@ -2,6 +2,11 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (feat/knowledge-document-edit, API step)
+
+- **Knowledge documents can now be read and edited (owner: "nega bilimlar bazasida hujjatlarni edit qilish yo'q?").** Only overlapping chunks were stored, so no full text existed. Migration `20261210090000_knowledge_document_content` (additive `knowledge_documents.content TEXT NULL`); upload/replace/edit store the text. `GET api/v1/knowledge/documents/:id` returns `{id,title,text,language,topic,regulated}` (any signed-in user; legacy rows without content are rebuilt from chunks by `rebuildText`, marked as a shortcut); `PUT` (OWNER/ADMIN, same body as upload) keeps the id and re-ingests via the shared `store()` path, audit `knowledge.document_updated`, duplicate title -> 409 `DOCUMENT_TITLE_EXISTS` (i18n in uz-Latn/ru/en). Source rule: an edit keeps the document's source; upload finds an uploaded document by title first, so a renamed document is still replaced.
+- Checks: api tsc, eslint, prettier; unit 5236 passed; integration webinbox + knowledge 82 passed; web i18n 33 passed. Web UI is the next step; strict-RLS CI run not done locally.
+
 ## 2026-12-02 (fix/answer-after-contact-question)
 
 - **After the phone question every message was taken as its answer (owner, software@1 test chat: "dastur haqida qisqacha malumot ber" got the phone question three times).** `collectDetailsThenHandover` moved on whenever every request detail was known, so in a real chat any later question handed over with `REQUEST_COMPLETE`, and the test chat (no stored rows, `phoneRequested` always false) asked for the phone again on every turn. Now, with every detail known and no price/booking intent, only a message that gives a detail or a contact (`contact.givenNow`: the message is a phone number or @username, same helpers as capture) moves on; any other message is answered (from knowledge). The test chat derives "phone already asked" from its own history. Applies to every pack with handover slots (software@1, travel@2). A question knowledge cannot answer after the contact question hands over as `NO_DATA` ("no data yet, saved for the team"), not as `REQUEST_COMPLETE` ("request sent").

@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -13,11 +14,13 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { rebuildText } from '../core/knowledge/rebuild-text.js';
 import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
 import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
@@ -136,41 +139,72 @@ export class KnowledgeDocumentsController {
     };
   }
 
+  @Get(':id')
+  async read(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<{
+    id: string;
+    title: string;
+    text: string;
+    language: string | null;
+    topic: string | null;
+    regulated: boolean;
+  }> {
+    const row = await this.requireDocument(request, id, true);
+    return {
+      id: row.id,
+      title: row.title,
+      // Legacy documents have no stored content; see rebuildText.
+      text: row.content ?? rebuildText(row.chunks.map((chunk) => chunk.text)),
+      language: row.language,
+      topic: row.topic,
+      regulated: row.regulated,
+    };
+  }
+
   @Post()
   async upload(
     @Req() request: InboxRequest,
     @Body() body: unknown,
   ): Promise<{ id: string; chunks: number; replaced: boolean }> {
-    this.requireWriter(request);
-    const parsed = Upload.safeParse(body);
-    if (!parsed.success)
-      throw new BadRequestException({
-        code: 'INVALID_BODY',
-        message: 'Invalid body',
-        i18nKey: 'errors.invalidBody',
-      });
-    const embedder = this.embedder;
-    if (!embedder)
-      throw new ServiceUnavailableException({
-        code: 'KNOWLEDGE_DISABLED',
-        message: 'Knowledge search is not configured',
-        i18nKey: 'errors.knowledgeDisabled',
-      });
-    const principal = request.principal!;
-    const doc = parsed.data;
+    const doc = this.parseWrite(request, body);
+    const tenantId = request.principal!.tenantId;
     // Same title, same document: uploading again replaces instead of piling up.
-    const source = `${DOC_SOURCE_PREFIX}${createHash('sha256')
+    // Source rule: a source is an opaque per-tenant key. An edit keeps the
+    // document's source (so its id is stable), hence upload finds an uploaded
+    // document by TITLE first and reuses its source; only then by the title
+    // hash. If the hash source belongs to an active document with another
+    // title (a renamed one), a fresh suffixed source is used instead.
+    const hashSource = `${DOC_SOURCE_PREFIX}${createHash('sha256')
       .update(doc.title.toLocaleLowerCase())
       .digest('hex')
       .slice(0, 24)}`;
-    const existing = await this.prisma.knowledgeDocument.findFirst({
-      where: { tenantId: principal.tenantId, source },
-      select: { status: true },
+    const byTitle = await this.prisma.knowledgeDocument.findFirst({
+      where: {
+        tenantId,
+        status: 'ACTIVE',
+        source: { startsWith: DOC_SOURCE_PREFIX },
+        title: { equals: doc.title, mode: 'insensitive' },
+      },
+      select: { source: true },
     });
+    const byHash = byTitle
+      ? null
+      : await this.prisma.knowledgeDocument.findFirst({
+          where: { tenantId, source: hashSource },
+          select: { status: true },
+        });
+    const existing = byTitle ?? byHash;
+    const source =
+      byTitle?.source ??
+      (byHash?.status === 'ACTIVE'
+        ? `${hashSource}-${randomUUID().slice(0, 8)}`
+        : hashSource);
     if (!existing) {
       const count = await this.prisma.knowledgeDocument.count({
         where: {
-          tenantId: principal.tenantId,
+          tenantId,
           status: 'ACTIVE',
           NOT: { source: { startsWith: FAQ_SOURCE_PREFIX } },
         },
@@ -182,6 +216,121 @@ export class KnowledgeDocumentsController {
           i18nKey: 'errors.documentLimit',
         });
     }
+    const result = await this.store(
+      request,
+      doc,
+      source,
+      existing ? 'knowledge.document_replaced' : 'knowledge.document_uploaded',
+    );
+    return { ...result, replaced: Boolean(existing) };
+  }
+
+  @Put(':id')
+  async update(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: unknown,
+  ): Promise<{ id: string; chunks: number }> {
+    const doc = this.parseWrite(request, body);
+    const row = await this.requireDocument(request, id, false);
+    const clash = await this.prisma.knowledgeDocument.findFirst({
+      where: {
+        tenantId: request.principal!.tenantId,
+        status: 'ACTIVE',
+        id: { not: id },
+        NOT: { source: { startsWith: FAQ_SOURCE_PREFIX } },
+        title: { equals: doc.title, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (clash)
+      throw new ConflictException({
+        code: 'DOCUMENT_TITLE_EXISTS',
+        message: 'A document with this title already exists',
+        i18nKey: 'errors.documentTitleExists',
+      });
+    return this.store(request, doc, row.source, 'knowledge.document_updated');
+  }
+
+  /** Writer role + body + embedder checks shared by upload and edit. */
+  private parseWrite(
+    request: InboxRequest,
+    body: unknown,
+  ): z.infer<typeof Upload> {
+    this.requireWriter(request);
+    const parsed = Upload.safeParse(body);
+    if (!parsed.success)
+      throw new BadRequestException({
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        i18nKey: 'errors.invalidBody',
+      });
+    if (!this.embedder)
+      throw new ServiceUnavailableException({
+        code: 'KNOWLEDGE_DISABLED',
+        message: 'Knowledge search is not configured',
+        i18nKey: 'errors.knowledgeDisabled',
+      });
+    return parsed.data;
+  }
+
+  private async requireDocument(
+    request: InboxRequest,
+    id: string,
+    withChunks: true,
+  ): Promise<{
+    id: string;
+    title: string;
+    source: string;
+    content: string | null;
+    language: string | null;
+    topic: string | null;
+    regulated: boolean;
+    chunks: { text: string }[];
+  }>;
+  private async requireDocument(
+    request: InboxRequest,
+    id: string,
+    withChunks: false,
+  ): Promise<{ id: string; source: string }>;
+  private async requireDocument(
+    request: InboxRequest,
+    id: string,
+    withChunks: boolean,
+  ): Promise<never> {
+    const row = await this.prisma.knowledgeDocument.findFirst({
+      where: {
+        tenantId: request.principal!.tenantId,
+        id,
+        status: 'ACTIVE',
+        NOT: { source: { startsWith: FAQ_SOURCE_PREFIX } },
+      },
+      ...(withChunks
+        ? {
+            include: {
+              chunks: { orderBy: { ordinal: 'asc' }, select: { text: true } },
+            },
+          }
+        : {}),
+    });
+    if (!row)
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Not found',
+        i18nKey: 'errors.notFound',
+      });
+    return row as never;
+  }
+
+  /** Ingests (embeds, replaces chunks, keeps the text) and audits. */
+  private async store(
+    request: InboxRequest,
+    doc: z.infer<typeof Upload>,
+    source: string,
+    action: string,
+  ): Promise<{ id: string; chunks: number }> {
+    const embedder = this.embedder!;
+    const principal = request.principal!;
     let result;
     try {
       result = await this.knowledge.ingest(
@@ -191,6 +340,7 @@ export class KnowledgeDocumentsController {
           source,
           sourceUpdatedAt: new Date(),
           text: doc.text,
+          keepContent: true,
           ...(doc.language ? { language: doc.language } : {}),
           ...(doc.topic ? { topic: doc.topic } : {}),
           regulated: doc.regulated,
@@ -218,9 +368,7 @@ export class KnowledgeDocumentsController {
         tenantId: principal.tenantId,
         actorType: 'OPERATOR',
         actorId: principal.operatorId,
-        action: existing
-          ? 'knowledge.document_replaced'
-          : 'knowledge.document_uploaded',
+        action,
         entityType: 'knowledge_document',
         entityId: result.documentId,
         safeInputSummary: {
@@ -230,11 +378,7 @@ export class KnowledgeDocumentsController {
         },
       },
     });
-    return {
-      id: result.documentId,
-      chunks: result.chunks,
-      replaced: Boolean(existing),
-    };
+    return { id: result.documentId, chunks: result.chunks };
   }
 
   @Delete(':id')

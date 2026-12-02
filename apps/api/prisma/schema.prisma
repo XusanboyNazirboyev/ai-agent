@@ -1321,6 +1321,8 @@ model KnowledgeDocument {
   regulated       Boolean          @default(false)
   status          String           @default("ACTIVE") @db.VarChar(16)
   contentHash     String           @map("content_hash") @db.VarChar(64)
+  /// The full text as stored on upload/edit; null on documents loaded before editing existed.
+  content         String?          @db.Text
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
