@@ -75,4 +75,3 @@ Owner: move existing tour agencies too. Migration
 `20261208100000_travel_tenants_to_v2` sets `pack_version = '2'` for every
 `travel@1` tenant (data only). Old action proposals keep their own
 `packRef` (travel@1 stays registered), so they still resolve.
-
