@@ -47,6 +47,8 @@ export function ThemeToggle({
 export function UserMenu(props: {
   name: string;
   roleLabel: string;
+  /** The sign-in e-mail, shown in the open menu. */
+  email?: string | null;
   onLogout: () => void;
 }): ReactNode {
   const { t } = useI18n();
@@ -103,6 +105,14 @@ export function UserMenu(props: {
         >
           <div className="px-2 py-1.5">
             <p className="truncate text-sm font-semibold">{props.name}</p>
+            {props.email ? (
+              <p
+                className="truncate text-xs text-muted"
+                data-testid="account-email"
+              >
+                {props.email}
+              </p>
+            ) : null}
             <p className="text-xs text-muted">{props.roleLabel}</p>
           </div>
           <button

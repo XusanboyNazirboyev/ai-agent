@@ -161,6 +161,7 @@ export function ConsoleShell({ children }: { children: ReactNode }): ReactNode {
             <LocaleSwitcher compact />
             <UserMenu
               name={admin.displayName}
+              email={admin.email}
               roleLabel={t(`platformRole.${admin.role}`)}
               onLogout={() => void logout()}
             />

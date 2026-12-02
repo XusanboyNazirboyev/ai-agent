@@ -490,6 +490,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
               <LocaleSwitcher compact />
               <UserMenu
                 name={operator.displayName}
+                email={operator.email}
                 roleLabel={t(`role.${operator.role}`)}
                 onLogout={() => void logout()}
               />

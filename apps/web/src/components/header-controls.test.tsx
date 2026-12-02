@@ -40,6 +40,7 @@ describe('header controls (owner 2026-11-23)', () => {
     render(
       <UserMenu
         name="Xusanboy"
+        email="owner@example.test"
         roleLabel="Platform owner"
         onLogout={onLogout}
       />,
@@ -54,6 +55,9 @@ describe('header controls (owner 2026-11-23)', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('logout')).toBeNull();
     fireEvent.click(screen.getByTestId('user-menu'));
+    expect(screen.getByTestId('account-email')).toHaveTextContent(
+      'owner@example.test',
+    );
     fireEvent.click(screen.getByTestId('logout'));
     expect(onLogout).toHaveBeenCalledOnce();
   });

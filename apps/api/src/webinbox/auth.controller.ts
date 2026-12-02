@@ -441,7 +441,14 @@ export class AuthController {
     const operator = await this.prisma.operator.findFirst({
       where: { tenantId: principal.tenantId, id: principal.operatorId },
       // createdAt: release notes from before someone joined are not news to them.
-      select: { id: true, displayName: true, role: true, createdAt: true },
+      select: {
+        id: true,
+        displayName: true,
+        role: true,
+        createdAt: true,
+        // Owner 2026-12-02: the account menu shows the sign-in e-mail.
+        credentials: { select: { email: true } },
+      },
     });
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: principal.tenantId },
@@ -469,7 +476,13 @@ export class AuthController {
         };
     }
     return {
-      operator,
+      operator: operator && {
+        id: operator.id,
+        displayName: operator.displayName,
+        role: operator.role,
+        createdAt: operator.createdAt,
+        email: operator.credentials[0]?.email ?? null,
+      },
       tenant,
       access: {
         state: access?.state ?? 'ok',

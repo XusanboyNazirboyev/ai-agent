@@ -132,6 +132,8 @@ export interface Me {
     role: Role;
     /** Absent on an older API. */
     createdAt?: string;
+    /** Sign-in e-mail; null without a web login, absent on an older API. */
+    email?: string | null;
   } | null;
   tenant: { timezone: string; defaultLocale: string; packKey?: string } | null;
   /** Absent on an API older than ADR 047. */

@@ -425,6 +425,7 @@ describe('tenant lifecycle from the console', () => {
     expect(me.body.operator).toMatchObject({
       displayName: 'New Owner',
       role: 'OWNER',
+      email: ownerEmail,
     });
     expect((me.body.access as { state: string }).state).toBe('ok');
     // The token is single-use.
