@@ -9,6 +9,9 @@ import {
   readSse,
 } from './helpers';
 
+/** The live stream, with or without its account slot (ADR 103: `?slot=`). */
+const isEventStream = (url: URL): boolean => url.pathname === '/api/v1/events';
+
 test('two browsers stay in sync: take-over, new message and new handover', async ({
   browser,
 }) => {
@@ -143,7 +146,7 @@ test('a stream that cannot be opened is retried and the page catches up over RES
   });
   const page = await context.newPage();
   let blocked = true;
-  await page.route('**/api/v1/events', (route) =>
+  await page.route(isEventStream, (route) =>
     blocked ? route.abort() : route.continue(),
   );
   await page.goto('/login');
@@ -236,7 +239,7 @@ test('falls back to periodic refresh when the server refuses the stream, then re
   });
   const page = await context.newPage();
   let refuse = true;
-  await page.route('**/api/v1/events', (route) =>
+  await page.route(isEventStream, (route) =>
     refuse
       ? route.fulfill({ status: 429, body: '{"code":"TOO_MANY_STREAMS"}' })
       : route.continue(),
