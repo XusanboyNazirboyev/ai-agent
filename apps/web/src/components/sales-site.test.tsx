@@ -8,6 +8,7 @@ import { SalesSite } from './sales-site';
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace }),
+  usePathname: () => '/',
 }));
 
 function answer(plans: unknown, meOk = false): void {
@@ -41,7 +42,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   replace.mockClear();
-  localStorage.removeItem('ac_theme');
+  localStorage.clear();
   delete document.documentElement.dataset.theme;
 });
 

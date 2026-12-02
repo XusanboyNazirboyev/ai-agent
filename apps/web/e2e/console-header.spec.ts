@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { consoleSession, fixtures } from './helpers';
+import { consoleSession, fixtures, login } from './helpers';
 
 test('the console header fits a phone and shares the account, display and notification controls', async ({
   browser,
@@ -78,6 +78,41 @@ test('the console overview fits its metrics and charts into a compact layout', a
         await usage.evaluate((card) => card.scrollWidth),
       ).toBeLessThanOrEqual((await usage.boundingBox())!.width);
     }
+  } finally {
+    await context.close();
+  }
+});
+
+test('owner and console themes survive reload independently in the same browser', async ({
+  browser,
+}) => {
+  const f = fixtures();
+  const { page: consolePage, context } = await consoleSession(
+    browser,
+    f.platform.owner.email,
+    { colorScheme: 'light' },
+  );
+  try {
+    const ownerPage = await context.newPage();
+    await login(ownerPage, f.a.operators.owner.email, f.password);
+    await ownerPage.getByTestId('theme-toggle').click();
+    const ownerTheme = ownerPage.locator('html');
+    await expect(ownerTheme).toHaveAttribute('data-theme', 'dark');
+
+    await consolePage.reload();
+    const consoleToggle = consolePage.getByTestId('theme-toggle');
+    await expect(consoleToggle).toBeVisible();
+    const consoleTheme = consolePage.locator('html');
+    await expect(consoleTheme).not.toHaveAttribute('data-theme');
+    await consoleToggle.click();
+    await expect(consoleTheme).toHaveAttribute('data-theme', 'dark');
+    await consoleToggle.click();
+    await expect(consoleTheme).toHaveAttribute('data-theme', 'light');
+
+    await ownerPage.reload();
+    await expect(ownerTheme).toHaveAttribute('data-theme', 'dark');
+    await consolePage.reload();
+    await expect(consoleTheme).toHaveAttribute('data-theme', 'light');
   } finally {
     await context.close();
   }

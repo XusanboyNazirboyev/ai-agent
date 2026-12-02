@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-02 (fix/panel-themes)
+
+- Console and workspace keep separate themes in one browser (Codex's uncommitted fix from the main checkout, reviewed and shipped; ADR 047 amendment). Each panel starts from the old shared choice. Web tsc, unit 10/10 (preferences, sales site, header), eslint, format:check; the console-header e2e runs in CI.
+
 ## 2026-12-01 (feat/travel-no-price)
 
 - 2026-12-02: existing travel@1 tenants move to travel@2 (data migration, owner). Account menu shows the sign-in e-mail (tenant app and console). `ws` 8.23.1 override for GHSA-37g9-w4hg-h9qr (CI audit).

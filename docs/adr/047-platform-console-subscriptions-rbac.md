@@ -174,6 +174,10 @@ The console uses the shared bell, theme toggle, compact language switcher and
 account menu. Theme and language remain browser preferences. The account menu
 receives the localized platform role and signs out through platform auth.
 
+Since 2026-12-01, the console stores its own theme separately from the workspace
+and public site. The old browser theme is the initial preference for each panel
+until a new choice is saved there.
+
 The console bell shows platform release notes. Scope notes by destination and
 store their read and dismissed state separately for each platform account.
 Tenant inbox events and desktop-alert controls belong to the tenant workspace.
