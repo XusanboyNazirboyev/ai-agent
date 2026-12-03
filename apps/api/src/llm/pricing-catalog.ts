@@ -94,6 +94,8 @@ const GEMINI_FREE_2026_10_23: PricingConfig = {
     'gemini-3.1-flash-lite': { free: true },
     'gemini-3-flash-preview': { free: true },
     'gemini-2.5-pro': { free: true },
+    // Free Tier: "Free of charge" (pricing page, read 2026-12-03).
+    'gemini-embedding-2': { free: true },
   },
 };
 
@@ -114,6 +116,22 @@ const GEMINI_FREE_2026_10_23: PricingConfig = {
  * openai-compatible-provider.ts `usageOf`), so both cache-write fields are
  * set to the input price as a placeholder that is never billed.
  */
+/**
+ * `gemini-embedding-2` Paid Tier text input: $0.20 per 1M tokens, no output
+ * price (https://ai.google.dev/gemini-api/docs/pricing, read 2026-12-03).
+ * Knowledge retrieval embeds every question through `MeteredLlm`, which
+ * refuses an unpriced model: without this entry every knowledge search on a
+ * paid Gemini setting failed (2026-12-03). Cache fields: input-price
+ * placeholder, never billed (see below).
+ */
+const GEMINI_EMBEDDING_2_PAID = {
+  inputPerMTok: '0.20',
+  outputPerMTok: '0',
+  cacheReadPerMTok: '0.20',
+  cacheWrite5mPerMTok: '0.20',
+  cacheWrite1hPerMTok: '0.20',
+};
+
 const GEMINI_PAID_2026_10_29: PricingConfig = {
   version: 'gemini-paid-2026-10-29',
   provider: 'google',
@@ -128,6 +146,7 @@ const GEMINI_PAID_2026_10_29: PricingConfig = {
       cacheWrite5mPerMTok: '0.75',
       cacheWrite1hPerMTok: '0.75',
     },
+    'gemini-embedding-2': GEMINI_EMBEDDING_2_PAID,
   },
 };
 
@@ -209,6 +228,7 @@ const ROUTING_GEMINI_PAID_2026_11_09: PricingConfig = {
   sourceUrl: 'https://ai.google.dev/gemini-api/docs/pricing',
   models: {
     'gemini-3.8-flash': GEMINI_PAID_2026_10_29.models['gemini-3.8-flash']!,
+    'gemini-embedding-2': GEMINI_EMBEDDING_2_PAID,
     'openai/gpt-oss-20b': { free: true },
     'openai/gpt-oss-120b': { free: true },
     'mistral-large-4': {
@@ -244,6 +264,8 @@ const GEMINI_PAID_2027_01_01: PricingConfig = {
       cacheWrite5mPerMTok: '1.50',
       cacheWrite1hPerMTok: '1.50',
     },
+    // No 2027 change announced for embeddings on the page (read 2026-12-03).
+    'gemini-embedding-2': GEMINI_EMBEDDING_2_PAID,
   },
 };
 
@@ -282,6 +304,7 @@ const ROUTING_GEMINI_LITE_2026_11_21: PricingConfig = {
       cacheWrite5mPerMTok: '0.30',
       cacheWrite1hPerMTok: '0.30',
     },
+    'gemini-embedding-2': GEMINI_EMBEDDING_2_PAID,
     'openai/gpt-oss-20b': { free: true },
     'openai/gpt-oss-120b': { free: true },
     'nvidia/nemotron-3-ultra-550b-a55b:free': { free: true },
