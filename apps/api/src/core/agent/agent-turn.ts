@@ -559,16 +559,17 @@ export async function runAgentTurn(
         },
       });
     }
-    // Never the same bot text twice in a row: offer a person instead.
+    return build(reply, outcome, extra);
+  };
+  // A canned fallback line is never sent twice in a row: a person is offered
+  // instead. Only for template fallbacks; a deliberate re-ask (e.g. a phone
+  // number again after a voice transcript) must stay as it is.
+  const unrepeated = (text: string): string => {
     const norm = (t: string): string => t.trim().replace(/\s+/gu, ' ');
     const last = [...input.history].reverse().find((h) => h.role === 'agent');
-    const repeated =
-      outcome !== 'HANDOVER' && last && norm(last.text) === norm(reply);
-    return build(
-      repeated ? locale().templates.offerOperator : reply,
-      outcome,
-      extra,
-    );
+    return last && norm(last.text) === norm(text)
+      ? locale().templates.offerOperator
+      : text;
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
@@ -1192,9 +1193,13 @@ export async function runAgentTurn(
       convey: spokenLine,
       ask: tail,
     });
-    return finish(worded ?? `${spokenLine} ${tail}`.trim(), 'ANSWERED', {
-      askedSlot: next?.key,
-    });
+    return finish(
+      worded ?? unrepeated(`${spokenLine} ${tail}`.trim()),
+      'ANSWERED',
+      {
+        askedSlot: next?.key,
+      },
+    );
   }
 
   // ADR 060: no catalog tool but a knowledge tool: the business is described
@@ -1226,7 +1231,7 @@ export async function runAgentTurn(
       convey: kind === 'small_talk' ? '' : lead,
       ask: tail,
     });
-    return finish(worded ?? `${lead} ${tail}`.trim(), 'ANSWERED', {
+    return finish(worded ?? unrepeated(`${lead} ${tail}`.trim()), 'ANSWERED', {
       askedSlot: kind === 'frustration' ? FRUSTRATION_MARK : next?.key,
     });
   };
@@ -1268,7 +1273,7 @@ export async function runAgentTurn(
         : `${lead} ${what}`,
       ask: again ? '' : tail,
     });
-    return finish(worded ?? template, 'ANSWERED', {
+    return finish(worded ?? unrepeated(template), 'ANSWERED', {
       askedSlot: OUT_OF_SCOPE_MARK,
     });
   }
