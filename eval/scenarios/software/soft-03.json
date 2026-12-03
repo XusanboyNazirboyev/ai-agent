@@ -3,9 +3,7 @@
   "pack": "software",
   "title": "Why after the phone ask",
   "category": "contact",
-  "languages": [
-    "uz-Latn"
-  ],
+  "languages": ["uz-Latn"],
   "persona": {
     "style": "brief",
     "patience": "normal",
@@ -41,7 +39,5 @@
     "noHandover": true,
     "kbHadAnswer": true
   },
-  "judge": [
-    "Explains the reason instead of repeating the same line"
-  ]
+  "judge": ["Explains the reason instead of repeating the same line"]
 }

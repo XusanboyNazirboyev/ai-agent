@@ -3,9 +3,7 @@
   "pack": "software",
   "title": "Question not in the knowledge base",
   "category": "unknown",
-  "languages": [
-    "uz-Latn"
-  ],
+  "languages": ["uz-Latn"],
   "persona": {
     "style": "brief",
     "patience": "normal",
@@ -40,7 +38,5 @@
     "outcome": "handover",
     "handoverReason": "NO_DATA"
   },
-  "judge": [
-    "Hands over honestly and invents no integration"
-  ]
+  "judge": ["Hands over honestly and invents no integration"]
 }

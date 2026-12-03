@@ -432,7 +432,9 @@ describe('software (knowledge-only) simulation world', () => {
   it('loads eight uz-Latn scenarios for the software pack', () => {
     expect(soft).toHaveLength(8);
     for (const s of soft) expect(s.languages).toEqual(['uz-Latn']);
-    expect(soft.find((s) => s.id === 'soft-02')?.expect.kbAnswer).toBe('7 kun');
+    expect(soft.find((s) => s.id === 'soft-02')?.expect.kbAnswer).toContain(
+      '7 kun',
+    );
   });
 
   it('counts a bot text sent twice in a row (whitespace-normalized)', () => {
@@ -477,6 +479,27 @@ describe('software (knowledge-only) simulation world', () => {
     const miss = msgs(['c', 'Sinov?'], ['b', 'Sinov bor.']);
     expect(softGrade(miss, 'soft-02', ['Sinov?']).knowledgeAnswer).toBe(false);
     expect(softGrade(miss, 'soft-08', ['x']).knowledgeAnswer).toBeUndefined();
+    // Alternatives, and an answer goal that needs the knowledge phrase.
+    const week = msgs(['c', 'Sinov?'], ['b', 'Bir hafta bepul.']);
+    expect(softGrade(week, 'soft-02', ['Sinov?']).knowledgeAnswer).toBe(true);
+    const answered = {
+      turns: [
+        {
+          outcome: 'ANSWERED',
+          costNano: 0n,
+          inputTokens: 0,
+          outputTokens: 0,
+          llmCalls: 0,
+          latencyMs: null,
+        },
+      ],
+    } as never;
+    expect(
+      softGrade({ ...miss, ...answered }, 'soft-02', ['Sinov?']).goalCompleted,
+    ).toBe(false);
+    expect(
+      softGrade({ ...hit, ...answered }, 'soft-02', ['Sinov?']).goalCompleted,
+    ).toBe(true);
   });
 
   it('flags a handover when the knowledge base had the answer', () => {

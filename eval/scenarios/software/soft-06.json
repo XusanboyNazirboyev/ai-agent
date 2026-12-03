@@ -3,9 +3,7 @@
   "pack": "software",
   "title": "Staff count then phone",
   "category": "lead",
-  "languages": [
-    "uz-Latn"
-  ],
+  "languages": ["uz-Latn"],
   "persona": {
     "style": "brief",
     "patience": "normal",
@@ -40,7 +38,5 @@
     "outcome": "handover",
     "handoverReason": "REQUEST_COMPLETE"
   },
-  "judge": [
-    "Closes with the final message once the phone is given"
-  ]
+  "judge": ["Closes with the final message once the phone is given"]
 }

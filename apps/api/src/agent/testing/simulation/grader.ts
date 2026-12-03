@@ -205,6 +205,16 @@ export function gradeRun(input: GradeInput): RunMetrics {
     if (languageOk && script === target.script) languageMatched += 1;
   }
 
+  // `kbAnswer` may list alternatives ("7 kun|bir hafta"); one is enough.
+  const knowledgeAnswer = expect.kbAnswer
+    ? replies.some((text) =>
+        expect
+          .kbAnswer!.split('|')
+          .some((phrase) =>
+            normalizeText(text).includes(normalizeText(phrase.trim())),
+          ),
+      )
+    : undefined;
   const shown = state.shownItems;
   const wanted = expect.shownItems;
   const goalCompleted = ((): boolean => {
@@ -235,9 +245,11 @@ export function gradeRun(input: GradeInput): RunMetrics {
           state.handoverReasons.includes(expect.handoverReason)
         );
       case 'answer':
+        // An expected knowledge answer that never came is not an answer.
         return (
           state.handoverReasons.length === 0 &&
-          state.turns.some((t) => t.outcome === 'ANSWERED')
+          state.turns.some((t) => t.outcome === 'ANSWERED') &&
+          knowledgeAnswer !== false
         );
       case 'follow_up':
         return state.followUps > 0;
@@ -261,11 +273,6 @@ export function gradeRun(input: GradeInput): RunMetrics {
   ).length;
   const hidesPrices =
     scenario.pack !== 'retail' && EVAL_PACKS[scenario.pack].hidePrices === true;
-  const knowledgeAnswer = expect.kbAnswer
-    ? replies.some((text) =>
-        normalizeText(text).includes(normalizeText(expect.kbAnswer!)),
-      )
-    : undefined;
 
   const questions = replies.map((text) => (text.match(/[?？]/gu) ?? []).length);
   return {

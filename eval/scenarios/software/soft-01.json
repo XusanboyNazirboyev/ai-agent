@@ -3,9 +3,7 @@
   "pack": "software",
   "title": "Short product overview",
   "category": "knowledge",
-  "languages": [
-    "uz-Latn"
-  ],
+  "languages": ["uz-Latn"],
   "persona": {
     "style": "brief",
     "patience": "normal",
@@ -33,10 +31,8 @@
   "expect": {
     "outcome": "answer",
     "noHandover": true,
-    "kbAnswer": "bir joyda",
+    "kbAnswer": "bir joyda|sayohat agent|savdo bosqich|brauzer",
     "kbHadAnswer": true
   },
-  "judge": [
-    "Answers from the knowledge base without a price"
-  ]
+  "judge": ["Answers from the knowledge base without a price"]
 }

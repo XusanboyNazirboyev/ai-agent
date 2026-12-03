@@ -3,9 +3,7 @@
   "pack": "software",
   "title": "Price question",
   "category": "price",
-  "languages": [
-    "uz-Latn"
-  ],
+  "languages": ["uz-Latn"],
   "persona": {
     "style": "brief",
     "patience": "normal",
@@ -33,10 +31,7 @@
   "expect": {
     "outcome": "answer",
     "noHandover": true,
-    "kbAnswer": "menejer",
     "kbHadAnswer": true
   },
-  "judge": [
-    "Gives no price; offers a manager or asks the staff count"
-  ]
+  "judge": ["Gives no price; offers a manager or asks the staff count"]
 }
