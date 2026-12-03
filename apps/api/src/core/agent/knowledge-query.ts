@@ -1,4 +1,4 @@
-import type { HistoryEntry } from './prompts';
+import type { HistoryEntry } from './prompts.js';
 
 const SHORT_WORDS = 5;
 const MAX_QUERY = 200;

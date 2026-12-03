@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { knowledgeQuery } from './knowledge-query';
+import { knowledgeQuery } from './knowledge-query.js';
 
 describe('knowledgeQuery', () => {
   const history = [

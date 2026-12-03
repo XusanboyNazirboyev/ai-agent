@@ -1,4 +1,4 @@
-import { knowledgeQuery } from './knowledge-query';
+import { knowledgeQuery } from './knowledge-query.js';
 import { normalizeForMatching, type DomainPack } from '@agentcore/shared';
 import type { CatalogItem } from '../../connectors/contracts/canonical.js';
 import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
@@ -1077,7 +1077,7 @@ export async function runAgentTurn(
       );
       if (reply.stopReason !== 'end' || !reply.text.trim()) return undefined;
       // The model's way to decline a question it cannot answer without facts.
-      if (/^NO_ANSWER\b/u.test(reply.text.trim())) return undefined;
+      if (/\bNO_ANSWER\b/u.test(reply.text)) return undefined;
       const text = guard(reply.text).rendered?.trim();
       const last = [...input.history].reverse().find((h) => h.role === 'agent');
       if (!text || (last && last.text.trim() === text)) return undefined;
