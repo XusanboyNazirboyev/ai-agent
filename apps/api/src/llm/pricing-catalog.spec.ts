@@ -74,6 +74,33 @@ describe('configured Claude pricing (anthropic-2026-10-23)', () => {
   });
 });
 
+describe('knowledge embeddings are priced wherever Gemini answers', () => {
+  // 2026-12-03: retrieval meters each question and refuses an unpriced
+  // model, so a Gemini setting without the embedding price found nothing.
+  it('every Gemini price list prices gemini-embedding-2', () => {
+    for (const version of [
+      'gemini-free-2026-10-23',
+      'gemini-paid-2026-10-29',
+      'routing-free-2026-10-23',
+      'routing-gemini-paid-2026-11-09',
+      'gemini-paid-2027-01-01',
+      'routing-gemini-paid-2027-01-01',
+      'routing-gemini-lite-2026-11-21',
+    ]) {
+      const snapshot = PRICING_CATALOG.snapshot(version);
+      expect(
+        () => pricingFor(snapshot, 'gemini-embedding-2'),
+        version,
+      ).not.toThrow();
+    }
+    const paid = pricingFor(
+      PRICING_CATALOG.snapshot('routing-gemini-paid-2026-11-09'),
+      'gemini-embedding-2',
+    );
+    expect(paid.free).toBe(false);
+  });
+});
+
 describe('price lists with an end date', () => {
   const at = (iso: string): Date => new Date(`${iso}T12:00:00Z`);
   it('the 2026 Gemini prices end on December 31 and say so', () => {
