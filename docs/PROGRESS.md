@@ -4,7 +4,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-03 (feat/knowledge-answers)
 
-- **Knowledge answers are worded, not pasted (ADR 019 amendment).** Non-regulated knowledge passages reach the model without a fact id and it answers briefly in its own words; numbers it copies are boundary-checked against plain, non-price/date passages; regulated passages stay verbatim by reference. Prompt `agent-core-2026-12-03.1`. Not yet verified on staging.
+- **Knowledge answers are worded, not pasted (ADR 019 amendment).** Non-regulated knowledge passages reach the model without a fact id and it answers briefly in its own words; numbers it copies are boundary-checked against plain, non-price/date passages; regulated passages stay verbatim by reference. Prompt `agent-core-2026-12-03.1`. A forbidden-claim stem (`bepul`) is accepted only when a plain passage states it. Software sim, uz-Latn, paid gemini-3.8-flash, 8 units: 4/8 (same as before), early handovers 0, knowledge answer 2/3, bot replies median 163 / max 354 chars (staging test chat before: ~1500); soft-02 "Sinov muddati necha kun?" → "Tizimni 7 kun bepul sinab koʻrishingiz mumkin…". Remaining fails: soft-03/04/08 answer+next step (step 4), soft-06 the simulated customer ended claiming details it never sent. API agent/knowledge tests 2780 passed. Sim spend $0.065.
 
 ## 2026-12-03 (feat/sim-software)
 
