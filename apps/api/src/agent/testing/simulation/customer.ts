@@ -115,7 +115,7 @@ export class LlmCustomer implements SimulatedCustomer {
       `Your goal: ${this.scenario.goal[this.language]}`,
       `What you know about yourself (share only when asked or when it is natural): ${this.scenario.facts[this.language]}`,
       "Rules: send ONE short messenger message per turn. Never say you are an AI, a test or a simulation. Do not invent needs beyond your goal. Do not repeat yourself word for word.",
-      "Set done=true when your goal is met, when you are told your request was passed to a human colleague, or when you have lost patience. A question asking for your phone or contact is not a hand-over: answer it as your goal says. If your last message still carries something (a number, a contact), put it in message; it is sent before the chat ends. reason: a few words why.",
+      "Set done=true when your goal is met, when you are told your request was passed to a human colleague, or when you have lost patience. A request for your phone or contact is not a hand-over. Give your phone or contact only if your goal says to leave a request; otherwise end once your goal is met. If your last message still carries something (a number, a contact), put it in message; it is sent before the chat ends. reason: a few words why.",
     ].join("\n");
   }
 
