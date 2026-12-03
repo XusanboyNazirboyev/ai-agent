@@ -15,6 +15,9 @@
  * - SIM_EMBEDDING: hashing (default, free, local test embedder) | gemini (same OpenAI-compatible
  *   Gemini embedding provider and model as the app, KNOWLEDGE_EMBEDDING_MODEL or gemini-embedding-2;
  *   key from GEMINI_API_KEY, never printed). Used by knowledge-only packs (software) only.
+ *   The hashing embedder has no semantics (retrieval stays under the pack's 0.5 score floor for paraphrased
+ *   questions, so the bot mostly finds nothing): offline it checks plumbing only; measure the bot with gemini.
+ *   Hashing runs are priced as free (agent cost reads 0).
  * - SIM_FILTER (id substring), SIM_LANGUAGES, SIM_PACKS (comma lists), SIM_MAX_UNITS
  * - LLM_RATE_LIMIT_RPM / LLM_RATE_LIMIT_TPM / LLM_RATE_LIMIT_RPD
  * - SIM_ESTIMATE=1: print the paid-run cost estimate only (no model calls)

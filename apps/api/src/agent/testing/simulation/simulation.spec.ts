@@ -410,7 +410,7 @@ describe('report and cost estimate', () => {
 describe('software (knowledge-only) simulation world', () => {
   const soft = scenarios.filter((s) => s.pack === 'software');
   const softGrade = (
-    state: WorldState,
+    state: Partial<WorldState>,
     id: string,
     customerTexts: string[],
   ): ReturnType<typeof gradeRun> =>

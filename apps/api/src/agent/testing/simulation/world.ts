@@ -194,8 +194,14 @@ export class SimulationWorld {
     const spec = pack.actions[0];
     const prisma = (options.app ?? db) as unknown as PrismaService;
     const privileged = { db } as PrivilegedDatabase;
+    // The hashing test embedder has no price in any catalog: such a run is
+    // priced as free (agent cost reads 0; use SIM_EMBEDDING=gemini to measure).
+    const settings =
+      scenario.pack === 'software' && !options.embedder
+        ? { ...options.settings, LLM_PRICING_VERSION: 'local-free-2026-10-23' }
+        : options.settings;
     const config = {
-      get: (key: string) => options.settings[key],
+      get: (key: string) => settings[key],
     } as unknown as ConfigService<AppEnvironment, true>;
     const suffix = randomUUID();
     const tenant = await db.tenant.create({

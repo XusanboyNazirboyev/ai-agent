@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -153,7 +154,22 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
 
   it('runs a software scenario on a knowledge-only tenant: answer from the seeded knowledge base', async () => {
     const soft = EVAL_PACKS.software;
-    const result = await run(byId('soft-02'), 'uz-Latn', [
+    // The hashing embedder has no semantics (cosine >= the pack's 0.5 needs
+    // near-identical text), so the customer repeats the trial document.
+    const trial = (
+      JSON.parse(
+        readFileSync(
+          resolve(process.cwd(), '../../eval/knowledge/software-omoncrm.json'),
+          'utf8',
+        ),
+      ) as { documents: { id: string; text: string }[] }
+    ).documents.find((d) => d.id === 'trial')!.text;
+    const base = byId('soft-02');
+    const scenario: Scenario = {
+      ...base,
+      script: { 'uz-Latn': [{ say: trial }] },
+    };
+    const result = await run(scenario, 'uz-Latn', [
       extraction({}, 'other', 'uz', 'Latn', soft),
       { kind: 'tools', text: '{{F1}}' },
     ]);

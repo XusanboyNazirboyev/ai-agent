@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-03 (feat/sim-software)
+
+- **Software (knowledge-only) simulation world.** `SIM_PACKS` gains `software`; `world.ts` creates a tenant on `software@1` with no catalog connector, seeds `eval/knowledge/software-omoncrm.json` (fictional OmonCRM, Uzbek Latin, 6 documents) through `KnowledgeService.ingest` and wires the knowledge store and embedder into the agent as the app does. `SIM_EMBEDDING=gemini` uses `gemini-embedding-2` (key from `GEMINI_API_KEY`); default is the free hashing embedder, which has no semantics (plumbing only; priced as free). Eight uz-Latn scenarios `eval/scenarios/software/soft-01..08`. New counted, non-gating report metrics: repeated replies, unprompted prices, knowledge answer present (`expect.kbAnswer`), early handover (`expect.kbHadAnswer`). Checked: simulation unit specs, new integration spec on `agentcore_test`. No model was called; scenarios were not run against Gemini.
+
 ## 2026-12-03 (feat/agent-quality-step2)
 
 - **Why simulated turns fell back (agent quality step 2).** The simulation built the Gemini provider without `reasoning_effort` (staging: `low`), so `gemini-3.8-flash` thought until `max_tokens` and the reply draft came back truncated → FALLBACK. `scripts/simulate.ts` now passes `SIM_REASONING_EFFORT` (default `LLM_REASONING_EFFORT`; gemini: `low`). Same 3 uz-Latn units: before 1 FALLBACK + goal 66.7%, after 3/3 pass, price turn ANSWERED ($0.028). A truncated or empty reply draft now sets `llmFailure` (`LLM_TRUNCATED` / `LLM_EMPTY_DRAFT`), and `agent.turn_computed` logs `llmFailure`, so a FALLBACK shows its cause on staging too. Simulation spend so far about $0.065 of the owner's $0.5 calibration budget.
