@@ -517,6 +517,17 @@ describe('agent turn: budgets and failures', () => {
     });
     expect(result.handover).toBe('GUARDRAIL');
   });
+
+  it('marks a reply cut off at max_tokens, so logs tell it from an empty one', async () => {
+    const provider = new ScriptedLlmProvider((call) =>
+      call.type === 'structured'
+        ? extraction({ subject: 'IELTS' })
+        : { kind: 'tools', text: '', stop: 'max_tokens' },
+    );
+    const { result } = await runTurn({ provider, text: 'IELTS haqida' });
+    expect(result.outcome).toBe('FALLBACK');
+    expect(result.llmFailure).toBe('LLM_TRUNCATED');
+  });
 });
 
 describe('agent turn: safety', () => {

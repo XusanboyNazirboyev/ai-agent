@@ -10,6 +10,7 @@
  * - SIM_PRESET: groq | gemini (free tiers, OpenAI-compatible presets), or
  *   SIM_PROVIDER=anthropic (paid: needs SIM_PAID=1 and SIM_BUDGET_USD <= 5)
  * - SIM_MODEL_FAST / SIM_MODEL_STRONG (default: preset defaults), SIM_PRICING_VERSION
+ * - SIM_REASONING_EFFORT (default LLM_REASONING_EFFORT; gemini: low, as on staging)
  * - SIM_CUSTOMER: scripted (default) | llm;  SIM_K (default 1)
  * - SIM_FILTER (id substring), SIM_LANGUAGES, SIM_PACKS (comma lists), SIM_MAX_UNITS
  * - LLM_RATE_LIMIT_RPM / LLM_RATE_LIMIT_TPM / LLM_RATE_LIMIT_RPD
@@ -258,6 +259,21 @@ function buildProvider(): {
     preset.capabilities[fast]?.structured === 'json_object'
       ? 'json_object'
       : 'json_schema';
+  // AGENT_LESSONS 9: same thinking level as staging (Gemini runs at `low`
+  // there); unset, gemini-3.8-flash thinks until max_tokens and cuts replies.
+  const effortRaw =
+    env.SIM_REASONING_EFFORT ??
+    env.LLM_REASONING_EFFORT ??
+    (preset.id === 'gemini' ? 'low' : undefined);
+  const reasoningEffort =
+    effortRaw === 'minimal' ||
+    effortRaw === 'low' ||
+    effortRaw === 'medium' ||
+    effortRaw === 'high'
+      ? effortRaw
+      : undefined;
+  if (effortRaw !== undefined && reasoningEffort === undefined)
+    throw new Error('SIM_REASONING_EFFORT must be minimal|low|medium|high.');
   return {
     provider: wrap(
       new OpenAiCompatibleLlmProvider({
@@ -268,9 +284,10 @@ function buildProvider(): {
         maxTokensParam: preset.maxTokensParam,
         requestTimeoutMs: 60_000,
         maxRetries: 2,
+        ...(reasoningEffort ? { reasoningEffort } : {}),
       }),
     ),
-    label: `${preset.id} ${fast}${strong !== fast ? ` / ${strong}` : ''}`,
+    label: `${preset.id} ${fast}${strong !== fast ? ` / ${strong}` : ''}${reasoningEffort ? ` effort=${reasoningEffort}` : ''}`,
     pricingVersion: env.SIM_PRICING_VERSION ?? 'routing-free-2026-10-23',
     paid: false,
   };

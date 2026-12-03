@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-03 (feat/agent-quality-step2)
+
+- **Why simulated turns fell back (agent quality step 2).** The simulation built the Gemini provider without `reasoning_effort` (staging: `low`), so `gemini-3.8-flash` thought until `max_tokens` and the reply draft came back truncated → FALLBACK. `scripts/simulate.ts` now passes `SIM_REASONING_EFFORT` (default `LLM_REASONING_EFFORT`; gemini: `low`). Same 3 uz-Latn units: before 1 FALLBACK + goal 66.7%, after 3/3 pass, price turn ANSWERED ($0.028). A truncated or empty reply draft now sets `llmFailure` (`LLM_TRUNCATED` / `LLM_EMPTY_DRAFT`), and `agent.turn_computed` logs `llmFailure`, so a FALLBACK shows its cause on staging too. Simulation spend so far about $0.065 of the owner's $0.5 calibration budget.
+
 ## 2026-12-03 (feat/agent-quality-step1)
 
 - **Agent quality step 1 (owner: the agent repeats canned lines, does not think).** On knowledge-only packs small talk, frustration and capabilities no longer short-circuit to templates: they go through the knowledge search, then (nothing found) a model reply that answers the actual message from history + business profile (new `conversation` brief in `prompts.ts`; the model says `NO_ANSWER` when it would need a fact, and only then the old NO_DATA/details path runs). `knowledgeQuery` (`core/agent/knowledge-query.ts`) adds the previous customer message and the bot's last line to short messages (< 5 words). A lone frustration there is not counted toward COMPLAINT. `finish` never sends the same text as the last bot message twice (offers a person instead). Tests: knowledge-query.spec, software.spec replay of the real chat.

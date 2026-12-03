@@ -704,6 +704,7 @@ export class AgentConversationService implements OnModuleInit {
         calls: result.budget.calls,
         toolCalls: result.budget.toolCalls,
         budgetStop: result.budgetStop,
+        llmFailure: result.llmFailure,
         violations: result.violations,
         safety: result.safety
           ? {

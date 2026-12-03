@@ -1811,8 +1811,12 @@ export async function runAgentTurn(
   if (draft.kind === 'error')
     return handover('LLM_UNAVAILABLE', { llmFailure: draft.code });
   // Truncated or empty drafts carry nothing to guard: use the code-rendered
-  // option list, which contains only connector facts.
-  if (draft.kind !== 'draft' || draft.text.trim() === '') return fallback();
+  // option list, which contains only connector facts. The reason is kept so
+  // logs and the simulation tell a cut-off reply from an empty one.
+  if (draft.kind === 'truncated')
+    return fallback({ llmFailure: 'LLM_TRUNCATED' });
+  if (draft.kind !== 'draft' || draft.text.trim() === '')
+    return fallback({ llmFailure: 'LLM_EMPTY_DRAFT' });
 
   let checked = guard(draft.text);
   const firstViolations = checked.violations;
