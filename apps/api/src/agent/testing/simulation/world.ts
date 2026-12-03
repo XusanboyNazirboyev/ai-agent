@@ -195,7 +195,8 @@ export class SimulationWorld {
     const prisma = (options.app ?? db) as unknown as PrismaService;
     const privileged = { db } as PrivilegedDatabase;
     // The hashing test embedder has no price in any catalog: such a run is
-    // priced as free (agent cost reads 0; use SIM_EMBEDDING=gemini to measure).
+    // priced as free (agent cost reads 0). Scripted tests only: scripts/simulate.ts
+    // always passes the Gemini embedder, so a paid run is never priced free.
     const settings =
       scenario.pack === 'software' && !options.embedder
         ? { ...options.settings, LLM_PRICING_VERSION: 'local-free-2026-10-23' }

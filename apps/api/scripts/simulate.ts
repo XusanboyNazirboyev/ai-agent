@@ -12,12 +12,9 @@
  * - SIM_MODEL_FAST / SIM_MODEL_STRONG (default: preset defaults), SIM_PRICING_VERSION
  * - SIM_REASONING_EFFORT (default LLM_REASONING_EFFORT; gemini: low, as on staging)
  * - SIM_CUSTOMER: scripted (default) | llm;  SIM_K (default 1)
- * - SIM_EMBEDDING: hashing (default, free, local test embedder) | gemini (same OpenAI-compatible
- *   Gemini embedding provider and model as the app, KNOWLEDGE_EMBEDDING_MODEL or gemini-embedding-2;
- *   key from GEMINI_API_KEY, never printed). Used by knowledge-only packs (software) only.
- *   The hashing embedder has no semantics (retrieval stays under the pack's 0.5 score floor for paraphrased
- *   questions, so the bot mostly finds nothing): offline it checks plumbing only; measure the bot with gemini.
- *   Hashing runs are priced as free (agent cost reads 0).
+ * - Knowledge-only packs (software) embed with Gemini as the app does (KNOWLEDGE_EMBEDDING_MODEL or
+ *   gemini-embedding-2; key from GEMINI_API_KEY, never printed). The hashing test embedder is for
+ *   scripted tests only: it finds nothing on paraphrases and would price the whole run as free.
  * - SIM_FILTER (id substring), SIM_LANGUAGES, SIM_PACKS (comma lists), SIM_MAX_UNITS
  * - LLM_RATE_LIMIT_RPM / LLM_RATE_LIMIT_TPM / LLM_RATE_LIMIT_RPD
  * - SIM_ESTIMATE=1: print the paid-run cost estimate only (no model calls)
@@ -331,16 +328,15 @@ async function main(): Promise<void> {
         .map((language) => ({ scenario: s, language })),
     )
     .slice(0, int('SIM_MAX_UNITS', 10_000));
-  // Free local hashing embedder unless SIM_EMBEDDING=gemini (as the app: gemini-embedding-2).
-  const embedder =
-    env.SIM_EMBEDDING === 'gemini'
-      ? createEmbeddingProvider({
-          KNOWLEDGE_EMBEDDINGS: 'gemini',
-          KNOWLEDGE_EMBEDDING_MODEL:
-            env.KNOWLEDGE_EMBEDDING_MODEL ?? 'gemini-embedding-2',
-          NODE_ENV: 'test',
-        })
-      : undefined;
+  // Same embedder as the app; never the hashing one here (see header).
+  const embedder = units.some((unit) => unit.scenario.pack === 'software')
+    ? createEmbeddingProvider({
+        KNOWLEDGE_EMBEDDINGS: 'gemini',
+        KNOWLEDGE_EMBEDDING_MODEL:
+          env.KNOWLEDGE_EMBEDDING_MODEL ?? 'gemini-embedding-2',
+        NODE_ENV: 'test',
+      })
+    : undefined;
   const customerKind = env.SIM_CUSTOMER === 'llm' ? 'llm' : 'scripted';
   const db = new PrismaClient({
     adapter: createPostgresAdapter({ ...env, POSTGRES_DATABASE: database }),

@@ -291,7 +291,10 @@ export function gradeRun(input: GradeInput): RunMetrics {
     repeatedReplies,
     unpromptedPrices: hidesPrices ? unpromptedPrices(state.messages) : 0,
     knowledgeAnswer,
-    earlyHandover: expect.kbHadAnswer && state.handoverReasons.length > 0,
+    // A completed request is the goal of the contact step, not an early exit.
+    earlyHandover:
+      expect.kbHadAnswer &&
+      state.handoverReasons.some((reason) => reason !== 'REQUEST_COMPLETE'),
   };
 }
 

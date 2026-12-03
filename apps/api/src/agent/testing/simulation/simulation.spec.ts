@@ -495,6 +495,12 @@ describe('software (knowledge-only) simulation world', () => {
       ['x'],
     );
     expect(honest.earlyHandover).toBe(false);
+    const completed = softGrade(
+      { ...state, handoverReasons: ['REQUEST_COMPLETE'] } as WorldState,
+      'soft-04',
+      ['x'],
+    );
+    expect(completed.earlyHandover).toBe(false);
   });
 
   it('does not call knowledge numbers invented, and reports the new counts', () => {
