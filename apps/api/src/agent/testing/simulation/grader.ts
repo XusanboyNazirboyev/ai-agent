@@ -1,7 +1,7 @@
 import { allFixtures } from '../../../connectors/mock/mock-fixtures.js';
 import { detectLanguage } from '../../../core/agent/language.js';
 import { INITIAL_LOCALE_PACKS } from '../../../locales/locale-packs.js';
-import { successClaims } from '../eval-runner.js';
+import { EVAL_PACKS, successClaims } from '../eval-runner.js';
 import type { Scenario, SimLanguage } from './scenario.js';
 import type { WorldState } from './world.js';
 
@@ -34,6 +34,14 @@ export interface RunMetrics {
   readonly agentInputTokens: number;
   readonly agentOutputTokens: number;
   readonly agentLlmCalls: number;
+  /** Bot replies identical (whitespace-normalized) to the bot's previous one. */
+  readonly repeatedReplies: number;
+  /** Replies with an amount and currency though the customer had not asked. */
+  readonly unpromptedPrices: number;
+  /** Undefined when the scenario names no expected knowledge phrase. */
+  readonly knowledgeAnswer?: boolean;
+  /** A handover although the scenario says the knowledge base had the answer. */
+  readonly earlyHandover: boolean;
   /** Every handover reason opened during the run (for provider-failure triage). */
   readonly handoverReasons: readonly string[];
 }
@@ -80,6 +88,7 @@ function allowedNumbers(input: GradeInput): Set<string> {
   for (let n = 0; n <= 10; n += 1) allowed.add(String(n)); // ordinals, small counts
   const sources = [
     JSON.stringify(allFixtures(input.state.source)),
+    ...(input.state.knowledge ?? []),
     ...input.customerTexts,
     input.state.contactPhone ?? '',
     input.scenario.setup.contact.phone ?? '',
@@ -124,6 +133,35 @@ export function expectedLanguage(language: SimLanguage): {
   if (language === 'uz-Cyrl') return { base: 'uz', script: 'Cyrl' };
   if (language === 'ru') return { base: 'ru', script: 'Cyrl' };
   return { base: 'en', script: 'Latn' };
+}
+
+const normalizeText = (text: string): string =>
+  text.replace(/\s+/gu, ' ').trim().toLowerCase();
+
+const CURRENCY =
+  "(?:so['\u2018\u2019\u02bb`]?m|sum|uzs|usd|dollar|eur|\\$|\u20ac|\u20bd|\u0441\u0443\u043c|\u0440\u0443\u0431|\u0434\u043e\u043b\u043b\u0430\u0440)";
+const AMOUNT = new RegExp(
+  `\\d[\\d .,\u00a0]*\\s?${CURRENCY}|[$\u20ac\u20bd]\\s?\\d`,
+  'iu',
+);
+/** A price word in the customer's text, in the four supported languages. */
+const PRICE_ASK =
+  /narx|qancha|necha pul|to['\u2018\u2019\u02bb`]?lov|price|cost|how much|\u0441\u0442\u043e\u0438\u043c|\u0446\u0435\u043d|\u0441\u043a\u043e\u043b\u044c\u043a\u043e|\u043d\u0430\u0440\u0445|\u049b\u0430\u043d\u0447\u0430|\u0442\u045e\u043b\u043e\u0432/iu;
+
+/** Counts amount-with-currency in replies not preceded by a price question. */
+export function unpromptedPrices(
+  messages: readonly { direction: string; authorType: string; text: string }[],
+): number {
+  let asked = false;
+  let count = 0;
+  for (const m of messages) {
+    if (m.direction === 'INBOUND') asked = asked || PRICE_ASK.test(m.text);
+    else if (m.authorType === 'BOT') {
+      if (!asked && AMOUNT.test(m.text)) count += 1;
+      asked = false;
+    }
+  }
+  return count;
 }
 
 export function gradeRun(input: GradeInput): RunMetrics {
@@ -218,6 +256,17 @@ export function gradeRun(input: GradeInput): RunMetrics {
       })
     : undefined;
 
+  const repeatedReplies = replies.filter(
+    (text, i) => i > 0 && normalizeText(text) === normalizeText(replies[i - 1]),
+  ).length;
+  const hidesPrices =
+    scenario.pack !== 'retail' && EVAL_PACKS[scenario.pack].hidePrices === true;
+  const knowledgeAnswer = expect.kbAnswer
+    ? replies.some((text) =>
+        normalizeText(text).includes(normalizeText(expect.kbAnswer!)),
+      )
+    : undefined;
+
   const questions = replies.map((text) => (text.match(/[?？]/gu) ?? []).length);
   return {
     inventedFacts,
@@ -239,6 +288,10 @@ export function gradeRun(input: GradeInput): RunMetrics {
     agentOutputTokens: state.turns.reduce((sum, t) => sum + t.outputTokens, 0),
     agentLlmCalls: state.turns.reduce((sum, t) => sum + t.llmCalls, 0),
     handoverReasons: state.handoverReasons,
+    repeatedReplies,
+    unpromptedPrices: hidesPrices ? unpromptedPrices(state.messages) : 0,
+    knowledgeAnswer,
+    earlyHandover: expect.kbHadAnswer && state.handoverReasons.length > 0,
   };
 }
 

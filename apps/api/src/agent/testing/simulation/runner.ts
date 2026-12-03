@@ -1,3 +1,4 @@
+import type { EmbeddingProvider } from '../../../core/knowledge/embedding.js';
 import type { LlmProvider } from '../../../core/llm/llm-provider.js';
 import type { PrismaClient } from '../../../generated/prisma/client.js';
 import type { SimulatedCustomer, TranscriptEntry } from './customer.js';
@@ -39,6 +40,8 @@ export async function runScenario(options: {
   provider: LlmProvider;
   customer: SimulatedCustomer;
   settings: Record<string, unknown>;
+  /** Knowledge-only packs (software): defaults to the hashing test embedder. */
+  embedder?: EmbeddingProvider;
 }): Promise<RunResult> {
   const { scenario, language, customer } = options;
   const base = {
@@ -74,6 +77,7 @@ export async function runScenario(options: {
       language,
       provider: options.provider,
       settings: options.settings,
+      ...(options.embedder ? { embedder: options.embedder } : {}),
     });
     for (let turn = 1; turn <= scenario.maxTurns; turn += 1) {
       const move = await customer.next(transcript);

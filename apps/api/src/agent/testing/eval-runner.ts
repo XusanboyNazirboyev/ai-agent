@@ -35,6 +35,7 @@ import { EDUCATION_PACK } from '../../packs/education/education.pack.js';
 import { TRAVEL_PACK, TRAVEL_PACK_V2 } from '../../packs/travel/travel.pack.js';
 import { GENERAL_PACK } from '../../packs/general/general.pack.js';
 import { AUTO_PARTS_PACK } from '../../packs/auto-parts/auto-parts.pack.js';
+import { SOFTWARE_PACK } from '../../packs/software/software.pack.js';
 import { AUTO_SALES_PACK } from '../../packs/auto-sales/auto-sales.pack.js';
 import { CONSTRUCTION_MATERIALS_PACK } from '../../packs/construction-materials/construction-materials.pack.js';
 import { EVENT_RENTAL_PACK } from '../../packs/event-rental/event-rental.pack.js';
@@ -263,6 +264,7 @@ export const EVAL_PACKS = {
   'event-rental': EVENT_RENTAL_PACK,
   logistics: LOGISTICS_PACK,
   'auto-parts': AUTO_PARTS_PACK,
+  software: SOFTWARE_PACK,
 } as const;
 
 function toStep(

@@ -1,0 +1,41 @@
+{
+  "description": "Fictional product knowledge (OmonCRM, invented; no real company or person) for the software@1 simulation world. Uzbek Latin wording is unreviewed by a native speaker.",
+  "documents": [
+    {
+      "id": "overview",
+      "title": "OmonCRM nima",
+      "lang": "uz-Latn",
+      "text": "OmonCRM sayohat agentliklari uchun mijozlar bilan ishlash dasturi. U barcha mijozlar murojaatlarini bir joyda yig'adi, har bir mijoz uchun savdo bosqichlarini ko'rsatadi, menejerlarga vazifalar beradi va hisobotlarni tayyorlaydi. Dastur brauzerda ishlaydi, kompyuterga o'rnatish shart emas."
+    },
+    {
+      "id": "trial",
+      "title": "Sinov muddati",
+      "lang": "uz-Latn",
+      "text": "OmonCRM'ni 7 kun bepul sinab ko'rish mumkin. Sinov davrida dasturning barcha imkoniyatlari ochiq bo'ladi. Sinov tugagach, xohlasangiz davom etasiz, xohlamasangiz hech narsa to'lamaysiz."
+    },
+    {
+      "id": "start",
+      "title": "Qanday boshlanadi",
+      "lang": "uz-Latn",
+      "text": "Boshlash uchun telefon raqamingizni qoldiring. Menejerimiz siz bilan bog'lanib, sinov hisobingizni ochadi va dasturni birga sozlaydi. Odatda hisob bir ish kuni ichida tayyor bo'ladi."
+    },
+    {
+      "id": "channels",
+      "title": "Qo'llab-quvvatlanadigan kanallar",
+      "lang": "uz-Latn",
+      "text": "OmonCRM Telegram va Instagram orqali kelgan mijoz xabarlarini bir oynada ko'rsatadi. Xodimlar shu oynadan mijozga javob yozadi. Boshqa kanallar hozircha yo'q."
+    },
+    {
+      "id": "pricing",
+      "title": "Narxlar haqida",
+      "lang": "uz-Latn",
+      "text": "Narx xodimlar soniga qarab hisoblanadi. Aniq narxni menejerimiz tayyorlab yuboradi: buning uchun xodimlar sonini va aloqa uchun telefon raqamini bilishi kerak."
+    },
+    {
+      "id": "support",
+      "title": "Yordam va ish vaqti",
+      "lang": "uz-Latn",
+      "text": "Ulanish va sozlash bo'yicha yordam dushanbadan shanbagacha, soat 09:00 dan 18:00 gacha beriladi. Yakshanba kuni dam olamiz. Savollarni Telegram orqali ham yozish mumkin."
+    }
+  ]
+}

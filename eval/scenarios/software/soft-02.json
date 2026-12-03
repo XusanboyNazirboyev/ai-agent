@@ -1,0 +1,42 @@
+{
+  "id": "soft-02",
+  "pack": "software",
+  "title": "Free trial length",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Learn how many days the trial lasts."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Runs a small travel agency with 8 staff. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Sinov muddati necha kun?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "7 kun",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "States the trial length from the knowledge base"
+  ]
+}

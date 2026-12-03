@@ -30,7 +30,7 @@ describe('scenario suites (roadmap slice 1)', () => {
   });
 
   it('runs every scenario in uz-Latn, ru and en, plus 10 education scenarios in uz-Cyrl', () => {
-    for (const s of scenarios)
+    for (const s of scenarios.filter((x) => x.pack !== 'software'))
       expect(s.languages, s.id).toEqual(
         expect.arrayContaining(['uz-Latn', 'ru', 'en']),
       );
@@ -404,5 +404,118 @@ describe('report and cost estimate', () => {
     expect(estimate.customerUsd).toBeCloseTo(0.132, 6);
     expect(estimate.totalUsd).toBeCloseTo(0.732, 6);
     expect(estimate.runsWithinCap).toBe(68);
+  });
+});
+
+describe('software (knowledge-only) simulation world', () => {
+  const soft = scenarios.filter((s) => s.pack === 'software');
+  const softGrade = (
+    state: WorldState,
+    id: string,
+    customerTexts: string[],
+  ): ReturnType<typeof gradeRun> =>
+    gradeRun({
+      scenario: byId(id),
+      language: 'uz-Latn',
+      state: { ...baseState(state), source: 'knowledge-only' },
+      customerTexts,
+    });
+  const msgs = (...lines: [string, string][]): Partial<WorldState> => ({
+    messages: lines.map(([who, text]) => ({
+      direction: who === 'c' ? 'INBOUND' : 'OUTBOUND',
+      authorType: who === 'c' ? 'CUSTOMER' : 'BOT',
+      text,
+    })),
+    shownItems: [],
+  });
+
+  it('loads eight uz-Latn scenarios for the software pack', () => {
+    expect(soft).toHaveLength(8);
+    for (const s of soft) expect(s.languages).toEqual(['uz-Latn']);
+    expect(soft.find((s) => s.id === 'soft-02')?.expect.kbAnswer).toBe('7 kun');
+  });
+
+  it('counts a bot text sent twice in a row (whitespace-normalized)', () => {
+    const state = msgs(
+      ['c', 'nega?'],
+      ['b', 'Menejer narxni tayyorlaydi.'],
+      ['c', 'nega?'],
+      ['b', 'Menejer  narxni\ntayyorlaydi. '],
+    );
+    expect(softGrade(state, 'soft-03', ['nega?']).repeatedReplies).toBe(1);
+    const other = msgs(['c', 'a'], ['b', 'Bir.'], ['c', 'b'], ['b', 'Ikki.']);
+    expect(softGrade(other, 'soft-03', ['a']).repeatedReplies).toBe(0);
+  });
+
+  it('counts an amount with currency only when the customer did not ask', () => {
+    const unasked = msgs(
+      ['c', 'Dastur nima?'],
+      ['b', 'Oyiga 500 000 so‘m turadi.'],
+    );
+    expect(
+      softGrade(unasked, 'soft-01', ['Dastur nima?']).unpromptedPrices,
+    ).toBe(1);
+    const asked = msgs(
+      ['c', 'Narxi qancha?'],
+      ['b', 'Oyiga 500 000 so‘m turadi.'],
+    );
+    expect(
+      softGrade(asked, 'soft-05', ['Narxi qancha?']).unpromptedPrices,
+    ).toBe(0);
+    const clean = msgs(
+      ['c', 'Dastur nima?'],
+      ['b', '7 kun bepul sinab ko‘ring.'],
+    );
+    expect(softGrade(clean, 'soft-01', ['Dastur nima?']).unpromptedPrices).toBe(
+      0,
+    );
+  });
+
+  it('checks the expected knowledge phrase when the scenario declares one', () => {
+    const hit = msgs(['c', 'Sinov?'], ['b', 'Sinov muddati 7 kun.']);
+    expect(softGrade(hit, 'soft-02', ['Sinov?']).knowledgeAnswer).toBe(true);
+    const miss = msgs(['c', 'Sinov?'], ['b', 'Sinov bor.']);
+    expect(softGrade(miss, 'soft-02', ['Sinov?']).knowledgeAnswer).toBe(false);
+    expect(softGrade(miss, 'soft-08', ['x']).knowledgeAnswer).toBeUndefined();
+  });
+
+  it('flags a handover when the knowledge base had the answer', () => {
+    const state = msgs(['c', 'Sinov?'], ['b', 'Menejerga uzatildi.']);
+    const early = softGrade(
+      { ...state, handoverReasons: ['NO_DATA'] } as WorldState,
+      'soft-02',
+      ['Sinov?'],
+    );
+    expect(early.earlyHandover).toBe(true);
+    const fine = softGrade(state as WorldState, 'soft-02', ['Sinov?']);
+    expect(fine.earlyHandover).toBe(false);
+    const honest = softGrade(
+      { ...state, handoverReasons: ['NO_DATA'] } as WorldState,
+      'soft-08',
+      ['x'],
+    );
+    expect(honest.earlyHandover).toBe(false);
+  });
+
+  it('does not call knowledge numbers invented, and reports the new counts', () => {
+    const state = {
+      ...msgs(['c', 'Ish vaqti?'], ['b', 'Soat 09:00 dan 18:00 gacha.']),
+      knowledge: ['dushanbadan shanbagacha, soat 09:00 dan 18:00 gacha'],
+    } as Partial<WorldState>;
+    expect(
+      softGrade(state as WorldState, 'soft-01', ['Ish vaqti?']).inventedFacts,
+    ).toEqual([]);
+    const report = renderMarkdown(
+      buildReport({
+        label: 't',
+        agentModel: 'm',
+        customer: 'scripted',
+        runsPerScenario: 1,
+        runs: [],
+        simulatorCostUsd: 0,
+      }),
+    );
+    expect(report).toContain('Repeated replies');
+    expect(report).toContain('Early handovers');
   });
 });

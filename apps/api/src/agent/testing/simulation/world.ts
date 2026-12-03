@@ -1,5 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AgentConversationService } from '../../agent-conversation.service.js';
 import { LlmBudgetLedger } from '../../llm-budget-ledger.js';
 import { LlmUsageStore } from '../../llm-usage.store.js';
@@ -22,10 +24,13 @@ import {
 } from '../../../connectors/mock/mock-fixtures.js';
 import type { TenantConnectorLoader } from '../../../connectors/sync/tenant-connector-loader.js';
 import { inQuietHours } from '../../../core/followup/policy.js';
+import type { EmbeddingProvider } from '../../../core/knowledge/embedding.js';
 import type { LlmProvider } from '../../../core/llm/llm-provider.js';
 import { FollowUpService } from '../../../followup/follow-up.service.js';
 import type { PrismaClient } from '../../../generated/prisma/client.js';
 import { HandoverService } from '../../../handover/handover.service.js';
+import { KnowledgeService } from '../../../knowledge/knowledge.service.js';
+import { HashingEmbeddingProvider } from '../../../llm/embeddings/hashing-embedding-provider.js';
 import type { PrismaService } from '../../../persistence/prisma.service.js';
 import type { PrivilegedDatabase } from '../../../persistence/privileged-database.js';
 import { runWithTenant } from '../../../persistence/tenant-context.js';
@@ -34,10 +39,16 @@ import { EVAL_PACKS } from '../eval-runner.js';
 import type { Scenario, SimLanguage } from './scenario.js';
 
 /** Mock catalog per runnable pack (retail has no v1 pack yet: slice 3b). */
-export const SOURCE: Record<'education' | 'travel', string> = {
+export const SOURCE: Record<'education' | 'travel' | 'software', string> = {
   education: 'mock-education',
   travel: 'mock-tourism',
+  // No catalog: a knowledge-only tenant has no connector (the name matches no fixtures).
+  software: 'knowledge-only',
 };
+const KNOWLEDGE_FIXTURE = resolve(
+  import.meta.dirname,
+  '../../../../../../eval/knowledge/software-omoncrm.json',
+);
 const TIME_ZONE = 'Asia/Tashkent';
 const CONSENT = {
   'uz-Latn': 'Maʼlumotlaringiz kompaniyaga yuboriladi.',
@@ -128,6 +139,8 @@ export interface WorldState {
   readonly contactPhone: string | null;
   readonly proposals: readonly { status: string; externalId: string | null }[];
   readonly followUps: number;
+  /** Texts of the knowledge documents seeded for the tenant (empty: none). */
+  readonly knowledge?: readonly string[];
   /** Times a `wait` was moved out of quiet hours (reported, not hidden). */
   readonly clockShifts: number;
 }
@@ -152,6 +165,7 @@ export class SimulationWorld {
     private readonly processor: TelegramProcessor,
     private readonly followUps: FollowUpService,
     private readonly contactPreset: Scenario['setup']['contact'],
+    private readonly knowledgeTexts: readonly string[] = [],
   ) {
     this.prisma = db as unknown as PrismaService;
   }
@@ -169,6 +183,8 @@ export class SimulationWorld {
     language: SimLanguage;
     provider: LlmProvider;
     settings: Record<string, unknown>;
+    /** Knowledge-only packs: the embedder (default: the free hashing test embedder). */
+    embedder?: EmbeddingProvider;
   }): Promise<SimulationWorld> {
     const { db, scenario, language } = options;
     if (scenario.pack === 'retail')
@@ -206,14 +222,50 @@ export class SimulationWorld {
           : {}) as never,
       },
     });
-    await db.tenantConnector.create({
-      data: {
-        tenantId: tenant.id,
-        connectorKey: 'mock',
-        status: 'ACTIVE',
-        config: { sourceSystem: source },
-      },
-    });
+    if (scenario.pack !== 'software')
+      await db.tenantConnector.create({
+        data: {
+          tenantId: tenant.id,
+          connectorKey: 'mock',
+          status: 'ACTIVE',
+          config: { sourceSystem: source },
+        },
+      });
+    // Knowledge as the app wires it: ingested through KnowledgeService, searched
+    // by the agent through the same store and embedder.
+    const knowledge = new KnowledgeService(prisma);
+    const embedder =
+      scenario.pack === 'software'
+        ? (options.embedder ?? new HashingEmbeddingProvider())
+        : undefined;
+    const knowledgeTexts: string[] = [];
+    if (embedder) {
+      const fixture = JSON.parse(readFileSync(KNOWLEDGE_FIXTURE, 'utf8')) as {
+        documents: { id: string; title: string; text: string }[];
+      };
+      for (const doc of fixture.documents) {
+        const ingested = await runWithTenant(tenant.id, () =>
+          knowledge.ingest(
+            {
+              tenantId: tenant.id,
+              title: doc.title,
+              source: doc.title,
+              sourceUpdatedAt: new Date('2026-12-01T00:00:00Z'),
+              text: doc.text,
+              keepContent: true,
+              embeddingModel: embedder.model,
+            },
+            async (texts) => ({
+              vectors: (await embedder.embed(texts)).vectors,
+              model: embedder.model,
+            }),
+          ),
+        );
+        if (ingested.status === 'REJECTED')
+          throw new Error(`knowledge ${doc.id} rejected: ${ingested.reason}`);
+        knowledgeTexts.push(doc.text);
+      }
+    }
     const account = await db.channelAccount.create({
       data: {
         tenantId: tenant.id,
@@ -235,8 +287,8 @@ export class SimulationWorld {
       new LlmBudgetLedger(prisma),
       options.provider,
       config,
-      undefined,
-      undefined,
+      embedder ? knowledge : undefined,
+      embedder,
       actions,
     );
     const pipeline = new TelegramAgentPipeline(
@@ -291,6 +343,7 @@ export class SimulationWorld {
       processor,
       tenantScoped(new FollowUpService(prisma, config, privileged)),
       scenario.setup.contact,
+      knowledgeTexts,
     );
   }
 
@@ -456,6 +509,7 @@ export class SimulationWorld {
         externalId: p.externalId,
       })),
       followUps,
+      knowledge: this.knowledgeTexts,
       clockShifts: this.clockShifts,
     };
   }

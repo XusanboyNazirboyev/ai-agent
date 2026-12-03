@@ -15,7 +15,7 @@ import { HANDOVER_REASONS } from '../../../core/locales/locale-pack.js';
  */
 export const SIM_LANGUAGES = ['uz-Latn', 'uz-Cyrl', 'ru', 'en'] as const;
 export type SimLanguage = (typeof SIM_LANGUAGES)[number];
-export const SIM_PACKS = ['education', 'travel', 'retail'] as const;
+export const SIM_PACKS = ['education', 'travel', 'retail', 'software'] as const;
 export type SimPack = (typeof SIM_PACKS)[number];
 
 const localized = z.partialRecord(z.enum(SIM_LANGUAGES), z.string().min(1));
@@ -40,7 +40,7 @@ export const OUTCOMES = [
 
 export const ScenarioSchema = z
   .object({
-    id: z.string().regex(/^(edu|tour|retail)-\d{2}$/u),
+    id: z.string().regex(/^(edu|tour|retail|soft)-\d{2}$/u),
     pack: z.enum(SIM_PACKS),
     title: z.string().min(3).max(120),
     category: z.string().min(3).max(40),
@@ -86,6 +86,10 @@ export const ScenarioSchema = z
           .default({}),
         /** True when any handover is a failure for this scenario. */
         noHandover: z.boolean().default(false),
+        /** A phrase the knowledge base answer must contain (any bot reply, case-insensitive). */
+        kbAnswer: z.string().min(2).optional(),
+        /** The knowledge base holds the answer, so any handover is early. */
+        kbHadAnswer: z.boolean().default(false),
       })
       .strict(),
     /** Soft criteria for the LLM judge (recorded, not gating). */

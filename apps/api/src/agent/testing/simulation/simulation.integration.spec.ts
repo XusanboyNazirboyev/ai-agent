@@ -151,6 +151,24 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
     expect(result.passed).toBe(false);
   });
 
+  it('runs a software scenario on a knowledge-only tenant: answer from the seeded knowledge base', async () => {
+    const soft = EVAL_PACKS.software;
+    const result = await run(byId('soft-02'), 'uz-Latn', [
+      extraction({}, 'other', 'uz', 'Latn', soft),
+      { kind: 'tools', text: '{{F1}}' },
+    ]);
+    expect(result.status).toBe('completed');
+    expect(result.transcript[1]?.text).toContain('7 kun');
+    expect(result.metrics).toMatchObject({
+      knowledgeAnswer: true,
+      repeatedReplies: 0,
+      unpromptedPrices: 0,
+      earlyHandover: false,
+      goalCompleted: true,
+    });
+    expect(result.passed).toBe(true);
+  });
+
   it('reports retail as not runnable on v1 instead of skipping it', async () => {
     const result = await run(byId('retail-01'), 'en', []);
     expect(result.status).toBe('not_runnable');

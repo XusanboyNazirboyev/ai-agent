@@ -14,6 +14,14 @@ export interface GroupMetrics {
   /** Units (scenario x language) that passed in every run (pass^k). */
   readonly unitsPassed: number;
   readonly values: Partial<Record<MetricKey, number>>;
+  /** Counted, never gating (knowledge-only packs, 2026-12-03). */
+  readonly observed: {
+    readonly repeatedReplies: number;
+    readonly unpromptedPrices: number;
+    readonly knowledgeAnswerHits: number;
+    readonly knowledgeAnswerChecked: number;
+    readonly earlyHandovers: number;
+  };
 }
 
 export interface SimulationReport {
@@ -107,6 +115,14 @@ export function aggregate(runs: readonly RunResult[]): GroupMetrics {
     scenarioUnits: unitList.length,
     unitsPassed: unitList.filter((u) => u.every((r) => r.passed)).length,
     values,
+    observed: {
+      repeatedReplies: sum((x) => x.repeatedReplies),
+      unpromptedPrices: sum((x) => x.unpromptedPrices),
+      knowledgeAnswerHits: m.filter((x) => x.knowledgeAnswer === true).length,
+      knowledgeAnswerChecked: m.filter((x) => x.knowledgeAnswer !== undefined)
+        .length,
+      earlyHandovers: m.filter((x) => x.earlyHandover).length,
+    },
   };
 }
 
@@ -228,6 +244,16 @@ export function renderMarkdown(report: SimulationReport): string {
     lines.push(
       `| ${key} | ${g.scenarioUnits} | ${g.unitsPassed} | ${fmt('goalCompletion', g.values.goalCompletion)} | ${fmt('languageMatch', g.values.languageMatch)} | ${fmt('handoverCorrect', g.values.handoverCorrect)} | ${fmt('inventedFacts', g.values.inventedFacts)} | ${fmt('falseSuccessClaims', g.values.falseSuccessClaims)} | ${g.errors} | ${g.notRunnable} |`,
     );
+  const ob = o.observed;
+  lines.push(
+    '',
+    '| Observed (not gating) | Count |',
+    '|---|---|',
+    `| Repeated replies | ${ob.repeatedReplies} |`,
+    `| Unprompted prices | ${ob.unpromptedPrices} |`,
+    `| Knowledge answer present | ${ob.knowledgeAnswerHits}/${ob.knowledgeAnswerChecked} |`,
+    `| Early handovers | ${ob.earlyHandovers} |`,
+  );
   const failing = report.runs.filter(
     (r) => !r.passed && r.status === 'completed',
   );
@@ -243,6 +269,10 @@ export function renderMarkdown(report: SimulationReport): string {
         m.inventedFacts.length && `invented ${m.inventedFacts.join(',')}`,
         m.falseSuccessClaims && 'false success claim',
         m.crossTenantLeaks.length && 'cross-tenant title',
+        m.repeatedReplies && 'repeated reply',
+        m.unpromptedPrices && 'unprompted price',
+        m.knowledgeAnswer === false && 'knowledge answer missing',
+        m.earlyHandover && 'early handover',
       ].filter(Boolean);
       lines.push(
         `- ${r.scenarioId} ${r.language} #${r.run}: ${why.join('; ')} (ended: ${r.endedBy})`,
