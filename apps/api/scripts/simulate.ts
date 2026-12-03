@@ -12,6 +12,8 @@
  * - SIM_MODEL_FAST / SIM_MODEL_STRONG (default: preset defaults), SIM_PRICING_VERSION
  * - SIM_REASONING_EFFORT (default LLM_REASONING_EFFORT; gemini: low, as on staging)
  * - SIM_CUSTOMER: scripted (default) | llm;  SIM_K (default 1)
+ * - SIM_CUSTOMER_PRESET / SIM_CUSTOMER_MODEL: free preset + model for the LLM
+ *   customer (default: the agent's provider), e.g. llm7 when the agent model is weak
  * - Knowledge-only packs (software) embed with Gemini as the app does (KNOWLEDGE_EMBEDDING_MODEL or
  *   gemini-embedding-2; key from GEMINI_API_KEY, never printed). The hashing test embedder is for
  *   scripted tests only: it finds nothing on paraphrases and would price the whole run as free.
@@ -55,7 +57,11 @@ import { AnthropicLlmProvider } from '../src/llm/anthropic/anthropic-llm-provide
 import { OpenAiCompatibleLlmProvider } from '../src/llm/openai-compatible/openai-compatible-provider.js';
 import { pricingFor } from '../src/core/llm/pricing.js';
 import { PRICING_CATALOG } from '../src/llm/pricing-catalog.js';
-import { presetFor } from '../src/llm/provider-presets.js';
+import {
+  capabilityFor,
+  presetFor,
+  type ProviderPreset,
+} from '../src/llm/provider-presets.js';
 import {
   ClientRateLimiter,
   RateLimitedLlmProvider,
@@ -259,10 +265,7 @@ function buildProvider(): {
   if (!fast)
     throw new Error(`${preset.id} has no default model; set SIM_MODEL_FAST.`);
   const strong = env.SIM_MODEL_STRONG ?? fast;
-  const structured =
-    preset.capabilities[fast]?.structured === 'json_object'
-      ? 'json_object'
-      : 'json_schema';
+  const structured = structuredFor(preset, fast);
   // AGENT_LESSONS 9: same thinking level as staging (Gemini runs at `low`
   // there); unset, gemini-3.8-flash thinks until max_tokens and cuts replies.
   const effortRaw =
@@ -294,6 +297,49 @@ function buildProvider(): {
     label: `${preset.id} ${fast}${strong !== fast ? ` / ${strong}` : ''}${reasoningEffort ? ` effort=${reasoningEffort}` : ''}`,
     pricingVersion: env.SIM_PRICING_VERSION ?? 'routing-free-2026-10-23',
     paid: false,
+  };
+}
+
+function structuredFor(
+  preset: ProviderPreset,
+  model: string,
+): 'json_object' | 'json_schema' {
+  return capabilityFor(preset, model).structured === 'json_object'
+    ? 'json_object'
+    : 'json_schema';
+}
+
+/** The LLM customer on its own free model, so a weak agent model is not also a weak customer. */
+function buildCustomerProvider():
+  { provider: LlmProvider; label: string } | undefined {
+  if (!env.SIM_CUSTOMER_PRESET) return undefined;
+  const preset = presetFor(env.SIM_CUSTOMER_PRESET);
+  // Customer tokens are not metered against SIM_BUDGET_USD.
+  if (!preset.free)
+    throw new Error(
+      `${preset.id} is not a free preset; the customer model is not budgeted.`,
+    );
+  const apiKey = preset.apiKeyEnvVar ? env[preset.apiKeyEnvVar] : undefined;
+  if (preset.apiKeyRequired && !apiKey)
+    throw new Error(`${preset.apiKeyEnvVar} is required (never printed).`);
+  const model = env.SIM_CUSTOMER_MODEL ?? preset.defaultModels?.FAST;
+  if (!model)
+    throw new Error(
+      `${preset.id} has no default model; set SIM_CUSTOMER_MODEL.`,
+    );
+  return {
+    provider: new OpenAiCompatibleLlmProvider({
+      baseUrl: preset.baseUrl,
+      apiKey,
+      models: { FAST: model, STRONG: model },
+      structuredOutput: structuredFor(preset, model),
+      maxTokensParam: preset.maxTokensParam,
+      requestTimeoutMs: 60_000,
+      maxRetries: 2,
+      // AGENT_LESSONS 9: without it gemini-3.8-flash thinks past maxOutputTokens.
+      ...(preset.id === 'gemini' ? { reasoningEffort: 'low' as const } : {}),
+    }),
+    label: `${preset.id} ${model}`,
   };
 }
 
@@ -338,6 +384,9 @@ async function main(): Promise<void> {
       })
     : undefined;
   const customerKind = env.SIM_CUSTOMER === 'llm' ? 'llm' : 'scripted';
+  const customerModel =
+    customerKind === 'llm' ? buildCustomerProvider() : undefined;
+  const customerLabel = customerModel ? ` (${customerModel.label})` : '';
   const db = new PrismaClient({
     adapter: createPostgresAdapter({ ...env, POSTGRES_DATABASE: database }),
   });
@@ -346,7 +395,7 @@ async function main(): Promise<void> {
     ...(paid ? {} : { LLM_TURN_BUDGET_USD: '0.02' }),
   });
   process.stdout.write(
-    `Simulation: ${label}, customer ${customerKind}, k=${k}, ${units.length} units, database ${database}. Synthetic data only.\n`,
+    `Simulation: ${label}, customer ${customerKind}${customerLabel}, k=${k}, ${units.length} units, database ${database}. Synthetic data only.\n`,
   );
   const runs: RunResult[] = [];
   const transcripts: string[] = [];
@@ -358,7 +407,11 @@ async function main(): Promise<void> {
       for (let run = 1; run <= k; run += 1) {
         const customer: SimulatedCustomer =
           customerKind === 'llm'
-            ? new LlmCustomer(provider, scenario, language)
+            ? new LlmCustomer(
+                customerModel?.provider ?? provider,
+                scenario,
+                language,
+              )
             : new ScriptedCustomer(scenario, language);
         const result = await runScenario({
           db,
@@ -412,7 +465,7 @@ async function main(): Promise<void> {
     await db.$disconnect();
   }
   const report = buildReport({
-    label: `v1 baseline (${label})`,
+    label: `v1 baseline (${label}; customer ${customerKind}${customerLabel})`,
     agentModel: label,
     customer: customerKind,
     runsPerScenario: k,
