@@ -221,10 +221,14 @@ export function checkDraft(
   if (statesAvailability(lower, context.locale)) {
     violations.add('UNSOURCED_AVAILABILITY');
   }
+  // A stem the tenant's own plain passage states ("7 kun bepul sinov") was
+  // shown verbatim before the ADR 019 amendment; wording it adds no claim.
+  const passageText = passages.join('\n').toLowerCase();
   if (
-    context.locale.forbiddenClaimStems.some((stem) =>
-      lower.includes(stem.toLowerCase()),
-    )
+    context.locale.forbiddenClaimStems.some((stem) => {
+      const lowerStem = stem.toLowerCase();
+      return lower.includes(lowerStem) && !passageText.includes(lowerStem);
+    })
   ) {
     violations.add('FORBIDDEN_CLAIM');
   }

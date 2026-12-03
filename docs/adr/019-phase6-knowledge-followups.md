@@ -35,6 +35,7 @@ What changes:
 - A non-regulated passage is given to the model as text only, with no fact id, so it cannot be pasted by reference. The facts are still stored in the FactStore (provenance, knowledge-turn checks).
 - The guardrail treats a number the model typed as sourced when it appears, on number boundaries ("7" does not match inside "2027" or "17"), in a non-regulated `knowledge_search` fact of the turn that states no price or date. Business-profile facts are not a source. Currency and availability checks are unchanged.
 - The prompt (rule 9, `agent-core-2026-12-03.1`) asks for one to three short sentences from the passages only, numbers copied exactly.
+- A locale's forbidden-claim stem (e.g. `bepul`, D16) in the model's own words is accepted only when the same stem appears in such a plain passage of this turn (the simulation's "7 kun bepul sinov" answer was blocked as `FORBIDDEN_CLAIM`); a stem absent from the passages, or only in a regulated or price/date passage, stays blocked. Before this amendment the same passage was shown verbatim, so no new claim becomes possible.
 
 What stays verbatim: regulated passages keep `passageFact` and are quoted only by reference with source and date (LEGAL_UNVERIFIED rules untouched).
 

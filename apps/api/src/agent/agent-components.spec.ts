@@ -462,6 +462,19 @@ describe('facts and guardrail', () => {
         'UNSOURCED_CURRENCY',
       );
     });
+    it('accepts a forbidden-claim stem only when a plain passage states it', () => {
+      const trial = 'Dasturni 7 kun bepul sinab ko`rish mumkin.';
+      expect(passageCheck('7 kun bepul sinov bor.', trial)).toEqual([]);
+      expect(passageCheck('Sizga chegirma beramiz.', trial)).toContain(
+        'FORBIDDEN_CLAIM',
+      );
+      expect(
+        passageCheck('7 kun bepul sinov bor.', trial, { regulated: true }),
+      ).toContain('FORBIDDEN_CLAIM');
+      expect(
+        passageCheck('Bepul sinov bor.', 'Bepul sinov, keyin 30 000 so`m.'),
+      ).toContain('FORBIDDEN_CLAIM');
+    });
   });
 
   it('still lets the model repeat a number from a safe title', () => {
