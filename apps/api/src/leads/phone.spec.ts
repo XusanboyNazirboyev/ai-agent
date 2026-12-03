@@ -1,84 +1,101 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 import {
   extractPhone,
   phoneFromCustomerText,
   usernameFromCustomerText,
   contactUsernameFromTurn,
-} from './phone.js';
+} from "./phone.js";
 
-describe('extractPhone', () => {
-  it('takes a typed number and ignores a sentence with a number in it', () => {
-    expect(extractPhone('+998 90 123 45 67')).toBe('+998901234567');
-    expect(extractPhone('tel: 90 123 45 67')).toBe('901234567');
+describe("extractPhone", () => {
+  it("takes a typed number and ignores a sentence with a number in it", () => {
+    expect(extractPhone("+998 90 123 45 67")).toBe("+998901234567");
+    expect(extractPhone("tel: 90 123 45 67")).toBe("901234567");
     expect(
-      extractPhone('Matematika kursiga yozilmoqchiman, telefonim 90 123 45 67'),
+      extractPhone("Matematika kursiga yozilmoqchiman, telefonim 90 123 45 67"),
+    ).toBeUndefined();
+  });
+
+  it("takes one international number out of a sentence, never two", () => {
+    expect(
+      extractPhone(
+        "+998901234567. Dastur 1C buxgalteriya bilan integratsiya qilinadimi?",
+      ),
+    ).toBe("+998901234567");
+    expect(
+      extractPhone("Raqamim +998 (90) 123-45-67, 8 ta xodim, 2026 yilda"),
+    ).toBe("+998901234567");
+    expect(
+      extractPhone("Menga +998901234567 yoki +998911234567 raqamiga yozing"),
+    ).toBeUndefined();
+    expect(
+      extractPhone("Narxi 2+2 emas, 1500000 so‘mmi deb so‘rayapman"),
     ).toBeUndefined();
   });
 });
 
-describe('phoneFromCustomerText (ADR 042: digits heard by a machine)', () => {
-  it('takes a typed number as before', () => {
+describe("phoneFromCustomerText (ADR 042: digits heard by a machine)", () => {
+  it("takes a typed number as before", () => {
     expect(
-      phoneFromCustomerText('90 123 45 67', {
+      phoneFromCustomerText("90 123 45 67", {
         fromSpeech: false,
-        speechDigits: 'typed',
+        speechDigits: "typed",
       }),
-    ).toBe('901234567');
+    ).toBe("901234567");
   });
 
-  it('does not take a number from a speech transcript until the customer types it', () => {
+  it("does not take a number from a speech transcript until the customer types it", () => {
     expect(
-      phoneFromCustomerText('77 025 07 14', {
+      phoneFromCustomerText("77 025 07 14", {
         fromSpeech: true,
-        speechDigits: 'typed',
+        speechDigits: "typed",
       }),
     ).toBeUndefined();
   });
 
-  it('takes a number from a transcript only when the owner chose to accept speech digits', () => {
+  it("takes a number from a transcript only when the owner chose to accept speech digits", () => {
     expect(
-      phoneFromCustomerText('77 025 07 14', {
+      phoneFromCustomerText("77 025 07 14", {
         fromSpeech: true,
-        speechDigits: 'accept',
+        speechDigits: "accept",
       }),
-    ).toBe('770250714');
+    ).toBe("770250714");
   });
 });
 
-describe('phoneFromCustomerText fail-safe', () => {
-  it('treats an unknown policy value as typed', () => {
+describe("phoneFromCustomerText fail-safe", () => {
+  it("treats an unknown policy value as typed", () => {
     expect(
-      phoneFromCustomerText('77 025 07 14', {
+      phoneFromCustomerText("77 025 07 14", {
         fromSpeech: true,
-        speechDigits: undefined as unknown as 'typed',
+        speechDigits: undefined as unknown as "typed",
       }),
     ).toBeUndefined();
   });
 });
 
-describe('usernameFromCustomerText', () => {
-  it('takes @name and t.me links', () => {
-    expect(usernameFromCustomerText('@ali_vali')).toBe('ali_vali');
-    expect(usernameFromCustomerText('yozing: @Ali_Vali, rahmat')).toBe(
-      'Ali_Vali',
+describe("usernameFromCustomerText", () => {
+  it("takes @name and t.me links", () => {
+    expect(usernameFromCustomerText("@ali_vali")).toBe("ali_vali");
+    expect(usernameFromCustomerText("yozing: @Ali_Vali, rahmat")).toBe(
+      "Ali_Vali",
     );
-    expect(usernameFromCustomerText('https://t.me/ali_vali')).toBe('ali_vali');
-    expect(usernameFromCustomerText('t.me/ali_vali')).toBe('ali_vali');
+    expect(usernameFromCustomerText("https://t.me/ali_vali")).toBe("ali_vali");
+    expect(usernameFromCustomerText("t.me/ali_vali")).toBe("ali_vali");
   });
-  it('ignores e-mail, short and malformed names', () => {
-    expect(usernameFromCustomerText('ali@gmail.com')).toBeUndefined();
-    expect(usernameFromCustomerText('@abc')).toBeUndefined();
-    expect(usernameFromCustomerText('@1abcde')).toBeUndefined();
-    expect(usernameFromCustomerText('salom')).toBeUndefined();
+  it("ignores e-mail, short and malformed names", () => {
+    expect(usernameFromCustomerText("ali@gmail.com")).toBeUndefined();
+    expect(usernameFromCustomerText("@abc")).toBeUndefined();
+    expect(usernameFromCustomerText("@1abcde")).toBeUndefined();
+    expect(usernameFromCustomerText("salom")).toBeUndefined();
   });
 });
 
-describe('contactUsernameFromTurn', () => {
-  it('keeps a typed @name only on the turn that completed the request', () => {
-    expect(contactUsernameFromTurn('REQUEST_COMPLETE', '@ali_vali')).toBe(
-      'ali_vali',
+describe("contactUsernameFromTurn", () => {
+  it("keeps a typed @name only on the turn that completed the request", () => {
+    expect(contactUsernameFromTurn("REQUEST_COMPLETE", "@ali_vali")).toBe(
+      "ali_vali",
     );
-    expect(contactUsernameFromTurn('NO_DATA', '@ali_vali')).toBeUndefined();
-    expect(contactUsernameFromTurn(undefined, '@ali_vali')).toBeUndefined();
+    expect(contactUsernameFromTurn("NO_DATA", "@ali_vali")).toBeUndefined();
+    expect(contactUsernameFromTurn(undefined, "@ali_vali")).toBeUndefined();
   });
 });

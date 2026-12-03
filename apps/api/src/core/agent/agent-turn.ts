@@ -1331,10 +1331,13 @@ export async function runAgentTurn(
     // the phone step or the hand-over. Any other message (owner 2026-12-02:
     // "dastur haqida" after the phone question) is answered instead.
     const givenNow = input.contact?.givenNow === true;
+    // Only a detail missing before counts: the extractor re-wording a known
+    // one ("8" -> "8 nafar") is not new (sim soft-03 handed over on "why?").
     const gaveDetail = pack.slots.some(
       (slot) =>
         slot.requiredFor.includes('handover') &&
-        before[slot.key]?.value !== slots[slot.key]?.value,
+        before[slot.key] === undefined &&
+        slots[slot.key] !== undefined,
     );
     if (
       !wanted &&

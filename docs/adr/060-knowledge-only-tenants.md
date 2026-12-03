@@ -38,3 +38,5 @@ Deviations:
 ## Amendment 2026-12-03: answer first, then the next step
 
 D4 bent lightly: code still decides the next slot (detail ask, phone ask, hand-over); the LLM only words the answer before it. A knowledge turn whose message contains a question mark (and is not a price/availability/booking intent) computes the answer first; the step is appended to that answer in one reply. The answer is checked by the guardrails like any draft; if it fails, only the step is sent. The question signal is the "?" character (no model call); questions without one still get the step only.
+
+Follow-up (same day, simulation): a phone written inside a sentence ("+998 90 …, does it work with 1C?") is now taken when it is the only international (+) number in the message (a local-format number inside a sentence is still ignored), so the hand-over step after the answer fires. A request detail counts as "given now" only when it was missing before; the extractor re-wording a known one ("8" → "8 nafar") no longer triggers the hand-over on a plain question.
