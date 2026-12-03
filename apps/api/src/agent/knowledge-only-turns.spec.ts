@@ -5,6 +5,7 @@ import type {
   KnowledgeSearch,
   KnowledgeSearchResult,
 } from '../core/knowledge/passage.js';
+import { ANSWER_ONLY_RULE } from '../core/agent/prompts.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import { EDUCATION_PACK } from '../packs/education/education.pack.js';
 import { extraction, runTurn } from './testing/agent-harness.js';
@@ -474,5 +475,47 @@ describe('knowledge turn: answer first, then the pending step', () => {
     expect(result.reply.trim()).not.toBe('');
     expect(result.reply).not.toContain(HOURS);
     expect(result.phoneRequested).toBe(true);
+  });
+
+  it('the answer prompt carries the answer-only rule only while a step is pending', async () => {
+    const systems = async (
+      text: string,
+      input: Record<string, unknown>,
+      slots: Record<string, string | null>,
+    ): Promise<string[]> => {
+      const provider = new ScriptedLlmProvider([
+        extraction(slots, 'other', 'en', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ]);
+      await runTurn({
+        provider,
+        text,
+        now: NOW,
+        pack,
+        connector: null,
+        knowledge: found(),
+        input,
+      });
+      return provider.calls.flatMap((c) =>
+        c.type === 'tools' ? [c.request.system] : [],
+      );
+    };
+    const withStep = await systems(
+      'Antalya. When are you open?',
+      {
+        contact: noPhone,
+        progress: asked,
+      },
+      { subject: 'Antalya' },
+    );
+    expect(withStep.some((t) => t.includes(ANSWER_ONLY_RULE))).toBe(true);
+    const without = await systems(
+      'When are you open?',
+      {
+        contact: noPhone,
+      },
+      {},
+    );
+    expect(without.some((t) => t.includes(ANSWER_ONLY_RULE))).toBe(false);
   });
 });

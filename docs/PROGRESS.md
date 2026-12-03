@@ -8,7 +8,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-03 (feat/answer-then-step)
 
-- **Answer first, then the step (ADR 060 amendment).** In a knowledge turn, a message with a "?" and a non-commercial intent is answered (knowledge search + normal compose, or the conversational reply when nothing is found) and the pending collection step (detail ask, phone ask, hand-over text) is appended in the same reply; no new model call. Any non-answer exit (guardrail fallback, NO_ANSWER, failure) sends the step alone, as before. price/availability/booking intents are unchanged (step only). Not run: simulation (paid).
+- **Answer first, then the step (ADR 060 amendment).** In a knowledge turn, a message with a "?" and a non-commercial intent is answered (knowledge search + normal compose, or the conversational reply when nothing is found) and the pending collection step (detail ask, phone ask, hand-over text) is appended in the same reply; no new model call. Any non-answer exit (guardrail fallback, NO_ANSWER, failure) sends the step alone, as before. price/availability/booking intents are unchanged (step only). Both answer prompts get an answer-only rule while a step is pending (no question, contact ask, promise or thanks; prompt `agent-core-2026-12-03.2`), so the step is not said twice. Scenarios: soft-05 now expects a hand-over `REQUEST_COMPLETE` (price is a person's job, ADR 060); soft-04 `kbAnswer` extended to `narx|taklif|sinov|hisob` (the knowledge file says the phone opens the trial account). Not run: simulation (paid).
 
 ## 2026-12-03 (feat/sim-software)
 

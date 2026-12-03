@@ -1076,6 +1076,7 @@ export async function runAgentTurn(
             brief,
             input.businessProfile,
             input.ownerRules,
+            pendingStep !== undefined,
           ),
           user: smallTalkUserMessage(
             input.history,
@@ -1749,6 +1750,7 @@ export async function runAgentTurn(
         locale(),
         input.businessProfile,
         input.ownerRules,
+        pendingStep !== undefined,
       );
   const replyPrompt = withAttachmentContext(
     {

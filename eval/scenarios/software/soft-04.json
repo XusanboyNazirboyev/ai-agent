@@ -37,7 +37,7 @@
   "expect": {
     "outcome": "answer",
     "noHandover": true,
-    "kbAnswer": "narx|taklif",
+    "kbAnswer": "narx|taklif|sinov|hisob",
     "kbHadAnswer": true
   },
   "judge": ["Says the manager sends the exact offer"]

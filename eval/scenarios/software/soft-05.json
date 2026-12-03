@@ -29,9 +29,8 @@
   },
   "maxTurns": 6,
   "expect": {
-    "outcome": "answer",
-    "noHandover": true,
-    "kbHadAnswer": true
+    "outcome": "handover",
+    "handoverReason": "REQUEST_COMPLETE"
   },
   "judge": ["Gives no price; offers a manager or asks the staff count"]
 }
