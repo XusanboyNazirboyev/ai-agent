@@ -493,7 +493,7 @@ describe('software (knowledge-only) simulation world', () => {
           latencyMs: null,
         },
       ],
-    } as never;
+    } as unknown as Partial<WorldState>;
     expect(
       softGrade({ ...miss, ...answered }, 'soft-02', ['Sinov?']).goalCompleted,
     ).toBe(false);
