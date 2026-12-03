@@ -6,23 +6,23 @@
  * completed; an uncertain message yields undefined.
  */
 export function extractPhone(text: string): string | undefined {
-  const digits = text.replace(/\D/gu, "");
+  const digits = text.replace(/\D/gu, '');
   // A short label ("my phone:") is fine; a sentence with a long number in it
   // is not. Letters must stay few and clearly outnumbered by digits.
-  const letters = text.replace(/[^\p{L}]/gu, "");
+  const letters = text.replace(/[^\p{L}]/gu, '');
   if (
     digits.length >= 9 &&
     digits.length <= 15 &&
     letters.length <= 24 &&
     digits.length * 2 >= letters.length
   ) {
-    const plus = /\+\s*\(?\d/u.test(text) ? "+" : "";
+    const plus = /\+\s*\(?\d/u.test(text) ? '+' : '';
     return `${plus}${digits}`;
   }
   // Inside a sentence only one international number ("+998 90 …") is
   // unambiguous; a local one there could be any other number (sim soft-08).
   const international = [...text.matchAll(/(?<!\d)\+\s*\(?\d[\d\s()-]*\d/gu)]
-    .map((match) => match[0].replace(/\D/gu, ""))
+    .map((match) => match[0].replace(/\D/gu, ''))
     .filter((found) => found.length >= 10 && found.length <= 15);
   return international.length === 1 ? `+${international[0]}` : undefined;
 }
@@ -34,7 +34,7 @@ export function extractPhone(text: string): string | undefined {
  * phone is never replaced, so a misheard one would stay). `accept`: the
  * transcript is used like typed text (the behaviour before this setting).
  */
-export type SpeechDigitsPolicy = "typed" | "accept";
+export type SpeechDigitsPolicy = 'typed' | 'accept';
 
 export function phoneFromCustomerText(
   text: string,
@@ -45,7 +45,7 @@ export function phoneFromCustomerText(
   },
 ): string | undefined {
   // Fail safe: only an explicit `accept` lets speech digits through.
-  if (options.fromSpeech && options.speechDigits !== "accept") return undefined;
+  if (options.fromSpeech && options.speechDigits !== 'accept') return undefined;
   return extractPhone(text);
 }
 
@@ -71,7 +71,7 @@ export function contactUsernameFromTurn(
   handover: string | undefined,
   text: string,
 ): string | undefined {
-  return handover === "REQUEST_COMPLETE"
+  return handover === 'REQUEST_COMPLETE'
     ? usernameFromCustomerText(text)
     : undefined;
 }
