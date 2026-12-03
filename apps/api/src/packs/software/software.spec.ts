@@ -169,6 +169,98 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     );
   });
 
+  // Owner 2026-12-02 real chat: price -> staff count -> "faqat o'zim" -> phone
+  // question -> "nega" -> "nega raqamim kerak". Step 1 quality: the model
+  // answers the conversation itself; no frustration template, no hand-over.
+  it('replay: "nega" and "nega raqamim kerak" after the contact question are answered by the model', async () => {
+    const contactQ = pack.contactQuestion!['uz-Latn'];
+    const history = [
+      { role: 'customer' as const, text: 'Narxi qancha?' },
+      { role: 'agent' as const, text: pack.slots[0]!.questions['uz-Latn'] },
+      { role: 'customer' as const, text: "faqat o'zim" },
+      { role: 'agent' as const, text: contactQ },
+    ];
+    const known = {
+      history,
+      slots: { teamSize: { value: '1', source: 'customer' } },
+      contact: { hasPhone: false, phoneRequested: true },
+    };
+    const why =
+      'Menejer sizga aniq taklifni yuborishi uchun kerak. Savollaringizni shu yerda ham berishingiz mumkin.';
+    const bot: string[] = [contactQ ?? ''];
+    const nega = await run(
+      'nega',
+      [
+        extraction({}, 'frustration', 'uz', 'Latn', pack),
+        { kind: 'tools', text: why },
+      ],
+      empty,
+      known,
+    );
+    expect(nega.result.outcome).toBe('ANSWERED');
+    expect(nega.result.handover).toBeUndefined();
+    expect(nega.result.reply).toBe(why);
+    expect(nega.result.askedSlot).not.toBe('apology:frustration');
+    bot.push(nega.result.reply);
+    const second = await run(
+      'nega raqamim kerak',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: why + ' Ha' },
+      ],
+      empty,
+      {
+        ...known,
+        history: [
+          ...history,
+          { role: 'customer', text: 'nega' },
+          { role: 'agent', text: why },
+        ],
+      },
+    );
+    expect(second.result.outcome).toBe('ANSWERED');
+    expect(second.result.handover).toBeUndefined();
+    bot.push(second.result.reply);
+    expect(new Set(bot).size).toBe(bot.length);
+    // The model cannot answer without a fact: it declines and a person gets it.
+    const declined = await run(
+      'nega raqamim kerak',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: 'NO_ANSWER' },
+      ],
+      empty,
+      known,
+    );
+    expect(declined.result.handover).toBe('NO_DATA');
+  });
+
+  it('a repeated frustration on a knowledge-only pack is not a COMPLAINT hand-over', async () => {
+    const { result } = await run(
+      'nega',
+      [
+        extraction({}, 'frustration', 'uz', 'Latn', pack),
+        { kind: 'tools', text: 'Tushunarli, aniqlashtiraman.' },
+      ],
+      empty,
+      {
+        slots: { teamSize: { value: '1', source: 'customer' } },
+        contact: { hasPhone: false, phoneRequested: true },
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'ANSWERED' as const,
+              askedSlot: 'apology:frustration',
+              slotsFilled: 1,
+              textFingerprint: 'x',
+            },
+          ],
+        },
+      },
+    );
+    expect(result.handover).toBeUndefined();
+  });
+
   it.each(['catalog_overview', 'capabilities'])(
     '"what do you offer" (%s) is answered from knowledge, then the staff count is asked',
     async (intent) => {

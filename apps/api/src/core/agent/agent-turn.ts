@@ -1,3 +1,4 @@
+import { knowledgeQuery } from './knowledge-query';
 import { normalizeForMatching, type DomainPack } from '@agentcore/shared';
 import type { CatalogItem } from '../../connectors/contracts/canonical.js';
 import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
@@ -558,7 +559,16 @@ export async function runAgentTurn(
         },
       });
     }
-    return build(reply, outcome, extra);
+    // Never the same bot text twice in a row: offer a person instead.
+    const norm = (t: string): string => t.trim().replace(/\s+/gu, ' ');
+    const last = [...input.history].reverse().find((h) => h.role === 'agent');
+    const repeated =
+      outcome !== 'HANDOVER' && last && norm(last.text) === norm(reply);
+    return build(
+      repeated ? locale().templates.offerOperator : reply,
+      outcome,
+      extra,
+    );
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
@@ -1031,7 +1041,8 @@ export async function runAgentTurn(
       | 'out_of_scope'
       | 'language_question'
       | 'attachment_question'
-      | 'ask_detail';
+      | 'ask_detail'
+      | 'conversation';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
@@ -1065,6 +1076,8 @@ export async function runAgentTurn(
         }),
       );
       if (reply.stopReason !== 'end' || !reply.text.trim()) return undefined;
+      // The model's way to decline a question it cannot answer without facts.
+      if (/^NO_ANSWER\b/u.test(reply.text.trim())) return undefined;
       const text = guard(reply.text).rendered?.trim();
       const last = [...input.history].reverse().find((h) => h.role === 'agent');
       if (!text || (last && last.text.trim() === text)) return undefined;
@@ -1219,9 +1232,12 @@ export async function runAgentTurn(
   };
   if (
     switchedFor !== 'repeat' &&
-    // Owner 2026-12-02: without a catalog, "what can you do / offer" is
-    // answered from the knowledge texts first (below).
-    ((intent === 'capabilities' && !knowledgeOnly) ||
+    // Owner 2026-12-02: without a catalog, capabilities, small talk and a
+    // frustrated remark all go through the knowledge search first and then a
+    // model reply (below); a lone frustration there never counts toward the
+    // COMPLAINT hand-over.
+    !knowledgeOnly &&
+    (intent === 'capabilities' ||
       intent === 'small_talk' ||
       intent === 'frustration')
   ) {
@@ -1508,7 +1524,9 @@ export async function runAgentTurn(
     if (details) return details;
     try {
       knowledgeOutcome = await stopwatch.time('search', () =>
-        tools.searchKnowledge(input.customerText),
+        tools.searchKnowledge(
+          knowledgeQuery(input.customerText, input.history),
+        ),
       );
     } catch (error: unknown) {
       if (error instanceof BudgetExhaustedError)
@@ -1523,16 +1541,30 @@ export async function runAgentTurn(
       !knowledgeOutcome.ok ||
       knowledgeOutcome.outcome !== 'FOUND' ||
       !facts.list().some((fact) => fact.value.kind === 'knowledge')
-    )
-      return intent === 'capabilities' || intent === 'catalog_overview'
-        ? talkReply('capabilities')
-        : // The contact was asked already: an unanswered question goes to a
-          // person as a question ("no data, saved"), not as a done request.
-          input.contact?.phoneRequested === true &&
-            input.contact.givenNow !== true &&
-            firstMissing(pack, slots, 'handover') === undefined
-          ? handover('NO_DATA')
-          : (collectDetailsThenHandover(true, true) ?? handover('NO_DATA'));
+    ) {
+      if (intent === 'capabilities' || intent === 'catalog_overview')
+        return talkReply('capabilities');
+      // Rule (owner 2026-12-02): nothing found is not yet "no data". The model
+      // answers the message itself from the history and the business profile
+      // (a question about the conversation, e.g. why a contact is wanted);
+      // the guardrail blocks hard facts, and the model says NO_ANSWER when it
+      // would need one. Only then does the old hand-over path run.
+      const worded = await conversationalReply({
+        kind: 'conversation',
+        convey: '',
+        ask: '',
+      });
+      if (worded) return finish(worded, 'ANSWERED');
+      // The contact was asked already: an unanswered question goes to a
+      // person as a question ("no data, saved"), not as a done request.
+      if (
+        input.contact?.phoneRequested === true &&
+        input.contact.givenNow !== true &&
+        firstMissing(pack, slots, 'handover') === undefined
+      )
+        return handover('NO_DATA');
+      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
+    }
   } else if (
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))

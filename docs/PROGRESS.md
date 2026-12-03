@@ -2,6 +2,11 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-03 (feat/agent-quality-step1)
+
+- **Agent quality step 1 (owner: the agent repeats canned lines, does not think).** On knowledge-only packs small talk, frustration and capabilities no longer short-circuit to templates: they go through the knowledge search, then (nothing found) a model reply that answers the actual message from history + business profile (new `conversation` brief in `prompts.ts`; the model says `NO_ANSWER` when it would need a fact, and only then the old NO_DATA/details path runs). `knowledgeQuery` (`core/agent/knowledge-query.ts`) adds the previous customer message and the bot's last line to short messages (< 5 words). A lone frustration there is not counted toward COMPLAINT. `finish` never sends the same text as the last bot message twice (offers a person instead). Tests: knowledge-query.spec, software.spec replay of the real chat.
+- Not done: other branches of the if/else chain (catalog packs), one model-planned turn.
+
 ## 2026-12-02 (feat/knowledge-document-edit, API step)
 
 - **Knowledge documents can now be read and edited (owner: "nega bilimlar bazasida hujjatlarni edit qilish yo'q?").** Only overlapping chunks were stored, so no full text existed. Migration `20261210090000_knowledge_document_content` (additive `knowledge_documents.content TEXT NULL`); upload/replace/edit store the text. `GET api/v1/knowledge/documents/:id` returns `{id,title,text,language,topic,regulated}` (any signed-in user; legacy rows without content are rebuilt from chunks by `rebuildText`, marked as a shortcut); `PUT` (OWNER/ADMIN, same body as upload) keeps the id and re-ingests via the shared `store()` path, audit `knowledge.document_updated`, duplicate title -> 409 `DOCUMENT_TITLE_EXISTS` (i18n in uz-Latn/ru/en). Source rule: an edit keeps the document's source; upload finds an uploaded document by title first, so a renamed document is still replaced.
