@@ -24,3 +24,18 @@
 - Changing the embedding model: ingest re-embeds (no UNCHANGED shortcut across models) and search returns `EMBEDDING_MODEL_MISMATCH` instead of an empty answer when only other-model vectors exist.
 - Voice: port and policy only (`docs/VOICE_READINESS.md`); no provider chosen.
 - Prerequisite for local/integration tests: PostgreSQL with the pgvector extension available (`pgvector/pgvector:pg16` image, or the extension installed and the role allowed to `CREATE EXTENSION vector`).
+
+## Amendment 2026-12-03: knowledge passages are reference material, not text to paste
+
+Owner decision: "gemini bilimlar bazasini shunchaki copy paste emas mijoz savoliga qarab aniq fakt bilan qisqa javob berishi kerak" (the model must not copy-paste the knowledge base; it must answer the customer's question briefly with the exact fact).
+
+Staging evidence (2026-12-03, software knowledge-only pack): "qisqacha malumot kerak" produced about 1500 characters of raw document text. The model's draft was 43-51 tokens (`{{F1}} ... {{F2}}`) and code expanded two 640-840 character chunks verbatim.
+
+What changes:
+- A non-regulated passage is given to the model as text only, with no fact id, so it cannot be pasted by reference. The facts are still stored in the FactStore (provenance, knowledge-turn checks).
+- The guardrail treats a number the model typed as sourced when it appears, on number boundaries ("7" does not match inside "2027" or "17"), in a non-regulated `knowledge_search` fact of the turn that states no price or date. Business-profile facts are not a source. Currency and availability checks are unchanged.
+- The prompt (rule 9, `agent-core-2026-12-03.1`) asks for one to three short sentences from the passages only, numbers copied exactly.
+
+What stays verbatim: regulated passages keep `passageFact` and are quoted only by reference with source and date (LEGAL_UNVERIFIED rules untouched).
+
+Residual risk: a paraphrase can drift in wording from the source. Mitigations: numbers are boundary-checked against the passage, currency and availability stay blocked, regulated text stays verbatim, and the simulation/eval suites cover it.

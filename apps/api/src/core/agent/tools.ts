@@ -1155,8 +1155,10 @@ export class AgentTools {
             : {}),
         },
       );
+      // Owner 2026-12-03: only a regulated passage can be quoted by reference;
+      // the rest is reference material the model words itself (ADR 019).
       return {
-        passageFact: fact,
+        ...(passage.regulated ? { passageFact: fact } : {}),
         regulated: passage.regulated,
         updatedAt: passage.updatedAt,
         text: passage.text,

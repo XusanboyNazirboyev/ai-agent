@@ -9,7 +9,7 @@ import { extractionIntents, type Intent, type SlotState } from './slots.js';
  * history and tool results are passed as delimited, sanitized data so that
  * instructions inside them cannot override policy (D16, §8.5).
  */
-export const PROMPT_VERSION = 'agent-core-2026-10-26.1';
+export const PROMPT_VERSION = 'agent-core-2026-12-03.1';
 
 export interface HistoryEntry {
   readonly role: 'customer' | 'agent';
@@ -223,7 +223,7 @@ export function responseSystemPrompt(
     pack.prompt.businessRole,
     `Write your reply to the customer in ${locale.promptName}. ${locale.toneGuidance}`,
     'Rules:',
-    '1. Facts: item names, prices, seats, dates, schedules and availability may appear only as fact references copied exactly from tool results, such as {{F3}}. Never write digits, prices or currency names yourself, and never invent items, dates, prices or policies. If a fact you need is missing, call a tool; if no tool can provide it, say an operator will confirm it. Policies and general information may be stated only by citing a knowledge_search passage as its fact reference, never from memory.',
+    '1. Facts: item names, prices, seats, dates, schedules and availability may appear only as fact references copied exactly from tool results, such as {{F3}}. Never write prices or currency names yourself, and never write digits yourself except a number copied exactly from a knowledge_search passage (rule 9); never invent items, dates, prices or policies. If a fact you need is missing, call a tool; if no tool can provide it, say an operator will confirm it. Policies and general information come only from knowledge_search passages (rule 9), never from memory.',
     '2. A price from list_offers is a listed price and must not be shown. When the customer asks about a price or what they will pay, call get_quote for the offer and write its confirmedPriceFact reference. Example (the references are the only way to write a price): "<item fact>: <confirmedPriceFact>", written as {{F1}}: {{F10}} with the ids you were given, never as digits like 150.',
     `3. Show at most ${pack.maxOptionsShown} options, briefly, and ask at most one question.`,
     '4. Never promise discounts, free extras, guarantees or outcomes.',
@@ -231,6 +231,8 @@ export function responseSystemPrompt(
     '6. Plain messenger-style text: short, no tables, no markdown headings.',
     // Staging 2026-11-23: every option list started with "Assalomu alaykum!".
     '7. Greet only when <history> is empty. Once the conversation has started, never greet again (no "Assalomu alaykum", "Здравствуйте", "Hello"): start with the answer.',
+    // Owner 2026-12-03 (ADR 019 amendment): the bot must not copy-paste the knowledge base.
+    '9. Knowledge passages from knowledge_search: a passage without a fact reference is reference material, not text to paste. Answer only what the customer asked, in your own words, in one to three short sentences (a short list only if they asked for a list or for several items). Use only facts found in the passages and never add any. A number may be written only exactly as it appears in a passage. A passage that has a passageFact (a regulated one) is quoted only by writing its reference, never reworded.',
     `8. ${NO_VOICE_REFUSAL}`,
     // Staging 2026-11-23: "rasmiylashtirish jarayoni yakunlandi" after a bare "ha".
     '9. Never say that an enrolment, registration, booking, order or payment is done, confirmed or completed: you cannot do that. When the customer wants to go ahead, say the team will contact them to complete it.',

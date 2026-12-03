@@ -390,6 +390,80 @@ describe('facts and guardrail', () => {
     expect(result.violations).toContain('UNSOURCED_NUMBER');
   });
 
+  describe('numbers from knowledge passages (ADR 019 amendment 2026-12-03)', () => {
+    const passageCheck = (
+      draft: string,
+      passageText: string,
+      opts: { regulated?: boolean; tool?: string } = {},
+    ): readonly string[] => {
+      const facts = new FactStore();
+      facts.add(
+        {
+          kind: 'knowledge',
+          text: passageText,
+          source: 'Doc',
+          updatedAt: '2026-09-01T00:00:00.000Z',
+          regulated: opts.regulated ?? false,
+        },
+        { ...provenance, tool: opts.tool ?? 'knowledge_search' },
+      );
+      return checkDraft(draft, {
+        facts,
+        locale: UZ_LATN,
+        customerTexts: [],
+        timeZone: 'Asia/Tashkent',
+        now,
+        evidence: {
+          tenantId: 't1',
+          conversationId: 'c1',
+          policy: displayPolicyFor({ liveQuote: true, availability: true }),
+        },
+      }).violations;
+    };
+    const base = 'Tizim 30+ integratsiyani qo`llaydi.';
+
+    it('accepts a number found in a plain passage', () => {
+      expect(passageCheck('30 ta integratsiya bor.', base)).not.toContain(
+        'UNSOURCED_NUMBER',
+      );
+    });
+    it('rejects a number absent from the passage', () => {
+      expect(passageCheck('45 ta integratsiya bor.', base)).toContain(
+        'UNSOURCED_NUMBER',
+      );
+    });
+    it('matches on number boundaries', () => {
+      expect(
+        passageCheck('7 yil kafolat.', 'Kompaniya 2027 yilda ochilgan.'),
+      ).toContain('UNSOURCED_NUMBER');
+      expect(passageCheck('7 yil kafolat.', 'Soni 17 ta.')).toContain(
+        'UNSOURCED_NUMBER',
+      );
+    });
+    it('rejects a number from a regulated passage', () => {
+      expect(
+        passageCheck('30 ta integratsiya bor.', base, { regulated: true }),
+      ).toContain('UNSOURCED_NUMBER');
+    });
+    it('rejects a number from a passage that states a price', () => {
+      expect(
+        passageCheck('30 ta integratsiya.', 'Narx 30 000 so`m, 30 ta modul.'),
+      ).toContain('UNSOURCED_NUMBER');
+    });
+    it('does not treat business-profile text as an echo source', () => {
+      expect(
+        passageCheck('30 ta integratsiya bor.', base, {
+          tool: 'business_profile',
+        }),
+      ).toContain('UNSOURCED_NUMBER');
+    });
+    it('still blocks currency typed by the model', () => {
+      expect(passageCheck('Narxi 30 so`m.', base)).toContain(
+        'UNSOURCED_CURRENCY',
+      );
+    });
+  });
+
   it('still lets the model repeat a number from a safe title', () => {
     const result = titleCheck(
       'IELTS 7.0 Intensive',

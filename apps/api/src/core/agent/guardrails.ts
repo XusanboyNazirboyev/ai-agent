@@ -190,8 +190,29 @@ export function checkDraft(
     unifyApostrophes(value),
   );
 
+  // Owner 2026-12-03 (ADR 019): a number copied from a plain knowledge
+  // passage is sourced; regulated, business-profile and price/date passages
+  // are not (anti-laundering), and the match is on number boundaries.
+  const passages = context.facts
+    .list()
+    .flatMap((fact) =>
+      fact.value.kind === 'knowledge' &&
+      fact.provenance.tool === 'knowledge_search' &&
+      !fact.value.regulated &&
+      !statesPriceOrDate(fact.value.text)
+        ? [unifyApostrophes(fact.value.text)]
+        : [],
+    );
+
   for (const number of own.match(/\d+(?:[.,:]\d+)*/gu) ?? []) {
-    if (!echoes.some((source) => source.includes(number)))
+    const bounded = new RegExp(
+      `(?<![\\d.,:])${number.replace(/\./gu, '\\.')}(?!\\d|[.,:]\\d)`,
+      'u',
+    );
+    if (
+      !echoes.some((source) => source.includes(number)) &&
+      !passages.some((source) => bounded.test(source))
+    )
       violations.add('UNSOURCED_NUMBER');
   }
   if (CURRENCY.test(own)) violations.add('UNSOURCED_CURRENCY');
