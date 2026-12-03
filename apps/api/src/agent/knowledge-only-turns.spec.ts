@@ -381,3 +381,98 @@ describe('knowledge turn: request details and phone before hand-over', () => {
     expect(result.handover).toBe('NO_DATA');
   });
 });
+
+describe('knowledge turn: answer first, then the pending step', () => {
+  const pack = DomainPackSchema.parse({
+    ...KNOWLEDGE_ONLY_PACK,
+    slots: KNOWLEDGE_ONLY_PACK.slots.map((slot) =>
+      slot.key === 'subject' ? { ...slot, requiredFor: ['handover'] } : slot,
+    ),
+  });
+  const noPhone = { hasPhone: false, phoneRequested: false };
+  const asked = {
+    priorTurns: [
+      {
+        outcome: 'ASKED_SLOT' as const,
+        askedSlot: 'subject',
+        slotsFilled: 0,
+        textFingerprint: 'x',
+        completedAt: NOW,
+      },
+    ],
+  };
+  const turn = (
+    text: string,
+    steps: readonly { kind: 'tools'; text: string }[],
+    input: Record<string, unknown>,
+    slots: Record<string, string | null> = { subject: 'Antalya' },
+  ): ReturnType<typeof ask> =>
+    ask(
+      text,
+      [extraction(slots, 'other', 'en', 'Latn', pack), ...steps],
+      found(),
+      { pack, input },
+    );
+
+  it('a detail plus a question: the answer, then the phone ask', async () => {
+    const { result } = await turn(
+      'Antalya. When are you open?',
+      [{ kind: 'tools', text: '{{F1}}' }],
+      { contact: noPhone, progress: asked },
+    );
+    expect(result.reply).toContain(HOURS);
+    expect(result.reply.indexOf(HOURS)).toBeLessThan(
+      result.reply.indexOf('\n\n'),
+    );
+    expect(result.reply.split('\n\n').length).toBe(2);
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('a question after the phone ask: the answer, then the same hand-over', async () => {
+    const { result } = await turn(
+      'When are you open?',
+      [{ kind: 'tools', text: '{{F1}}' }],
+      { contact: { hasPhone: false, phoneRequested: true } },
+    );
+    expect(result.reply).toContain(HOURS);
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).toBe('REQUEST_COMPLETE');
+  });
+
+  it('no question: the step only, no search', async () => {
+    const knowledge = found();
+    const { result } = await ask(
+      'Antalya',
+      [extraction({ subject: 'Antalya' }, 'other', 'en', 'Latn', pack)],
+      knowledge,
+      { pack, input: { contact: noPhone, progress: asked } },
+    );
+    expect(knowledge.queries).toEqual([]);
+    expect(result.reply).not.toContain(HOURS);
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('a price question stays a step only (commercial facts are a person)', async () => {
+    const { result } = await ask(
+      'Antalya. How much?',
+      [extraction({ subject: 'Antalya' }, 'price', 'en', 'Latn', pack)],
+      found(),
+      { pack, input: { contact: noPhone, progress: asked } },
+    );
+    expect(result.reply).not.toContain(HOURS);
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('the answer step failing sends the step alone, never an empty reply', async () => {
+    const { result } = await ask(
+      'Antalya. When are you open?',
+      [extraction({ subject: 'Antalya' }, 'other', 'en', 'Latn', pack)],
+      port({ ok: false, code: 'EMBEDDING_UNAVAILABLE' }),
+      { pack, input: { contact: noPhone, progress: asked } },
+    );
+    expect(result.reply.trim()).not.toBe('');
+    expect(result.reply).not.toContain(HOURS);
+    expect(result.phoneRequested).toBe(true);
+  });
+});

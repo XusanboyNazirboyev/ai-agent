@@ -521,11 +521,30 @@ export async function runAgentTurn(
     ...extra,
     timings: stopwatch.snapshot(),
   });
+  // ADR 060 amendment (2026-12-03): the collection step (detail ask, phone
+  // ask, hand-over) a knowledge turn owes while the customer's question is
+  // answered first. Any exit that is not a worded answer sends the step alone.
+  let pendingStep: AgentTurnResult | undefined;
   const finish = (
     reply: string,
     outcome: TurnOutcome,
     extra: Partial<AgentTurnResult> = {},
   ): AgentTurnResult => {
+    if (pendingStep) {
+      const step = pendingStep;
+      return outcome === 'ANSWERED' &&
+        reply.trim() !== '' &&
+        step.handover !== 'STUCK'
+        ? {
+            ...step,
+            reply: `${reply}\n\n${step.reply}`,
+            facts: facts.list(),
+            shownFactIds: extra.shownFactIds ?? [],
+            regenerated: extra.regenerated ?? false,
+            ...(extra.safety && !step.safety ? { safety: extra.safety } : {}),
+          }
+        : step;
+    }
     // STUCK: the same lack of progress for `repeatLimit` earlier turns ends in
     // a typed handover instead of asking or answering the same thing again.
     const stuck = input.progress
@@ -1526,7 +1545,14 @@ export async function runAgentTurn(
       intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
       true,
     );
-    if (details) return details;
+    // shortcut: a "?" is the only question signal (no model call); upgrade to
+    // a classifier flag if questions without one are missed.
+    const asksQuestion =
+      /[?？؟]/u.test(input.customerText) &&
+      !(intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent));
+    if (details && !asksQuestion) return details;
+    // D4 bent lightly: code still decides the step; the model words the answer before it.
+    if (details) pendingStep = details;
     try {
       knowledgeOutcome = await stopwatch.time('search', () =>
         tools.searchKnowledge(
@@ -1560,6 +1586,7 @@ export async function runAgentTurn(
         ask: '',
       });
       if (worded) return finish(worded, 'ANSWERED');
+      if (pendingStep) return pendingStep;
       // The contact was asked already: an unanswered question goes to a
       // person as a question ("no data, saved"), not as a done request.
       if (
@@ -1670,9 +1697,8 @@ export async function runAgentTurn(
   const askedBefore =
     quoteMissing !== undefined &&
     input.progress?.priorTurns.at(-1)?.askedSlot === quoteMissing.key;
-  const nextQuestion = askedBefore
-    ? undefined
-    : quoteMissing?.questions[localeId];
+  const nextQuestion =
+    askedBefore || pendingStep ? undefined : quoteMissing?.questions[localeId];
   const askedNow = (reply: string): Partial<AgentTurnResult> =>
     nextQuestion !== undefined && quoteMissing && /[?？؟]/u.test(reply)
       ? { askedSlot: quoteMissing.key }

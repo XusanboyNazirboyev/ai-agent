@@ -34,3 +34,7 @@ Deviations:
 - The offline eval scenarios are a separate spec, not JSON cases in `eval/cases`: those cases, the coverage gate and the live runner are tied to the education and travel packs.
 - Not verified: the service log and the no-connector wiring through `AgentConversationService` (integration specs not run by the builder); no test covers scheduling-without-connector.
 
+
+## Amendment 2026-12-03: answer first, then the next step
+
+D4 bent lightly: code still decides the next slot (detail ask, phone ask, hand-over); the LLM only words the answer before it. A knowledge turn whose message contains a question mark (and is not a price/availability/booking intent) computes the answer first; the step is appended to that answer in one reply. The answer is checked by the guardrails like any draft; if it fails, only the step is sent. The question signal is the "?" character (no model call); questions without one still get the step only.
