@@ -1,7 +1,7 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import { MetaSentLedger } from '../meta/meta-sent-ledger.js';
-import { ConfigService } from '@nestjs/config';
-import type { AppEnvironment } from '../../config/environment.js';
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { MetaSentLedger } from "../meta/meta-sent-ledger.js";
+import { ConfigService } from "@nestjs/config";
+import type { AppEnvironment } from "../../config/environment.js";
 
 /**
  * Instagram API with Instagram Login (official Meta docs, read 2026-11-02):
@@ -40,14 +40,14 @@ import type { AppEnvironment } from '../../config/environment.js';
  * 1,000 bytes); verify on the first live send.
  * Customer text and Meta error text are never put into an error message.
  */
-export const INSTAGRAM_GRAPH_BASE_URL = 'https://graph.instagram.com/v26.0';
-export const FACEBOOK_GRAPH_BASE_URL = 'https://graph.facebook.com/v27.0';
+export const INSTAGRAM_GRAPH_BASE_URL = "https://graph.instagram.com/v26.0";
+export const FACEBOOK_GRAPH_BASE_URL = "https://graph.facebook.com/v27.0";
 
 /** Numeric Instagram ids (account and Instagram-scoped user ids). */
 export const INSTAGRAM_ID = /^[0-9]{1,100}$/u;
 
 export type InstagramErrorKind =
-  'rate_limited' | 'temporary' | 'token' | 'permission' | 'rejected';
+  "rate_limited" | "temporary" | "token" | "permission" | "rejected";
 
 export class InstagramApiError extends Error {
   constructor(
@@ -55,21 +55,21 @@ export class InstagramApiError extends Error {
     readonly code: number | null,
     readonly httpStatus: number,
   ) {
-    super(`Instagram API error (${kind}, code ${code ?? 'none'})`);
-    this.name = 'InstagramApiError';
+    super(`Instagram API error (${kind}, code ${code ?? "none"})`);
+    this.name = "InstagramApiError";
   }
 
   /** Retrying later may succeed; anything else needs a person or a new token. */
   get retryable(): boolean {
-    return this.kind === 'rate_limited' || this.kind === 'temporary';
+    return this.kind === "rate_limited" || this.kind === "temporary";
   }
 }
 
 /** A timeout or lost response after the request left: Meta may have sent it. */
 export class InstagramAmbiguousSendError extends Error {
   constructor() {
-    super('Instagram send outcome is ambiguous');
-    this.name = 'InstagramAmbiguousSendError';
+    super("Instagram send outcome is ambiguous");
+    this.name = "InstagramAmbiguousSendError";
   }
 }
 
@@ -78,19 +78,19 @@ export function classifyInstagramError(
   httpStatus: number,
 ): InstagramErrorKind {
   if (code !== null) {
-    if ([4, 17, 341, 613].includes(code)) return 'rate_limited';
-    if ([1, 2, 368].includes(code)) return 'temporary';
-    if (code === 102 || code === 190) return 'token';
-    if (code === 10 || (code >= 200 && code <= 299)) return 'permission';
+    if ([4, 17, 341, 613].includes(code)) return "rate_limited";
+    if ([1, 2, 368].includes(code)) return "temporary";
+    if (code === 102 || code === 190) return "token";
+    if (code === 10 || (code >= 200 && code <= 299)) return "permission";
   }
-  if (httpStatus === 429) return 'rate_limited';
-  if (httpStatus >= 500) return 'temporary';
-  return 'rejected';
+  if (httpStatus === 429) return "rate_limited";
+  if (httpStatus >= 500) return "temporary";
+  return "rejected";
 }
 
 /** One connected account to read history from (ADR 104). */
 export interface ConversationsTarget {
-  readonly platform: 'instagram' | 'messenger';
+  readonly platform: "instagram" | "messenger";
   /** IG user id, or Facebook Page id. */
   readonly accountId: string;
   readonly token: string;
@@ -103,16 +103,16 @@ export interface ConversationsTarget {
 }
 
 export type InstagramFetch = typeof fetch;
-export const INSTAGRAM_FETCH = Symbol('INSTAGRAM_FETCH');
+export const INSTAGRAM_FETCH = Symbol("INSTAGRAM_FETCH");
 
 const TIMEOUT_MS = 10_000;
 
 function errorOf(body: unknown, httpStatus: number): InstagramApiError {
   const raw =
-    body && typeof body === 'object' && 'error' in body
+    body && typeof body === "object" && "error" in body
       ? (body as { error?: { code?: unknown } }).error?.code
       : undefined;
-  const code = typeof raw === 'number' && Number.isInteger(raw) ? raw : null;
+  const code = typeof raw === "number" && Number.isInteger(raw) ? raw : null;
   return new InstagramApiError(
     classifyInstagramError(code, httpStatus),
     code,
@@ -121,9 +121,22 @@ function errorOf(body: unknown, httpStatus: number): InstagramApiError {
 }
 
 function checkText(text: string): void {
-  const bytes = Buffer.byteLength(text, 'utf8');
+  const bytes = Buffer.byteLength(text, "utf8");
   if (bytes === 0 || bytes > 1_000)
-    throw new RangeError('Instagram text must be 1 to 1000 bytes');
+    throw new RangeError("Instagram text must be 1 to 1000 bytes");
+}
+
+/**
+ * Conversation and message ids from the Conversations API are opaque strings
+ * (Instagram message ids look like `aWdfZAG1...`, ADR 104), not numbers. They
+ * go into a URL path, so only URL-safe characters are allowed: no `/`, `.`,
+ * `?`, `#` or `%`, which keeps path traversal and query injection out.
+ */
+export const OPAQUE_GRAPH_ID = /^[A-Za-z0-9_=-]{1,512}$/u;
+
+function requireOpaqueId(value: string, what: string): string {
+  if (!OPAQUE_GRAPH_ID.test(value)) throw new RangeError(`Invalid ${what}`);
+  return value;
 }
 
 function requireId(value: string, what: string): string {
@@ -147,13 +160,13 @@ export class InstagramGraphClient {
     // INSTAGRAM_API_BASE_URL exists for tests with a fake Meta server and is
     // refused in production by the environment schema.
     this.base = (
-      config?.get('INSTAGRAM_API_BASE_URL', { infer: true }) ??
+      config?.get("INSTAGRAM_API_BASE_URL", { infer: true }) ??
       INSTAGRAM_GRAPH_BASE_URL
-    ).replace(/\/+$/u, '');
+    ).replace(/\/+$/u, "");
     this.facebookBase = (
-      config?.get('INSTAGRAM_API_BASE_URL', { infer: true }) ??
+      config?.get("INSTAGRAM_API_BASE_URL", { infer: true }) ??
       FACEBOOK_GRAPH_BASE_URL
-    ).replace(/\/+$/u, '');
+    ).replace(/\/+$/u, "");
   }
 
   /** Reads JSON; a network failure here never sent anything, so it is temporary. */
@@ -167,9 +180,9 @@ export class InstagramGraphClient {
       });
       body = await response.json().catch(() => undefined);
     } catch {
-      throw new InstagramApiError('temporary', null, 0);
+      throw new InstagramApiError("temporary", null, 0);
     }
-    if (!response.ok || (body && typeof body === 'object' && 'error' in body))
+    if (!response.ok || (body && typeof body === "object" && "error" in body))
       throw errorOf(body, response.status);
     return body;
   }
@@ -186,15 +199,15 @@ export class InstagramGraphClient {
     mediaId: string,
   ): Promise<string | undefined> {
     const url = new URL(
-      `${this.facebookBase}/${requireId(mediaId, 'Instagram media id')}`,
+      `${this.facebookBase}/${requireId(mediaId, "Instagram media id")}`,
     );
-    url.searchParams.set('fields', 'media_type,media_url');
+    url.searchParams.set("fields", "media_type,media_url");
     const body = (await this.call(url.toString(), {
-      method: 'GET',
+      method: "GET",
       headers: { authorization: `Bearer ${token}` },
-      redirect: 'error',
+      redirect: "error",
     })) as { media_type?: unknown; media_url?: unknown } | null;
-    return body?.media_type === 'VIDEO' && typeof body.media_url === 'string'
+    return body?.media_type === "VIDEO" && typeof body.media_url === "string"
       ? body.media_url
       : undefined;
   }
@@ -204,19 +217,19 @@ export class InstagramGraphClient {
     token: string,
   ): Promise<{ readonly userId: string; readonly username: string | null }> {
     const url = new URL(`${this.base}/me`);
-    url.searchParams.set('fields', 'user_id,username');
-    url.searchParams.set('access_token', token);
-    const body = (await this.call(url.toString(), { method: 'GET' })) as {
+    url.searchParams.set("fields", "user_id,username");
+    url.searchParams.set("access_token", token);
+    const body = (await this.call(url.toString(), { method: "GET" })) as {
       user_id?: unknown;
       username?: unknown;
     } | null;
     const userId =
-      typeof body?.user_id === 'number' ? String(body.user_id) : body?.user_id;
-    if (typeof userId !== 'string' || !INSTAGRAM_ID.test(userId))
-      throw new InstagramApiError('rejected', null, 200);
+      typeof body?.user_id === "number" ? String(body.user_id) : body?.user_id;
+    if (typeof userId !== "string" || !INSTAGRAM_ID.test(userId))
+      throw new InstagramApiError("rejected", null, 200);
     return {
       userId,
-      username: typeof body?.username === 'string' ? body.username : null,
+      username: typeof body?.username === "string" ? body.username : null,
     };
   }
 
@@ -227,15 +240,15 @@ export class InstagramGraphClient {
     fields: readonly string[],
   ): Promise<void> {
     const url = new URL(
-      `${this.base}/${requireId(igUserId, 'Instagram account id')}/subscribed_apps`,
+      `${this.base}/${requireId(igUserId, "Instagram account id")}/subscribed_apps`,
     );
-    url.searchParams.set('subscribed_fields', fields.join(','));
-    url.searchParams.set('access_token', token);
-    const body = (await this.call(url.toString(), { method: 'POST' })) as {
+    url.searchParams.set("subscribed_fields", fields.join(","));
+    url.searchParams.set("access_token", token);
+    const body = (await this.call(url.toString(), { method: "POST" })) as {
       success?: unknown;
     } | null;
     if (body?.success !== true)
-      throw new InstagramApiError('rejected', null, 200);
+      throw new InstagramApiError("rejected", null, 200);
   }
 
   /**
@@ -251,15 +264,15 @@ export class InstagramGraphClient {
   async customerName(
     igsid: string,
     token: string,
-    host: 'instagram' | 'facebook',
+    host: "instagram" | "facebook",
   ): Promise<string | null> {
-    const base = host === 'instagram' ? this.base : this.facebookBase;
-    const url = new URL(`${base}/${requireId(igsid, 'Instagram-scoped id')}`);
-    url.searchParams.set('fields', 'name,username');
-    url.searchParams.set('access_token', token);
+    const base = host === "instagram" ? this.base : this.facebookBase;
+    const url = new URL(`${base}/${requireId(igsid, "Instagram-scoped id")}`);
+    url.searchParams.set("fields", "name,username");
+    url.searchParams.set("access_token", token);
     let body: { name?: unknown; username?: unknown } | null;
     try {
-      body = (await this.call(url.toString(), { method: 'GET' })) as {
+      body = (await this.call(url.toString(), { method: "GET" })) as {
         name?: unknown;
         username?: unknown;
       } | null;
@@ -267,11 +280,11 @@ export class InstagramGraphClient {
       return null;
     }
     const clean = (value: unknown): string | null => {
-      if (typeof value !== 'string') return null;
+      if (typeof value !== "string") return null;
       // Untrusted text: drop control characters, collapse spaces, bound it.
       const text = value
-        .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
-        .replace(/\s+/gu, ' ')
+        .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+        .replace(/\s+/gu, " ")
         .trim()
         .slice(0, 100);
       return text.length > 0 ? text : null;
@@ -291,19 +304,19 @@ export class InstagramGraphClient {
     fields: readonly string[],
   ): Promise<void> {
     const body = new URLSearchParams({
-      subscribed_fields: fields.join(','),
+      subscribed_fields: fields.join(","),
       access_token: token,
     });
     const answer = (await this.call(
-      `${this.facebookBase}/${requireId(igUserId, 'Instagram account id')}/subscribed_apps`,
+      `${this.facebookBase}/${requireId(igUserId, "Instagram account id")}/subscribed_apps`,
       {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
         body: body.toString(),
       },
     )) as { success?: unknown } | null;
     if (answer?.success !== true)
-      throw new InstagramApiError('rejected', null, 200);
+      throw new InstagramApiError("rejected", null, 200);
   }
 
   /**
@@ -318,10 +331,10 @@ export class InstagramGraphClient {
   ): Promise<{ readonly messageId: string }> {
     checkText(text);
     return this.send(
-      `${this.base}/${requireId(igUserId, 'Instagram account id')}/messages`,
+      `${this.base}/${requireId(igUserId, "Instagram account id")}/messages`,
       { authorization: `Bearer ${token}` },
       {
-        recipient: { id: requireId(recipientId, 'recipient id') },
+        recipient: { id: requireId(recipientId, "recipient id") },
         message: { text },
       },
     );
@@ -337,22 +350,22 @@ export class InstagramGraphClient {
     token: string,
     recipientId: string,
     message: { readonly attachment: unknown },
-    login: 'instagram' | 'unified',
+    login: "instagram" | "unified",
   ): Promise<{ readonly messageId: string }> {
     const payload = {
-      recipient: { id: requireId(recipientId, 'recipient id') },
+      recipient: { id: requireId(recipientId, "recipient id") },
       message,
     };
-    if (login === 'instagram')
+    if (login === "instagram")
       return this.send(
-        `${this.base}/${requireId(igUserId, 'Instagram account id')}/messages`,
+        `${this.base}/${requireId(igUserId, "Instagram account id")}/messages`,
         { authorization: `Bearer ${token}` },
         payload,
       );
     const url = new URL(
-      `${this.facebookBase}/${requireId(igUserId, 'Instagram account id')}/messages`,
+      `${this.facebookBase}/${requireId(igUserId, "Instagram account id")}/messages`,
     );
-    url.searchParams.set('access_token', token);
+    url.searchParams.set("access_token", token);
     return this.send(url.toString(), {}, payload);
   }
 
@@ -366,19 +379,19 @@ export class InstagramGraphClient {
     fields: readonly string[],
   ): Promise<void> {
     const body = new URLSearchParams({
-      subscribed_fields: fields.join(','),
+      subscribed_fields: fields.join(","),
       access_token: pageToken,
     });
     const answer = (await this.call(
-      `${this.facebookBase}/${requireId(pageId, 'Facebook Page id')}/subscribed_apps`,
+      `${this.facebookBase}/${requireId(pageId, "Facebook Page id")}/subscribed_apps`,
       {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
         body: body.toString(),
       },
     )) as { success?: unknown } | null;
     if (answer?.success !== true)
-      throw new InstagramApiError('rejected', null, 200);
+      throw new InstagramApiError("rejected", null, 200);
   }
 
   /**
@@ -394,15 +407,15 @@ export class InstagramGraphClient {
   ): Promise<{ readonly messageId: string }> {
     checkText(text);
     const url = new URL(
-      `${this.facebookBase}/${requireId(pageId, 'Facebook Page id')}/messages`,
+      `${this.facebookBase}/${requireId(pageId, "Facebook Page id")}/messages`,
     );
-    url.searchParams.set('access_token', pageToken);
+    url.searchParams.set("access_token", pageToken);
     return this.send(
       url.toString(),
       {},
       {
-        recipient: { id: requireId(recipientId, 'recipient id') },
-        messaging_type: 'RESPONSE',
+        recipient: { id: requireId(recipientId, "recipient id") },
+        messaging_type: "RESPONSE",
         message: { text },
       },
     );
@@ -425,31 +438,31 @@ export class InstagramGraphClient {
     if (nextUrl) {
       url = new URL(nextUrl);
       if (url.origin !== new URL(base).origin)
-        throw new InstagramApiError('rejected', null, 200);
+        throw new InstagramApiError("rejected", null, 200);
     } else {
       url = new URL(
-        `${base}/${requireId(target.accountId, 'account id')}/conversations`,
+        `${base}/${requireId(target.accountId, "account id")}/conversations`,
       );
-      url.searchParams.set('platform', target.platform);
-      url.searchParams.set('access_token', target.token);
+      url.searchParams.set("platform", target.platform);
+      url.searchParams.set("access_token", target.token);
     }
     const body = (await this.call(url.toString(), {
-      method: 'GET',
-      redirect: 'error',
+      method: "GET",
+      redirect: "error",
     })) as {
       data?: { id?: unknown }[];
       paging?: { next?: unknown };
     } | null;
     const ids = (body?.data ?? [])
       .map((row) => row.id)
-      .filter((id): id is string => typeof id === 'string');
+      .filter((id): id is string => typeof id === "string");
     const next =
-      typeof body?.paging?.next === 'string' ? body.paging.next : undefined;
+      typeof body?.paging?.next === "string" ? body.paging.next : undefined;
     return { ids, ...(next ? { next } : {}) };
   }
 
   private conversationsBase(target: ConversationsTarget): string {
-    return target.platform === 'instagram' && !target.unified
+    return target.platform === "instagram" && !target.unified
       ? this.base
       : this.facebookBase;
   }
@@ -463,54 +476,54 @@ export class InstagramGraphClient {
   async conversationMessages(
     target: ConversationsTarget,
     conversationId: string,
-  ): Promise<{ from: 'customer' | 'staff'; text: string }[]> {
+  ): Promise<{ from: "customer" | "staff"; text: string }[]> {
     const base = this.conversationsBase(target);
     const list = new URL(
-      `${base}/${requireId(conversationId, 'conversation id')}`,
+      `${base}/${requireOpaqueId(conversationId, "conversation id")}`,
     );
-    list.searchParams.set('fields', 'messages');
-    list.searchParams.set('access_token', target.token);
+    list.searchParams.set("fields", "messages");
+    list.searchParams.set("access_token", target.token);
     const body = (await this.call(list.toString(), {
-      method: 'GET',
-      redirect: 'error',
+      method: "GET",
+      redirect: "error",
     })) as {
       messages?: { data?: { id?: unknown; created_time?: unknown }[] };
     } | null;
     const time = (value: unknown): number => {
-      const n = typeof value === 'number' ? value : Number(value);
+      const n = typeof value === "number" ? value : Number(value);
       return Number.isFinite(n) ? n : Date.parse(String(value)) / 1000 || 0;
     };
     const ids = (body?.messages?.data ?? [])
       .filter(
         (m): m is { id: string; created_time?: unknown } =>
-          typeof m.id === 'string',
+          typeof m.id === "string",
       )
       .sort((a, b) => time(a.created_time) - time(b.created_time))
       .slice(-20);
-    const out: { from: 'customer' | 'staff'; text: string }[] = [];
+    const out: { from: "customer" | "staff"; text: string }[] = [];
     for (const { id } of ids) {
-      const url = new URL(`${base}/${requireId(id, 'message id')}`);
-      url.searchParams.set('fields', 'id,created_time,from,to,message');
-      url.searchParams.set('access_token', target.token);
+      const url = new URL(`${base}/${requireOpaqueId(id, "message id")}`);
+      url.searchParams.set("fields", "id,created_time,from,to,message");
+      url.searchParams.set("access_token", target.token);
       let message: {
         from?: { id?: unknown };
         message?: unknown;
       } | null;
       try {
         message = (await this.call(url.toString(), {
-          method: 'GET',
-          redirect: 'error',
+          method: "GET",
+          redirect: "error",
         })) as typeof message;
       } catch (error) {
-        if (error instanceof InstagramApiError && error.kind === 'rejected')
+        if (error instanceof InstagramApiError && error.kind === "rejected")
           continue;
         throw error;
       }
-      const text = typeof message?.message === 'string' ? message.message : '';
+      const text = typeof message?.message === "string" ? message.message : "";
       const fromId = message?.from?.id;
-      if (!text.trim() || typeof fromId !== 'string') continue;
+      if (!text.trim() || typeof fromId !== "string") continue;
       out.push({
-        from: fromId === target.accountId ? 'staff' : 'customer',
+        from: fromId === target.accountId ? "staff" : "customer",
         text,
       });
     }
@@ -526,14 +539,14 @@ export class InstagramGraphClient {
   ): Promise<{ readonly messageId: string }> {
     checkText(text);
     const url = new URL(
-      `${this.facebookBase}/${requireId(igUserId, 'Instagram account id')}/messages`,
+      `${this.facebookBase}/${requireId(igUserId, "Instagram account id")}/messages`,
     );
-    url.searchParams.set('access_token', token);
+    url.searchParams.set("access_token", token);
     return this.send(
       url.toString(),
       {},
       {
-        recipient: { id: requireId(recipientId, 'recipient id') },
+        recipient: { id: requireId(recipientId, "recipient id") },
         message: { text },
       },
     );
@@ -556,14 +569,14 @@ export class InstagramGraphClient {
   ): Promise<{ readonly messageId: string }> {
     checkText(text);
     const url = new URL(
-      `${this.facebookBase}/${requireId(igUserId, 'Instagram account id')}/messages`,
+      `${this.facebookBase}/${requireId(igUserId, "Instagram account id")}/messages`,
     );
-    url.searchParams.set('access_token', token);
+    url.searchParams.set("access_token", token);
     return this.send(
       url.toString(),
       {},
       {
-        recipient: { comment_id: requireId(commentId, 'comment id') },
+        recipient: { comment_id: requireId(commentId, "comment id") },
         message: { text },
       },
     );
@@ -583,25 +596,25 @@ export class InstagramGraphClient {
   ): Promise<{ readonly messageId: string }> {
     checkText(text);
     const url = new URL(
-      `${this.facebookBase}/${requireId(commentId, 'comment id')}/replies`,
+      `${this.facebookBase}/${requireId(commentId, "comment id")}/replies`,
     );
-    url.searchParams.set('message', text);
-    url.searchParams.set('access_token', token);
-    return this.send(url.toString(), {}, {}, 'id');
+    url.searchParams.set("message", text);
+    url.searchParams.set("access_token", token);
+    return this.send(url.toString(), {}, {}, "id");
   }
 
   private async send(
     url: string,
     headers: Record<string, string>,
     payload: unknown,
-    idField: 'message_id' | 'id' = 'message_id',
+    idField: "message_id" | "id" = "message_id",
   ): Promise<{ readonly messageId: string }> {
     let response: Response;
     let body: unknown;
     try {
       response = await this.request(url, {
-        method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json' },
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -614,12 +627,12 @@ export class InstagramGraphClient {
       if (!response.ok) throw errorOf(undefined, response.status);
       throw new InstagramAmbiguousSendError();
     }
-    if (!response.ok || (body && typeof body === 'object' && 'error' in body))
+    if (!response.ok || (body && typeof body === "object" && "error" in body))
       throw errorOf(body, response.status);
     const messageId = (body as Record<string, unknown> | null)?.[idField];
-    if (typeof messageId !== 'string' || messageId === '')
+    if (typeof messageId !== "string" || messageId === "")
       throw new InstagramAmbiguousSendError();
-    if (idField === 'message_id') await this.sent?.record(messageId);
+    if (idField === "message_id") await this.sent?.record(messageId);
     return { messageId };
   }
 }
