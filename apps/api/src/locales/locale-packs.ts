@@ -34,6 +34,14 @@ const forbiddenUzCyrl = [
 
 export const UZ_LATN: LocalePack = {
   id: 'uz-Latn',
+  contactPurposeQuestions: [
+    'nega',
+    'nimaga',
+    'nima uchun',
+    'nega raqamim kerak',
+    'telefon raqamim nima uchun kerak',
+    'nega telefonimni qoldirishim kerak',
+  ],
   language: 'uz',
   script: 'Latn',
   status: 'beta',
@@ -104,6 +112,8 @@ export const UZ_LATN: LocalePack = {
       'Xabaringiz jamoamizga yuborilgan, javob biroz kechikmoqda. Kutganingiz uchun uzr so‘raymiz.',
     phoneRequest:
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
+    contactPurpose:
+      'Jamoamiz savolingiz bo‘yicha siz bilan bog‘lana olishi uchun kerak. Shu yerda ham savol berishingiz mumkin.',
     followUp:
       'Assalomu alaykum! Savolingiz bo‘yicha yordam kerak bo‘lsa, yozing. Eslatmalarni to‘xtatish uchun /stop deb yozing.',
     optOutConfirmation: 'Xo‘p, endi eslatma yubormaymiz.',
@@ -311,6 +321,14 @@ export const UZ_LATN: LocalePack = {
 
 export const UZ_CYRL: LocalePack = {
   id: 'uz-Cyrl',
+  contactPurposeQuestions: [
+    'нега',
+    'нимага',
+    'нима учун',
+    'нега рақамим керак',
+    'телефон рақамим нима учун керак',
+    'нега телефонимни қолдиришим керак',
+  ],
   language: 'uz',
   script: 'Cyrl',
   status: 'beta',
@@ -374,6 +392,8 @@ export const UZ_CYRL: LocalePack = {
       'Хабарингиз жамоамизга юборилган, жавоб бироз кечикмоқда. Кутганингиз учун узр сўраймиз.',
     phoneRequest:
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
+    contactPurpose:
+      'Жамоамиз саволингиз бўйича сиз билан боғлана олиши учун керак. Шу ерда ҳам савол беришингиз мумкин.',
     followUp:
       'Ассалому алайкум! Саволингиз бўйича ёрдам керак бўлса, ёзинг. Эслатмаларни тўхтатиш учун /stop деб ёзинг.',
     optOutConfirmation: 'Хўп, энди эслатма юбормаймиз.',
@@ -557,6 +577,12 @@ export const UZ_CYRL: LocalePack = {
 
 export const RU: LocalePack = {
   id: 'ru',
+  contactPurposeQuestions: [
+    'зачем',
+    'почему',
+    'зачем вам мой номер',
+    'зачем нужен мой номер телефона',
+  ],
   language: 'ru',
   script: 'Cyrl',
   status: 'beta',
@@ -619,6 +645,8 @@ export const RU: LocalePack = {
       'Ваше сообщение передано команде, ответ немного задерживается. Спасибо, что ждёте.',
     phoneRequest:
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
+    contactPurpose:
+      'Контакт нужен, чтобы наша команда могла связаться с вами по вашему вопросу. Можно продолжить задавать вопросы здесь.',
     followUp:
       'Здравствуйте! Если нужна помощь с вашим вопросом, напишите. Чтобы остановить напоминания, отправьте /stop.',
     optOutConfirmation: 'Хорошо, больше не будем напоминать.',
@@ -806,6 +834,12 @@ export const RU: LocalePack = {
 
 export const EN: LocalePack = {
   id: 'en',
+  contactPurposeQuestions: [
+    'why',
+    'what for',
+    'why do you need my number',
+    'why do you need my phone number',
+  ],
   language: 'en',
   script: 'Latn',
   status: 'beta',
@@ -867,6 +901,8 @@ export const EN: LocalePack = {
       'Your message has been passed to our team and the reply is taking longer than usual. Thank you for waiting.',
     phoneRequest:
       'If you like, leave a phone number so our team can contact you.',
+    contactPurpose:
+      'It lets our team reach you about your enquiry. You can keep asking questions here.',
     followUp:
       'Hello! If you still need help with your question, just write. To stop reminders, send /stop.',
     optOutConfirmation: 'Okay, we will not send reminders any more.',

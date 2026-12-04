@@ -742,6 +742,33 @@ export async function runAgentTurn(
     decideBeforeModel(languageAssessment, spoken, languagePolicy),
   );
   if (early) return early;
+  const lastAgentText = [...input.history]
+    .reverse()
+    .find((entry) => entry.role === 'agent')
+    ?.text.trim();
+  const matchPhrase = (text: string): string =>
+    normalizeForMatching(text).replace(/[.!?…？؟\s]+$/u, '');
+  const customerPhrase = matchPhrase(input.customerText);
+  if (
+    !fromComment &&
+    !asked &&
+    input.contact?.phoneRequested &&
+    !input.contact.givenNow &&
+    lastAgentText &&
+    locales
+      .all()
+      .some(
+        ({ id, templates, contactPurposeQuestions }) =>
+          (lastAgentText.includes(templates.phoneRequest) ||
+            (pack.contactQuestion?.[id] &&
+              lastAgentText.includes(pack.contactQuestion[id]))) &&
+          contactPurposeQuestions.some(
+            (question) => matchPhrase(question) === customerPhrase,
+          ),
+      )
+  )
+    return build(locale().templates.contactPurpose, 'ANSWERED');
+
   // 1-2. Candidate slots: deterministic enum matches plus model extraction.
   const deterministic = detectEnumSlots(pack, input.customerText);
   let proposed: Record<string, string | null> = { ...deterministic };
@@ -843,9 +870,6 @@ export async function runAgentTurn(
   }
   // A whole-message catalog request must not inherit an item the model saw
   // in history. Use the same locale examples that guide extraction.
-  const overviewPhrase = (text: string): string =>
-    normalizeForMatching(text).replace(/[.!?…\s]+$/u, '');
-  const catalogPhrase = overviewPhrase(input.customerText);
   if (
     locales
       .all()
@@ -853,7 +877,7 @@ export async function runAgentTurn(
         ({ id, intentExamples }) =>
           input.supportedLocales.includes(id) &&
           intentExamples?.catalog_overview?.some(
-            (example) => overviewPhrase(example) === catalogPhrase,
+            (example) => matchPhrase(example) === customerPhrase,
           ),
       )
   ) {
@@ -1233,6 +1257,21 @@ export async function runAgentTurn(
   // by code (no facts), followed by the next missing question. The customer
   // is talking, so these turns are progress and never count toward STUCK.
   // Frustration a second time in a row goes to a person.
+  const opening = pack.greeting?.[localeId];
+  if (
+    opening &&
+    !fromComment &&
+    (intent === 'greeting' || intent === 'small_talk') &&
+    !gaveSlot
+  ) {
+    if (lastAgentText === undefined) return finish(opening, 'ANSWERED');
+    if (Object.values(pack.greeting ?? {}).includes(lastAgentText)) {
+      const detail = firstMissing(pack, slots, 'handover');
+      const question = detail?.questions[localeId];
+      if (detail && question)
+        return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
+    }
+  }
   const talkReply = async (
     kind: 'capabilities' | 'small_talk' | 'frustration',
   ): Promise<AgentTurnResult> => {
@@ -1302,6 +1341,9 @@ export async function runAgentTurn(
   // from verified, recent regulated knowledge; otherwise nobody answers it but
   // a person. No search slots are asked for it.
   const regulated = intent === 'regulated_info';
+  const hasHandoverContact = input.contact?.hasPhone || input.contact?.givenNow;
+  const waitingForRequiredContact =
+    pack.requireHandoverContact && !hasHandoverContact;
   // A pack may opt in (slots with requiredFor 'handover') to be asked its
   // request details once each, then once for a phone number, before a person
   // takes over. Runs when `wanted`, when every detail is known, or (if
@@ -1342,7 +1384,7 @@ export async function runAgentTurn(
     if (
       !wanted &&
       !answeredHandoverSlot &&
-      !(complete && (gaveDetail || givenNow))
+      !((complete || pack.requireHandoverContact) && (gaveDetail || givenNow))
     )
       return undefined;
     const detail = firstMissing(pack, slots, 'handover');
@@ -1351,9 +1393,15 @@ export async function runAgentTurn(
     if (detail && question && lastAsked !== detail.key)
       return finish(say(question), 'ASKED_SLOT', { askedSlot: detail.key });
     if (
+      waitingForRequiredContact &&
+      input.contact?.phoneRequested &&
+      !gaveDetail
+    )
+      return finish(say(locale().templates.contactPurpose), 'ANSWERED');
+    if (
       input.contact &&
       !input.contact.hasPhone &&
-      !input.contact.phoneRequested &&
+      (!input.contact.phoneRequested || waitingForRequiredContact) &&
       !givenNow
     )
       return finish(
@@ -1365,7 +1413,7 @@ export async function runAgentTurn(
       );
     // Every detail collected: a distinct reason, and the pack may word the
     // customer text (ADR 102); missing details keep the generic NO_DATA.
-    return detail || !complete
+    return detail || waitingForRequiredContact
       ? handover('NO_DATA')
       : handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId]);
   };
@@ -1605,6 +1653,8 @@ export async function runAgentTurn(
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))
   ) {
+    if (pack.requireHandoverContact)
+      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
     return handover('NO_DATA');
   }
   // A scheduling turn needs no catalog search: its context is the service
@@ -1677,7 +1727,14 @@ export async function runAgentTurn(
       });
     // A pack that collects request details asks them and the phone before a
     // person takes the request over, as on a knowledge turn.
-    if (pack.slots.some((slot) => slot.requiredFor.includes('handover'))) {
+    if (
+      pack.slots.some((slot) => slot.requiredFor.includes('handover')) &&
+      !(
+        input.contact?.phoneRequested &&
+        !hasHandoverContact &&
+        firstMissing(pack, slots, 'handover') === undefined
+      )
+    ) {
       const details = collectDetailsThenHandover(
         true,
         true,
@@ -1945,10 +2002,6 @@ export async function runAgentTurn(
       return listed;
   }
   // ADR 073 A2: never the previous bot message again, word for word.
-  const lastAgentText = [...input.history]
-    .reverse()
-    .find((entry) => entry.role === 'agent')
-    ?.text.trim();
   if (
     checked.rendered !== undefined &&
     lastAgentText !== undefined &&

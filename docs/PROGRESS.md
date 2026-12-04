@@ -2,6 +2,12 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-04
+
+- **CRM qualification and contact handover (ADR 102 amendment).** The software pack greets first, asks about the current system and staff count in order, then explains the CRM follow-up and requests a phone or Telegram username. Completion requires contact evidence. A direct follow-up about why contact is needed gets a localized explanation. Added software and travel regression coverage and updated the software simulation scripts.
+- Checks passed: lint, format, API and web typechecks, 5278 API unit tests, 615 web unit tests, 47 targeted integration tests in both normal and strict RLS modes, and four test-chat Playwright cases (local Webpack build).
+- **PR #40 shipped.** Software simulation on `28105b43` passed 5/8 scenarios (agent cost $0.0441). PR CI 47091717495 passed on `efcffc35`, and fast-forward staging CI and deploy 47093954103 passed on the same commit.
+
 ## 2026-12-03 (feat/knowledge-answers)
 
 - **Knowledge answers are worded, not pasted (ADR 019 amendment).** Non-regulated knowledge passages reach the model without a fact id and it answers briefly in its own words; numbers it copies are boundary-checked against plain, non-price/date passages; regulated passages stay verbatim by reference. Prompt `agent-core-2026-12-03.1`. A forbidden-claim stem (`bepul`) is accepted only when a plain passage states it. Software sim, uz-Latn, paid gemini-3.8-flash, 8 units: 4/8 (same as before), early handovers 0, knowledge answer 2/3, bot replies median 163 / max 354 chars (staging test chat before: ~1500); soft-02 "Sinov muddati necha kun?" → "Tizimni 7 kun bepul sinab koʻrishingiz mumkin…". Remaining fails: soft-03/04/08 answer+next step (step 4), soft-06 the simulated customer ended claiming details it never sent. API agent/knowledge tests 2780 passed. Sim spend $0.065.

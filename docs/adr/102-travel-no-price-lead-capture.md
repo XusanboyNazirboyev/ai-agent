@@ -81,3 +81,9 @@ Owner: move existing tour agencies too. Migration
 - Owner: a pack for selling software per user (first tenant: a CRM for travel agencies) that never tells a price and gets a phone number. `software@1` is knowledge-only (`knowledge_search`), `hidePrices`, one handover detail `teamSize` ("how many staff will use the system"), then the pack's `contactQuestion` once, then `REQUEST_COMPLETE` with the travel@2 `handoverMessage` text (same owner exception).
 - A pack that collects details no longer hands over without them: a knowledge turn with nothing found, and a second empty catalog search ("nothing found" kept in front), go through `collectDetailsThenHandover` first. Packs without handover slots are unchanged.
 
+## Amendment 2026-12-04: software qualification and contact evidence
+
+- Software starts a social opening with a greeting and asks which system the customer uses, then how many staff will use the CRM. After qualification it explains that an operator can walk them through the CRM and requests a phone number or Telegram username.
+- A pack can require contact evidence for `REQUEST_COMPLETE`. Software accepts a saved phone, a phone number the customer supplies, or a standalone Telegram username or profile link. A previous contact question only affects when the agent asks again. Selection and persistence share the same contact rules, including the speech policy for phone numbers.
+- An immediate question about the purpose of the contact request is answered from locale text. An empty catalog search after a request for contact uses `NO_DATA` when the follow-up gives no new contact and the details were already known.
+

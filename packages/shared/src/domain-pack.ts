@@ -254,6 +254,12 @@ export const DomainPackSchema = z
     maxOptionsShown: z.number().int().min(1).max(5).default(3),
     /** The bot never tells a price; a person quotes it. */
     hidePrices: z.boolean().default(false),
+    /** Opening reply to a greeting before any qualification questions. */
+    greeting: z
+      .partialRecord(LocaleIdSchema, z.string().min(1).max(300))
+      .optional(),
+    /** Qualification can complete only with a saved phone or a typed contact. */
+    requireHandoverContact: z.boolean().optional(),
     /** Replaces the generic phone request when a pack collects a contact. */
     contactQuestion: z
       .partialRecord(LocaleIdSchema, z.string().min(1).max(300))

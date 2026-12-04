@@ -169,6 +169,72 @@ describe('hidePrices pack (travel@2)', () => {
     expect(withPhone.result.handover).toBe('REQUEST_COMPLETE');
   });
 
+  it('explains a contact request on "nega" and hands over when the customer then gives a contact', async () => {
+    const text = 'ertaga ,finlandiyaga 2 ta katta 2 ta kichik';
+    const connector = tourismConnector({ items: [] });
+    const details = await runTurn({
+      text,
+      pack,
+      connector,
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Finlandiya',
+            travelDate: 'ertaga',
+            travellers: '2 ta katta 2 ta kichik',
+          },
+          'other',
+          'uz',
+          'Latn',
+          pack,
+        ),
+      ]),
+      input: { conversationLocale: 'uz-Latn', contact: noPhone },
+    });
+    expect(details.result.phoneRequested).toBe(true);
+    const history = [
+      { role: 'customer' as const, text },
+      { role: 'agent' as const, text: details.result.reply },
+    ];
+    const contact = { hasPhone: false, phoneRequested: true };
+    const why = await runTurn({
+      text: 'nega',
+      pack,
+      connector,
+      provider: new ScriptedLlmProvider([]),
+      input: {
+        conversationLocale: 'uz-Latn',
+        history,
+        slots: details.result.slots,
+        contact,
+      },
+    });
+    expect(why.result.handover).toBeUndefined();
+    expect(why.result.outcome).toBe('ANSWERED');
+    expect(why.result.tools).toEqual([]);
+    expect(why.result.reply).toMatch(/bog[‘’'ʻʼ`]?lan|aloqa/iu);
+    expect(why.result.reply).not.toBe(details.result.reply);
+    const ready = await runTurn({
+      text: '@travel_customer',
+      pack,
+      connector,
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'other', 'uz', 'Latn', pack),
+      ]),
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: why.result.slots,
+        history: [
+          ...history,
+          { role: 'customer', text: 'nega' },
+          { role: 'agent', text: why.result.reply },
+        ],
+        contact: { ...contact, givenNow: true },
+      },
+    });
+    expect(ready.result.handover).toBe('REQUEST_COMPLETE');
+  });
+
   it('a greeting asks the destination first', async () => {
     const { result } = await runTurn({
       provider: new ScriptedLlmProvider([

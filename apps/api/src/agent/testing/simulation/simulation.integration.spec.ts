@@ -185,6 +185,50 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
     expect(result.passed).toBe(true);
   });
 
+  it('completes a CRM enquiry only after the pipeline captures a phone number', async () => {
+    const soft = EVAL_PACKS.software;
+    const base = byId('soft-05');
+    const phone = '+998901234567';
+    const scenario: Scenario = {
+      ...base,
+      maxTurns: 6,
+      script: {
+        'uz-Latn': [
+          { say: 'Nech pul o‘zi CRM?' },
+          { say: 'Hozir Excel ishlatamiz' },
+          { say: '5 tacha. Narxiga qarab' },
+          { say: 'nega' },
+          { say: phone },
+        ],
+      },
+    };
+    const result = await run(scenario, 'uz-Latn', [
+      extraction({}, 'price', 'uz', 'Latn', soft),
+      extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', soft),
+      extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', soft),
+      extraction({}, 'other', 'uz', 'Latn', soft),
+    ]);
+    expect(result.status).toBe('completed');
+    expect(result.endedBy).toBe('state_WAITING_OPERATOR');
+    expect(result.customerTurns).toBe(5);
+    expect(result.metrics?.goalCompleted).toBe(true);
+    expect(
+      result.transcript
+        .filter((entry) => entry.from === 'business')
+        .map((entry) => entry.text),
+    ).toEqual([
+      soft.slots[0]?.questions['uz-Latn'],
+      soft.slots[1]?.questions['uz-Latn'],
+      soft.contactQuestion?.['uz-Latn'],
+      expect.stringContaining('bog‘lana olishi uchun'),
+      soft.handoverMessage?.['uz-Latn'],
+    ]);
+    expect(result.tenantId).toBeDefined();
+    expect(
+      await db.contact.count({ where: { tenantId: result.tenantId!, phone } }),
+    ).toBe(1);
+  });
+
   it('reports retail as not runnable on v1 instead of skipping it', async () => {
     const result = await run(byId('retail-01'), 'en', []);
     expect(result.status).toBe('not_runnable');

@@ -53,7 +53,14 @@ export function phoneFromCustomerText(
  * A Telegram @username (or t.me link) the customer typed as a contact.
  * Telegram rules: 5-32 chars, starts with a letter. An e-mail (x@y.z) is not one.
  */
-export function usernameFromCustomerText(text: string): string | undefined {
+export function usernameFromCustomerText(
+  text: string,
+  standalone = false,
+): string | undefined {
+  if (standalone)
+    return /^(?:@|(?:https?:\/\/)?t\.me\/)([A-Za-z][A-Za-z0-9_]{4,31})$/iu.exec(
+      text.trim(),
+    )?.[1];
   const m =
     /(?:^|[^\w@.])@([A-Za-z][A-Za-z0-9_]{4,31})(?![\w@]|\.\w)/u.exec(text) ??
     /(?:^|[^\w])(?:https?:\/\/)?t\.me\/([A-Za-z][A-Za-z0-9_]{4,31})(?![\w])/iu.exec(
@@ -70,8 +77,9 @@ export function usernameFromCustomerText(text: string): string | undefined {
 export function contactUsernameFromTurn(
   handover: string | undefined,
   text: string,
+  standalone = false,
 ): string | undefined {
   return handover === 'REQUEST_COMPLETE'
-    ? usernameFromCustomerText(text)
+    ? usernameFromCustomerText(text, standalone)
     : undefined;
 }

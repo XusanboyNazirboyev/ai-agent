@@ -59,3 +59,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-12-03
 
 - **Unit tests passed but five changed API files failed Prettier.** Two consecutive runs on `feat/answer-then-step` failed `format:check` after coverage, so the quality job skipped its build. Run `pnpm format:check` after the last edit before committing, including edits to tests and simulation helpers.
+
+## 2026-12-04
+
+- **The CRM assistant confirmed a completed handover without contact information.** An earlier phone question satisfied the one-ask rule and skipped the contact step. Qualifying a request and capturing its contact are separate conditions. Test the path with an earlier contact question, a price follow-up and no new phone or username.

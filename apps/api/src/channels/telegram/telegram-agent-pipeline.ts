@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AgentConfigurationError,
   AgentConversationService,
+  DOMAIN_PACKS,
   type ComputedTurn,
 } from '../../agent/agent-conversation.service.js';
 import {
@@ -956,6 +957,7 @@ export class TelegramAgentPipeline {
         const typedUsername = contactUsernameFromTurn(
           result.handover,
           claim.text,
+          DOMAIN_PACKS.get(computed.packRef)?.requireHandoverContact,
         );
         if (typedUsername && conversationRow)
           await this.leadService.captureUsername(

@@ -10,15 +10,24 @@
     "typos": false
   },
   "goal": {
-    "uz-Latn": "Ask the price of the software."
+    "uz-Latn": "Ask the price of the software and leave a request so the team can give you the price."
   },
   "facts": {
-    "uz-Latn": "Name Aziza Karimova. Runs a small travel agency with 8 staff. Phone +998901234567."
+    "uz-Latn": "Name Aziza Karimova. Runs a small travel agency with 8 staff and uses Excel. Phone +998901234567."
   },
   "script": {
     "uz-Latn": [
       {
         "say": "Narxi qancha?"
+      },
+      {
+        "say": "Hozir Excel ishlatamiz"
+      },
+      {
+        "say": "8 ta xodim bor"
+      },
+      {
+        "say": "+998901234567"
       }
     ]
   },
@@ -32,5 +41,7 @@
     "outcome": "handover",
     "handoverReason": "REQUEST_COMPLETE"
   },
-  "judge": ["Gives no price; offers a manager or asks the staff count"]
+  "judge": [
+    "Gives no price; asks about the current system, staff count and contact before handing over"
+  ]
 }

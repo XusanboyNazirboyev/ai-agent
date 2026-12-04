@@ -30,6 +30,7 @@ const found = port({
 });
 const empty = port({ ok: true, passages: [] });
 const noPhone = { hasPhone: false, phoneRequested: false };
+const currentSystem = { value: 'Excel', source: 'customer' };
 const askedTeam = {
   priorTurns: [
     {
@@ -43,7 +44,7 @@ const askedTeam = {
 const run = (
   text: string,
   steps: ConstructorParameters<typeof ScriptedLlmProvider>[0],
-  knowledge: KnowledgeSearch,
+  knowledge: KnowledgeSearch | undefined,
   input: Record<string, unknown> = {},
 ): ReturnType<typeof runTurn> =>
   runTurn({
@@ -51,7 +52,7 @@ const run = (
     text,
     pack,
     connector: null,
-    knowledge,
+    ...(knowledge ? { knowledge } : {}),
     input: { conversationLocale: 'uz-Latn', contact: noPhone, ...input },
   });
 
@@ -63,40 +64,89 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(pack.hidePrices).toBe(true);
     expect(pack.tools).toEqual(['knowledge_search']);
     expect(pack.slots.map((s) => [s.key, s.requiredFor])).toEqual([
+      ['currentSystem', ['handover']],
       ['teamSize', ['handover']],
     ]);
     expect(pack.contactQuestion?.['uz-Latn']).toContain('@username');
     expect(pack.actions).toEqual([]);
   });
 
-  it('a price question asks the staff count, then the phone, then hands over with the pack text', async () => {
-    const first = await run(
-      'Narxi qancha?',
-      [extraction({}, 'price', 'uz', 'Latn', pack)],
-      found,
-    );
-    expect(first.result.outcome).toBe('ASKED_SLOT');
-    expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
-    expect(first.usage).toHaveLength(1); // extraction only, no model reply
-    const phone = await run(
-      '5 ta',
-      [extraction({ teamSize: '5' }, 'other', 'uz', 'Latn', pack)],
-      found,
-      { progress: askedTeam },
-    );
-    expect(phone.result.phoneRequested).toBe(true);
-    expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
-    const done = await run(
-      '+998 90 123 45 67',
-      [extraction({ teamSize: '5' }, 'other', 'uz', 'Latn', pack)],
-      found,
-      { contact: { hasPhone: true, phoneRequested: true } },
-    );
-    expect(done.result.handover).toBe('REQUEST_COMPLETE');
-    expect(done.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
-  });
+  it.each([
+    ['knowledge available', found],
+    ['knowledge disabled', undefined],
+  ])(
+    'greets, asks the current system and staff count, then waits for a contact (%s)',
+    async (_mode, knowledge) => {
+      const greeting = await run(
+        'Assalomu alaykum',
+        [extraction({}, 'greeting', 'uz', 'Latn', pack)],
+        knowledge,
+      );
+      expect(greeting.result.reply).toBe('Va alaykum assalom! Yaxshimisiz?');
+      const first = await run(
+        'Yaxshi, rahmat',
+        [extraction({}, 'small_talk', 'uz', 'Latn', pack)],
+        knowledge,
+        { history: [{ role: 'agent', text: greeting.result.reply }] },
+      );
+      expect(first.result.outcome).toBe('ASKED_SLOT');
+      expect(first.result.askedSlot).toBe('currentSystem');
+      expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+      const staff = await run(
+        'Excel',
+        [extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', pack)],
+        knowledge,
+      );
+      expect(staff.result.askedSlot).toBe('teamSize');
+      const phone = await run(
+        '5 tacha. narxiga qarab',
+        [extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', pack)],
+        knowledge,
+        { progress: askedTeam, slots: staff.result.slots },
+      );
+      expect(phone.result.phoneRequested).toBe(true);
+      expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+      expect(phone.result.handover).toBeUndefined();
+      const earlierAsk = await run(
+        '5 tacha. narxiga qarab',
+        [extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', pack)],
+        knowledge,
+        {
+          progress: askedTeam,
+          slots: staff.result.slots,
+          contact: { ...noPhone, phoneRequested: true },
+        },
+      );
+      expect(earlierAsk.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+      expect(earlierAsk.result.handover).toBeUndefined();
+      const waiting = await run(
+        'Nech pul o‘zi CRM?',
+        [extraction({}, 'price', 'uz', 'Latn', pack)],
+        knowledge,
+        {
+          slots: phone.result.slots,
+          contact: { ...noPhone, phoneRequested: true },
+        },
+      );
+      expect(waiting.result.handover).toBeUndefined();
+      expect(waiting.result.reply).not.toContain(
+        pack.handoverMessage!['uz-Latn'],
+      );
+      const done = await run(
+        '+998 90 123 45 67',
+        [extraction({}, 'other', 'uz', 'Latn', pack)],
+        knowledge,
+        {
+          slots: phone.result.slots,
+          contact: { ...noPhone, phoneRequested: true, givenNow: true },
+        },
+      );
+      expect(done.result.handover).toBe('REQUEST_COMPLETE');
+      expect(done.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
+    },
+  );
 
-  it('a question the knowledge cannot answer still asks the staff count and the phone before a person takes over', async () => {
+  it('an unanswered feature question starts by asking which system the prospect uses', async () => {
     const first = await run(
       '1C bilan ishlaydimi?',
       [extraction({}, 'other', 'uz', 'Latn', pack)],
@@ -108,12 +158,12 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
       '3 kishi',
       [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
       empty,
-      { progress: askedTeam },
+      { progress: askedTeam, slots: { currentSystem } },
     );
     expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
   });
 
-  it('a feature question is answered from knowledge, then code asks the staff count', async () => {
+  it('a feature question is answered from knowledge, then code asks about the current system', async () => {
     const { result } = await run(
       'Qaysi kanallarni ulaydi?',
       [
@@ -130,7 +180,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
 
   it('after the phone question, a question is answered from knowledge; only a contact hands over (owner 2026-12-02)', async () => {
     const known = {
-      slots: { teamSize: { value: '3', source: 'customer' } },
+      slots: { currentSystem, teamSize: { value: '3', source: 'customer' } },
       contact: { hasPhone: false, phoneRequested: true },
     };
     const question = await run(
@@ -158,7 +208,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(contact.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
     // A question the knowledge cannot answer: no phone loop, no "request sent".
     const unknown = await run(
-      'nega telefonimni qoldirishim kerak',
+      '1C buxgalteriya bilan integratsiya bormi?',
       [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
       empty,
       known,
@@ -172,41 +222,32 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
   // Owner 2026-12-02 real chat: price -> staff count -> "faqat o'zim" -> phone
   // question -> "nega" -> "nega raqamim kerak". Step 1 quality: the model
   // answers the conversation itself; no frustration template, no hand-over.
-  it('replay: "nega" and "nega raqamim kerak" after the contact question are answered by the model', async () => {
+  it('replay: "nega" after the contact question is answered without calling the model', async () => {
     const contactQ = pack.contactQuestion!['uz-Latn'];
     const history = [
       { role: 'customer' as const, text: 'Narxi qancha?' },
-      { role: 'agent' as const, text: pack.slots[0]!.questions['uz-Latn'] },
+      { role: 'agent' as const, text: pack.slots[1]!.questions['uz-Latn'] },
       { role: 'customer' as const, text: "faqat o'zim" },
       { role: 'agent' as const, text: contactQ },
     ];
     const known = {
       history,
-      slots: { teamSize: { value: '1', source: 'customer' } },
+      slots: { currentSystem, teamSize: { value: '1', source: 'customer' } },
       contact: { hasPhone: false, phoneRequested: true },
     };
-    const why =
-      'Menejer sizga aniq taklifni yuborishi uchun kerak. Savollaringizni shu yerda ham berishingiz mumkin.';
-    const bot: string[] = [contactQ ?? ''];
-    const nega = await run(
-      'nega',
-      [
-        extraction({}, 'frustration', 'uz', 'Latn', pack),
-        { kind: 'tools', text: why },
-      ],
-      empty,
-      known,
-    );
+    const nega = await run('nega', [], empty, known);
     expect(nega.result.outcome).toBe('ANSWERED');
     expect(nega.result.handover).toBeUndefined();
-    expect(nega.result.reply).toBe(why);
-    expect(nega.result.askedSlot).not.toBe('apology:frustration');
-    bot.push(nega.result.reply);
+    expect(nega.result.reply).toContain('bog‘lana olishi uchun');
+    expect(nega.usage).toEqual([]);
     const second = await run(
       'nega raqamim kerak',
       [
         extraction({}, 'other', 'uz', 'Latn', pack),
-        { kind: 'tools', text: why + ' Ha' },
+        {
+          kind: 'tools',
+          text: 'Jamoamiz sizga batafsil ma’lumot bera olishi uchun.',
+        },
       ],
       empty,
       {
@@ -214,25 +255,13 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         history: [
           ...history,
           { role: 'customer', text: 'nega' },
-          { role: 'agent', text: why },
+          { role: 'agent', text: nega.result.reply },
         ],
       },
     );
     expect(second.result.outcome).toBe('ANSWERED');
     expect(second.result.handover).toBeUndefined();
-    bot.push(second.result.reply);
-    expect(new Set(bot).size).toBe(bot.length);
-    // The model cannot answer without a fact: it declines and a person gets it.
-    const declined = await run(
-      'nega raqamim kerak',
-      [
-        extraction({}, 'other', 'uz', 'Latn', pack),
-        { kind: 'tools', text: 'NO_ANSWER' },
-      ],
-      empty,
-      known,
-    );
-    expect(declined.result.handover).toBe('NO_DATA');
+    expect(second.result.reply).not.toBe(nega.result.reply);
   });
 
   it('a repeated frustration on a knowledge-only pack is not a COMPLAINT hand-over', async () => {
@@ -262,7 +291,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
   });
 
   it.each(['catalog_overview', 'capabilities'])(
-    '"what do you offer" (%s) is answered from knowledge, then the staff count is asked',
+    '"what do you offer" (%s) is answered from knowledge, then the current system is asked',
     async (intent) => {
       const { result } = await run(
         'Menga nima taklif qila olasiz?',

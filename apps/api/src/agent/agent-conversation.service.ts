@@ -59,7 +59,10 @@ import { ActionService } from '../actions/action.service.js';
 import { LlmBudgetLedger } from './llm-budget-ledger.js';
 import { businessProfileOf, ownerRulesOf } from './business-profile.js';
 import { LlmUsageStore } from './llm-usage.store.js';
-import { extractPhone, usernameFromCustomerText } from '../leads/phone.js';
+import {
+  phoneFromCustomerText,
+  usernameFromCustomerText,
+} from '../leads/phone.js';
 
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
 
@@ -636,7 +639,13 @@ export class AgentConversationService implements OnModuleInit {
         hasPhone: Boolean(contactRow?.phone),
         phoneRequested: Boolean(phoneAsked),
         givenNow: Boolean(
-          extractPhone(request.text) ?? usernameFromCustomerText(request.text),
+          phoneFromCustomerText(request.text, {
+            fromSpeech: request.fromSpeech === true,
+            speechDigits: this.config.get('VOICE_DIGITS_POLICY', {
+              infer: true,
+            }),
+          }) ??
+          usernameFromCustomerText(request.text, pack.requireHandoverContact),
         ),
       },
       turnKey: request.turnKey,

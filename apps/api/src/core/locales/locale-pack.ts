@@ -100,6 +100,8 @@ export interface LocaleTemplates {
    * per conversation; never contains digits or promises.
    */
   readonly phoneRequest: string;
+  /** Explains why the previous reply asked for contact information. */
+  readonly contactPurpose: string;
   /**
    * One gentle message to a customer who went silent after the bot spoke.
    * No commercial facts, no promises, and it tells how to stop messages.
@@ -200,6 +202,7 @@ export interface LocaleTemplates {
 }
 
 export interface LocalePack {
+  readonly contactPurposeQuestions: readonly string[];
   readonly id: LocaleId;
   readonly language: LanguageCode;
   readonly script: ScriptCode;

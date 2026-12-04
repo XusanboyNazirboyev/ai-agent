@@ -4,8 +4,8 @@ import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
  * Software (SaaS) sales pack (owner 2026-12-02, first tenant: a CRM sold to
  * travel agencies, priced per user). No catalog: the assistant answers from
  * the tenant's knowledge base and never tells a price (`hidePrices`). It asks
- * one detail, how many staff will use the system, then once for a phone
- * number (or Telegram @username), and a manager prepares the price.
+ * which system the prospect uses and how many staff will use the software.
+ * A phone number or Telegram username lets a person follow up.
  */
 export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
   key: 'software',
@@ -14,6 +14,13 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
   locales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
   maxOptionsShown: 3,
   hidePrices: true,
+  requireHandoverContact: true,
+  greeting: {
+    'uz-Latn': 'Va alaykum assalom! Yaxshimisiz?',
+    'uz-Cyrl': 'Ва алайкум ассалом! Яхшимисиз?',
+    ru: 'Здравствуйте! Как у вас дела?',
+    en: 'Hello! How are you?',
+  },
   tools: ['knowledge_search'],
   capabilities: {
     'uz-Latn':
@@ -29,27 +36,40 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
     rules: [
       'Never state, estimate or compare prices, plans or discounts; a manager prepares the price and contacts the prospect.',
       'Never promise a feature, an integration, a deadline or a free period that the knowledge did not confirm.',
-      'Do not bring up prices or the manager unless the customer asks about the price.',
+      'For small talk, be brief and friendly. Do not ask a generic question about how you can help.',
+      'Never say a request has been sent or that an operator will contact the prospect. The application confirms a completed handover.',
     ],
   },
   contactQuestion: {
     'uz-Latn':
-      'Menejerimiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+      'Operatorlarimiz dastur haqida batafsil ma’lumot berishadi. Bog‘lanish uchun telefon raqamingizni yoki Telegram foydalanuvchi nomingizni (@username) qoldiring.',
     'uz-Cyrl':
-      'Менежеримиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
-    ru: 'Чтобы менеджер связался с вами, напишите номер телефона (или Telegram @username).',
-    en: 'So that our manager can contact you, please leave your phone number (or Telegram @username).',
+      'Операторларимиз дастур ҳақида батафсил маълумот беришади. Боғланиш учун телефон рақамингизни ёки Telegram фойдаланувчи номингизни (@username) қолдиринг.',
+    ru: 'Наши операторы расскажут о программе подробнее. Оставьте номер телефона или имя пользователя в Telegram (@username).',
+    en: 'Our team can walk you through the software. Please leave your phone number or Telegram username (@username) so we can reach you.',
   },
-  // Owner exception (ADR 102, as travel@2): the pack's text promises a manager's contact.
   handoverMessage: {
     'uz-Latn':
-      'Rahmat! Arizangiz menejerga yuborildi, u siz bilan tez orada bog‘lanadi.',
-    'uz-Cyrl':
-      'Раҳмат! Аризангиз менежерга юборилди, у сиз билан тез орада боғланади.',
-    ru: 'Спасибо! Ваша заявка передана менеджеру, он скоро свяжется с вами.',
-    en: 'Thank you! Your request has been passed to a manager, who will contact you shortly.',
+      'Rahmat! Bog‘lanish ma’lumotlaringizni operatorlarimizga yubordim.',
+    'uz-Cyrl': 'Раҳмат! Боғланиш маълумотларингизни операторларимизга юбордим.',
+    ru: 'Спасибо! Я передал ваши контактные данные нашим операторам.',
+    en: 'Thank you! I passed your contact details to our team.',
   },
   slots: [
+    {
+      key: 'currentSystem',
+      type: 'text',
+      description:
+        'The CRM, spreadsheet, notebook or other system the prospect explicitly says they currently use. Keep an explicit answer that they use no system. A product they ask about or a messaging channel they want to talk on is not an answer.',
+      maxLength: 100,
+      requiredFor: ['handover'],
+      questions: {
+        'uz-Latn': 'Hozir qaysi tizimdan foydalanasiz?',
+        'uz-Cyrl': 'Ҳозир қайси тизимдан фойдаланасиз?',
+        ru: 'Какой системой вы сейчас пользуетесь?',
+        en: 'What system do you use today?',
+      },
+    },
     {
       key: 'teamSize',
       type: 'text',
@@ -123,6 +143,6 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
       },
     ],
   },
-  // One flow: the detail and a phone, then a manager (no confirmed action).
+  // Qualification collects details for an operator and never confirms an action.
   actions: [],
 });

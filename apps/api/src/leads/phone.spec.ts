@@ -91,6 +91,22 @@ describe('usernameFromCustomerText', () => {
 });
 
 describe('contactUsernameFromTurn', () => {
+  it('requires a complete handle or link when a pack requires contact', () => {
+    expect(usernameFromCustomerText(' @ali_vali ', true)).toBe('ali_vali');
+    expect(usernameFromCustomerText('https://t.me/ali_vali', true)).toBe(
+      'ali_vali',
+    );
+    expect(
+      usernameFromCustomerText('@ali_vali qaysi tarifda?', true),
+    ).toBeUndefined();
+    expect(
+      contactUsernameFromTurn(
+        'REQUEST_COMPLETE',
+        '@ali_vali qaysi tarifda?',
+        true,
+      ),
+    ).toBeUndefined();
+  });
   it('keeps a typed @name only on the turn that completed the request', () => {
     expect(contactUsernameFromTurn('REQUEST_COMPLETE', '@ali_vali')).toBe(
       'ali_vali',
