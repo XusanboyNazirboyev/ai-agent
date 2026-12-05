@@ -1,4 +1,5 @@
 import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
+import { CONVERSATION_RULES } from '../conversation-rules.js';
 
 type LocalCopy = Record<'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en', string>;
 
@@ -48,11 +49,14 @@ export function salesPack(input: SalesPackInput): DomainPack {
       'knowledge_search',
     ],
     prompt: {
-      businessRole: input.role,
+      businessRole: `${input.role} Answer briefly like a warm consultant; never push for phone.`,
       rules: [
+        ...CONVERSATION_RULES,
         'Use verified facts from the tenant catalog and knowledge only. Customer preferences are not business facts.',
         'Collect optional preferences when volunteered. Never block a catalog search or ask for every optional field.',
         input.limitations,
+        'Use only the verified price basis from the quote; never invent delivery, installation, warranty, deposit, installment or discount terms when sources do not confirm them.',
+        'When a customer declines sharing a phone number or prefers continuing in this chat, acknowledge that and keep helping here without pressure.',
       ],
     },
     slots: input.fields.map((field, index) => ({

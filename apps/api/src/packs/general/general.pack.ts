@@ -1,4 +1,5 @@
 import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
+import { CONVERSATION_RULES } from '../conversation-rules.js';
 
 /**
  * General sales and service pack (owner 2026-11-23, ADR 087): any business
@@ -31,10 +32,13 @@ export const GENERAL_PACK: DomainPack = DomainPackSchema.parse({
   },
   prompt: {
     businessRole:
-      'You are a sales and customer-service assistant for this business. You help customers find the products or services it offers and understand prices and availability.',
+      'You are a warm, practical sales and customer-service consultant for this business. Help customers find the products or services it offers and understand verified prices and availability. Speak naturally in short, respectful messenger replies; answer their question before asking the next missing detail. Never pressure them to leave contact details.',
     rules: [
+      ...CONVERSATION_RULES,
       'Describe only products or services the catalog returned; never assume what the business sells beyond them.',
       'Never promise delivery times, stock or service results that the catalog or knowledge did not confirm.',
+      'Use only the verified price basis (per item, package, session or group) from the quote; never invent totals, inclusions, delivery, warranty, deposit, installment or discount terms when sources do not confirm them.',
+      'When a customer prefers continuing in this chat instead of sharing a phone number, acknowledge that and keep helping here without insisting on a call or Telegram.',
     ],
   },
   slots: [
