@@ -248,7 +248,7 @@
   "testChat.starter.furniture.custom": "O‘lcham bo‘yicha shkaf yasaysizlarmi?",
   "testChat.you": "Siz, mijoz sifatida",
   "testChat.assistant": "Yordamchi",
-  "testChat.handover": "Bu suhbatni odamga uzatardi: {reason}",
+  "testChat.handover": "Bu suhbatni odamga uzatadi: {reason}",
   "testChat.collected": "Hozircha yig‘ilgan",
   "testChat.thinking": "Yordamchi yozmoqda…",
   "testChat.tool.search": "Katalogdan qidirdi",

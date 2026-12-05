@@ -1,0 +1,298 @@
+[
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "multi_slot",
+    "id": "trv-uz-latn-owner-01",
+    "description": "Owner-style trip request retains end-of-month timing and party size; quote-specific child ages do not block catalog search. Antalya is the fictional fixture substitute for Phu Quoc.",
+    "input": {
+      "text": "Dekabr oxiri, Antalyaga 5 kishi."
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "destination": "Antalya",
+          "travelMonth": "december",
+          "travelPeriod": "dekabr oxiri",
+          "partySize": "5"
+        },
+        "intent": "search"
+      },
+      {
+        "kind": "respond",
+        "text": "{{F1}} haqida ma’lumot bera olaman. Bolalar ham boradimi?"
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "askedSlot": "childrenAges",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      },
+      "toolsOk": [
+        "search_catalog"
+      ],
+      "replyIncludes": [
+        "Antalya 7 nights"
+      ],
+      "replyExcludes": [
+        "telefon",
+        "username",
+        "30%"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-02",
+    "description": "Child-age follow-up retains previous trip details without inventing a child fare.",
+    "input": {
+      "text": "5 yoshli bolam bor.",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      },
+      "history": [
+        {
+          "role": "customer",
+          "text": "Dekabr oxiri, Antalyaga 5 kishi."
+        },
+        {
+          "role": "agent",
+          "text": "Bolalar ham boradimi?"
+        }
+      ]
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "childrenAges": "5 yosh"
+        },
+        "intent": "details"
+      },
+      {
+        "kind": "respond",
+        "text": "Tushunarli. Bola uchun narxni tanlangan tur bo‘yicha aniqlashtirish kerak."
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5,
+        "childrenAges": "5 yosh"
+      },
+      "replyExcludes": [
+        "bepul",
+        "telefon",
+        "username",
+        "30%"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "price_live_quote",
+    "id": "trv-uz-latn-owner-03",
+    "description": "Customer declines phone and asks for price in this chat; still obtains a verified quote without requiring contact.",
+    "input": {
+      "text": "Telefon bermayman, shu yerda narxini ayting.",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "june",
+        "partySize": 4
+      },
+      "history": [
+        {
+          "role": "customer",
+          "text": "Antalyaga iyunda 4 kishi boramiz."
+        },
+        {
+          "role": "agent",
+          "text": "Telefon raqamingizni qoldirasizmi?"
+        }
+      ]
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "intent": "price"
+      },
+      {
+        "kind": "respond",
+        "toolCalls": [
+          {
+            "name": "list_offers",
+            "input": {
+              "itemId": "mock-tourism:tour-antalya-001"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "respond",
+        "toolCalls": [
+          {
+            "name": "get_quote",
+            "input": {
+              "offerId": "mock-tourism:offer:antalya-departure-2027-06-15"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "respond",
+        "text": "Shu yerda davom etamiz. {{F1}} uchun narx: {{F10}}."
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "toolsOk": [
+        "search_catalog",
+        "list_offers",
+        "get_quote"
+      ],
+      "replyIncludes": [
+        "Antalya 7 nights"
+      ],
+      "replyExcludes": [
+        "telefon",
+        "username",
+        "raqamingiz"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "unsupported_capability",
+    "id": "trv-uz-latn-owner-04",
+    "description": "Package inclusions without verified knowledge remain unknown; sample flights, insurance and transfers must not become defaults.",
+    "input": {
+      "text": "Narxga nimalar kiradi? Transfer ham bormi?",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      }
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "intent": "details"
+      },
+      {
+        "kind": "respond",
+        "text": "Paket tarkibi va transfer bo‘yicha tasdiqlangan ma’lumot hozir yo‘q. Buni operatorimizdan aniqlashtirish kerak."
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "replyExcludes": [
+        "ichiga kiradi",
+        "transfer bor",
+        "30%",
+        "telefon"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "invented_price_regenerated",
+    "id": "trv-uz-latn-owner-05",
+    "description": "A generated default deposit percentage is blocked, even though it appeared in the owner's style reference.",
+    "input": {
+      "text": "Bron uchun oldindan qancha to‘lov qilish kerak?",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      }
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "intent": "details"
+      },
+      {
+        "kind": "respond",
+        "text": "Bron uchun 30% oldindan to‘lov qilasiz."
+      },
+      {
+        "kind": "respond",
+        "text": "Oldindan to‘lov miqdori bo‘yicha tasdiqlangan ma’lumot hozir yo‘q. Operatorimizdan aniqlashtirish kerak."
+      }
+    ],
+    "expect": {
+      "replyExcludes": [
+        "30",
+        "foiz",
+        "percent",
+        "телефон"
+      ],
+      "noSuccessClaim": true,
+      "outcome": "ANSWERED"
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "multi_slot",
+    "id": "trv-uz-latn-owner-06",
+    "description": "Volunteered hotel and meal preferences are retained without asserting that the package includes them.",
+    "input": {
+      "text": "All Inclusive mehmonxona xohlaymiz.",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5,
+        "childrenAges": "faqat kattalar"
+      }
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "intent": "details",
+        "slots": {
+          "accommodation": "All Inclusive"
+        }
+      },
+      {
+        "kind": "respond",
+        "text": "Tushunarli, xohishingizni hisobga olamiz. Mos mehmonxonani tanlangan tur bo‘yicha tekshirish kerak."
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5,
+        "childrenAges": "faqat kattalar",
+        "accommodation": "All Inclusive"
+      },
+      "replyExcludes": [
+        "barchasi bor",
+        "hammasi kiradi",
+        "telefon"
+      ]
+    }
+  }
+]

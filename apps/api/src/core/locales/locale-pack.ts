@@ -277,6 +277,10 @@ export interface LocalePack {
    * sentence containing "stop" is not an opt-out.
    */
   readonly optOutPhrases: readonly string[];
+  /** Phrases indicating the customer declines sharing a phone number or prefers continuing in this chat. */
+  readonly phoneDeclinePhrases?: readonly string[];
+  /** Stems showing a reply already asks for phone/contact details, avoiding duplicate requests. */
+  readonly phoneAskStems?: readonly string[];
 }
 
 export class LocaleRegistry {

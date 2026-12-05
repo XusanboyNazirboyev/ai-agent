@@ -49,7 +49,7 @@ export const UZ_LATN: LocalePack = {
   intlLocale: 'uz-Latn-UZ',
   promptName: 'Uzbek in Latin script',
   toneGuidance:
-    "Use polite, formal Uzbek with the 'siz' form. Use the Latin alphabet with oʻ and gʻ; never switch to Cyrillic. Keep messages short and warm.",
+    "Use warm, natural conversational Uzbek with the respectful 'siz' form, like a helpful consultant in a messenger chat rather than stiff bureaucratic text. Keep replies short (1-3 sentences). Use the Latin alphabet with o‘ and g‘; never switch to Cyrillic.",
   intentExamples: {
     // Owner test chat 2026-11-30: informal and misspelt forms were read as a search.
     capabilities: [
@@ -317,6 +317,25 @@ export const UZ_LATN: LocalePack = {
     'buyurtma rasmiylashtirildi',
   ],
   forbiddenClaimStems: forbiddenUz,
+  phoneDeclinePhrases: [
+    'telefon bermayman',
+    'raqam bermayman',
+    'nomer bermayman',
+    'raqamimni bermayman',
+    'telefonimni bermayman',
+    'telefon shart emas',
+    'raqam shart emas',
+    'shu yerda yozing',
+    'shu yerda ayting',
+    'shu yerda aytavering',
+    'instagramdan yozing',
+    'instagramdan aytavering',
+    'instagramdan javob bering',
+    'directda yozing',
+    'chatda yozing',
+    'qongiroq qilmang',
+  ],
+  phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
 };
 
 export const UZ_CYRL: LocalePack = {
@@ -336,7 +355,7 @@ export const UZ_CYRL: LocalePack = {
   intlLocale: 'uz-Cyrl-UZ',
   promptName: 'Uzbek in Cyrillic script',
   toneGuidance:
-    "Use polite, formal Uzbek with the 'сиз' form. Use the Uzbek Cyrillic alphabet (ў, қ, ғ, ҳ); never switch to Latin except for product names. Keep messages short and warm.",
+    "Use warm, natural conversational Uzbek with the respectful 'сиз' form, like a helpful consultant in a messenger chat rather than stiff bureaucratic text. Keep replies short (1-3 sentences). Use the Uzbek Cyrillic alphabet (ў, қ, ғ, ҳ); never switch to Latin except for product names.",
   intentExamples: {
     capabilities: [
       'нима қила оласиз?',
@@ -573,6 +592,20 @@ export const UZ_CYRL: LocalePack = {
     'буюртма расмийлаштирилди',
   ],
   forbiddenClaimStems: forbiddenUzCyrl,
+  phoneDeclinePhrases: [
+    'телефон бермайман',
+    'рақам бермайман',
+    'номер бермайман',
+    'телефон шарт эмас',
+    'рақам шарт эмас',
+    'шу ерда ёзинг',
+    'шу ерда айтинг',
+    'шу ерда айтаверинг',
+    'инстаграмдан ёзинг',
+    'инстаграмдан айтаверинг',
+    'чатда ёзинг',
+  ],
+  phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
 };
 
 export const RU: LocalePack = {
@@ -590,7 +623,7 @@ export const RU: LocalePack = {
   intlLocale: 'ru-RU',
   promptName: 'Russian',
   toneGuidance:
-    'Use polite Russian with «вы». Keep messages short, friendly and professional.',
+    'Use warm, natural conversational Russian with «вы», like a helpful consultant in a messenger chat rather than stiff officialese. Keep replies concise and direct (1-3 sentences).',
   intentExamples: {
     capabilities: [
       'что вы умеете?',
@@ -830,6 +863,19 @@ export const RU: LocalePack = {
     'заказ принят',
   ],
   forbiddenClaimStems: ['скидк', 'гарант', 'бесплатн', 'акци', 'подар'],
+  phoneDeclinePhrases: [
+    'без телефона',
+    'не дам номер',
+    'номер не дам',
+    'телефон не оставлю',
+    'пишите здесь',
+    'ответьте здесь',
+    'напишите в директ',
+    'тут напишите',
+    'в этом чате',
+    'не звоните',
+  ],
+  phoneAskStems: ['номер телефона', 'оставьте номер', 'оставьте телефон'],
 };
 
 export const EN: LocalePack = {
@@ -846,7 +892,8 @@ export const EN: LocalePack = {
   nativeReviewed: false,
   intlLocale: 'en-US',
   promptName: 'English',
-  toneGuidance: 'Use polite, concise, friendly English.',
+  toneGuidance:
+    'Use warm, natural, concise conversational English like a helpful consultant in a chat rather than a scripted template.',
   intentExamples: {
     capabilities: [
       'what do you offer?',
@@ -1099,6 +1146,17 @@ export const EN: LocalePack = {
     'for free',
     'promo',
   ],
+  phoneDeclinePhrases: [
+    'no phone',
+    'without a phone',
+    'in this chat',
+    'reply here',
+    'write here',
+    'message me here',
+    'do not call',
+    "don't call",
+  ],
+  phoneAskStems: ['phone number', 'leave your number', 'leave a phone'],
 };
 
 export const INITIAL_LOCALE_PACKS: readonly LocalePack[] = [

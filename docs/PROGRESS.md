@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-05 (feat/agents-wip-2026-11-28)
+
+- **Consultant voice, conversation flow and all 13 packs ([ADR 073](adr/073-human-like-conversation.md)):** added shared `CONVERSATION_RULES` (`apps/api/src/packs/conversation-rules.ts`) and consultant voice / verified price-basis & terms guidance across `travel`, `education`, `general` and all 10 sales packs (`salesPack`); added optional `travelPeriod`, `childrenAges` and `accommodation` slots on travel (`partySize` & `childrenAges` only for quotes); updated `toneGuidance` in all 4 locales (`uz-Latn`, `uz-Cyrl`, `ru`, `en`) from stiff official phrasing to natural messenger-consultant tone; improved `conversationalSystemPrompt` and `responseUserMessage`; updated `agent-turn.ts` to skip appending `phoneRequest` when a slot question is pending (`!askedNow(checked.rendered).askedSlot`), when the reply already asks for contact details (`phoneAskStems`), or when the customer declined sharing a phone / asked to continue in chat (`phoneDeclinePhrases`); fixed `uz-Latn.json` `testChat.handover` typo. Scripted checks only (not live-LLM verified).
+
 ## 2026-12-04
 
 - **CRM qualification and contact handover (ADR 102 amendment).** The software pack greets first, asks about the current system and staff count in order, then explains the CRM follow-up and requests a phone or Telegram username. Completion requires contact evidence. A direct follow-up about why contact is needed gets a localized explanation. Added software and travel regression coverage and updated the software simulation scripts.

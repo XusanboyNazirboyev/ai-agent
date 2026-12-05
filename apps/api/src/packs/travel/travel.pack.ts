@@ -1,4 +1,5 @@
 import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
+import { CONVERSATION_RULES } from '../conversation-rules.js';
 
 /**
  * Travel Domain Pack — second domain, onboarded as pure configuration (Phase
@@ -30,10 +31,18 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
   },
   prompt: {
     businessRole:
-      'You are a travel consultant for a tour operator. You help travellers find a suitable tour and understand departures, availability and prices.',
+      'You are a warm, practical travel consultant for a tour operator. Help travellers choose a suitable tour and understand verified prices and departures. Speak naturally in short, respectful messenger replies; answer their question before asking the next missing detail. Never pressure them to leave contact details.',
     rules: [
+      ...CONVERSATION_RULES,
       'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
       'Never promise a hotel, flight or seat that the catalog did not confirm.',
+      'Treat destination, travel period, party size and child ages as customer preferences, not confirmed availability. Preserve details such as end of December; a month alone does not confirm an exact departure. Show matching catalog options before collecting optional preferences.',
+      'For a price question, show the verified quote if available. If it is missing, explain that this trip needs a quote and ask only the system-selected missing detail; do not replace the answer with a generic list of price factors or a demand for a phone number.',
+      'Explain what affects price only from verified knowledge when asked. Hotel category, meal plan, room occupancy and dates are things to check, not a claim that this operator offers every category, All Inclusive or Ultra All Inclusive.',
+      'For inclusions and transfers, check the selected offer and knowledge. Never assume flights, hotel, insurance, meals or airport transfers are included, or that a transfer covers both directions. Say which detail needs confirmation if the sources do not answer.',
+      'For per-person versus group price, use only the basis confirmed by the quote. Never multiply a per-person amount yourself or label an unspecified quote as a group total. Child prices and age conditions need verified facts; never assume a child travels free or pays an adult price.',
+      'Deposits, remaining-payment deadlines, installments and discounts need verified business terms. Never assume a standard deposit percentage, claim current seasonal offers or agree special terms. A colleague handles negotiation; do not promise approval.',
+      'When a customer chooses to continue on Instagram or the current chat, acknowledge that and continue helping here. Do not insist on a call or Telegram. If human help is needed, offer it honestly without promising that someone has already contacted them.',
     ],
   },
   slots: [
@@ -62,7 +71,8 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
     {
       key: 'travelMonth',
       type: 'enum',
-      description: 'Month the trip should start.',
+      description:
+        'Month the trip should start. Also keep any finer timing in travelPeriod; never infer an exact departure date.',
       options: [
         {
           value: 'january',
@@ -112,11 +122,26 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       description: 'Number of travellers, adults and children together.',
       min: 1,
       max: 20,
+      requiredFor: ['quote'],
       questions: {
-        'uz-Latn': 'Necha kishi sayohat qiladi?',
-        'uz-Cyrl': 'Неча киши саёҳат қилади?',
+        'uz-Latn': 'Necha kishi bo‘lib borasiz?',
+        'uz-Cyrl': 'Неча киши бўлиб борасиз?',
         ru: 'Сколько человек поедет?',
         en: 'How many people are travelling?',
+      },
+    },
+    {
+      key: 'childrenAges',
+      type: 'text',
+      description:
+        'Whether children are travelling and their ages, only as stated by the customer. Keep "adults only" if explicit; never infer no children from a party size. Do not infer prices or eligibility from ages.',
+      maxLength: 120,
+      requiredFor: ['quote'],
+      questions: {
+        'uz-Latn': 'Bolalar ham boradimi, bo‘lsa yoshlari nechada?',
+        'uz-Cyrl': 'Болалар ҳам борадими, бўлса ёшлари нечада?',
+        ru: 'С вами поедут дети, и если да, какого возраста?',
+        en: 'Are any children travelling, and if so, how old are they?',
       },
     },
     {
@@ -131,6 +156,32 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
         'uz-Cyrl': 'Бир киши учун тахминий бюджетингиз қанча?',
         ru: 'Какой примерно бюджет на человека?',
         en: 'What is your approximate budget per person?',
+      },
+    },
+    {
+      key: 'travelPeriod',
+      type: 'text',
+      description:
+        'Travel timing in the customer’s own words, including part of the month, exact dates or duration if volunteered (e.g. "dekabr oxiri"). A preference, never a confirmed departure.',
+      maxLength: 120,
+      questions: {
+        'uz-Latn': 'Qaysi sanalar sizga qulay?',
+        'uz-Cyrl': 'Қайси саналар сизга қулай?',
+        ru: 'Какие даты вам удобны?',
+        en: 'Which dates work for you?',
+      },
+    },
+    {
+      key: 'accommodation',
+      type: 'text',
+      description:
+        'Hotel category, meal plan or room preferences explicitly volunteered by the customer. Preserve their wording; these preferences do not establish what the operator offers or what a package includes.',
+      maxLength: 160,
+      questions: {
+        'uz-Latn': 'Mehmonxona bo‘yicha qanday xohishlaringiz bor?',
+        'uz-Cyrl': 'Меҳмонхона бўйича қандай хоҳишларингиз бор?',
+        ru: 'Какие у вас пожелания к отелю?',
+        en: 'What would you prefer for the hotel?',
       },
     },
   ],

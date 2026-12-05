@@ -765,3 +765,142 @@ describe('agent turn: offers whose start date has passed', () => {
     expect(offers).toContain(WEEKDAY);
   });
 });
+
+describe('agent turn: phone request etiquette', () => {
+  it.each([
+    'Telefon bermayman, shu yerda narxini ayting.',
+    'Instagramdan aytavering, iltimos.',
+    'Не дам номер, пишите здесь.',
+    'No phone, reply here in this chat please.',
+  ])(
+    'does not append phoneRequest when customer prefers this chat (%s)',
+    async (text) => {
+      const provider = script(
+        extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+        {
+          kind: 'tools',
+          toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+        },
+        {
+          kind: 'tools',
+          toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+        },
+        { kind: 'tools', text: '{{F1}}: {{F10}}.' },
+      );
+      const { result } = await runTurn({
+        provider,
+        text,
+        input: {
+          conversationLocale: 'uz-Latn',
+          contact: { hasPhone: false, phoneRequested: false },
+        },
+      });
+      expect(result.outcome).toBe('ANSWERED');
+      expect(result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+      expect(result.phoneRequested).toBeUndefined();
+    },
+  );
+
+  it('respects an earlier phone decline across later turns', async () => {
+    const provider = script(
+      extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+      },
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+      },
+      { kind: 'tools', text: '{{F1}}: {{F10}}.' },
+    );
+    const { result } = await runTurn({
+      provider,
+      text: 'Narxi qancha?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        history: [
+          {
+            role: 'customer',
+            text: 'Telefon bermayman, shu yerda aytavering.',
+          },
+          { role: 'agent', text: 'Albatta, shu yerda yordam beraman.' },
+        ],
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+    expect(result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+    expect(result.phoneRequested).toBeUndefined();
+  });
+
+  it('does not append phoneRequest on top of a pending slot question or duplicate a phone ask', async () => {
+    const withSlotQuestion = script(
+      extraction({ subject: 'IELTS' }, 'search'),
+      {
+        kind: 'tools',
+        text: '{{F1}} kursi bor. Darslarni onlayn yoki markazda o‘qishni xohlaysizmi?',
+      },
+    );
+    const first = await runTurn({
+      provider: withSlotQuestion,
+      text: 'IELTS bormi?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+    expect(first.result.askedSlot).toBe('format');
+    expect(first.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+    expect(first.result.phoneRequested).toBeUndefined();
+
+    const alreadyAskedPhone = script(
+      extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+      },
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+      },
+      {
+        kind: 'tools',
+        text: '{{F1}} narxi {{F10}}. Bog‘lanishimiz uchun telefon raqamingizni qoldirasizmi?',
+      },
+    );
+    const second = await runTurn({
+      provider: alreadyAskedPhone,
+      text: 'Oflayn IELTS narxi qancha?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+    expect(second.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+  });
+
+  it('appends phoneRequest once after delivering a quote with no pending question', async () => {
+    const provider = script(
+      extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+      },
+      {
+        kind: 'tools',
+        toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+      },
+      { kind: 'tools', text: '{{F1}} narxi {{F10}}.' },
+    );
+    const { result } = await runTurn({
+      provider,
+      text: 'Oflayn IELTS narxi qancha?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+    expect(result.reply).toContain(UZ_LATN.templates.phoneRequest);
+    expect(result.phoneRequested).toBe(true);
+  });
+});

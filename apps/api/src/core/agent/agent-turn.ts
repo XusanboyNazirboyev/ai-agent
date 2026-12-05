@@ -2048,20 +2048,28 @@ export async function runAgentTurn(
       },
     });
   }
-  // One polite request for a phone number, after value was delivered and
-  // never twice: a fixed template without numbers or promises.
+  // One polite request for a phone number, after value was delivered, no
+  // other question is still pending in this reply, and the customer has not
+  // declined sharing a phone or asked to continue in this chat.
   // A pack that collects request details asks for the phone itself, after
   // the details (collectDetailsThenHandover), and code always asks the next
   // detail when the model's reply did not.
   const collectsDetails = pack.slots.some((slot) =>
     slot.requiredFor.includes('handover'),
   );
+  const replyAsksForPhone = replyAlreadyAsksForPhone(
+    checked.rendered,
+    locales.all(),
+  );
   const askPhone =
     !collectsDetails &&
     input.contact !== undefined &&
     !input.contact.hasPhone &&
     !input.contact.phoneRequested &&
-    (checked.references?.length ?? 0) > 0;
+    (checked.references?.length ?? 0) > 0 &&
+    !/[?？؟]/u.test(checked.rendered) &&
+    !replyAsksForPhone &&
+    !customerDeclinedPhone(input.customerText, input.history, locales.all());
   const reply =
     collectsDetails &&
     !schedulingTurn &&
@@ -2075,7 +2083,7 @@ export async function runAgentTurn(
     {
       shownFactIds: [...(checked.references ?? [])],
       ...(schedulingTurn ? { askedSlot: SCHEDULING_MARK } : askedNow(reply)),
-      ...(askPhone ? { phoneRequested: true } : {}),
+      ...(askPhone || replyAsksForPhone ? { phoneRequested: true } : {}),
       regenerated,
       ...(firstViolations.length > 0
         ? {
@@ -2098,6 +2106,37 @@ function localDateIn(instant: Date, timeZone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).format(instant);
+}
+
+/** True when the customer declined sharing a phone number or asked to continue in chat. */
+function customerDeclinedPhone(
+  latest: string,
+  history: readonly HistoryEntry[],
+  packs: readonly LocalePack[],
+): boolean {
+  const phrases = packs.flatMap((pack) => pack.phoneDeclinePhrases ?? []);
+  if (phrases.length === 0) return false;
+  const texts = [
+    latest,
+    ...history.filter((entry) => entry.role === 'customer').map((e) => e.text),
+  ].map((text) => normalizeForMatching(text));
+  return phrases.some((phrase) => {
+    const key = normalizeForMatching(phrase);
+    return texts.some((text) => text.includes(key));
+  });
+}
+
+/** True when a rendered reply already asks for phone or contact details. */
+function replyAlreadyAsksForPhone(
+  reply: string,
+  packs: readonly LocalePack[],
+): boolean {
+  const normalized = normalizeForMatching(reply);
+  return packs.some((pack) =>
+    (pack.phoneAskStems ?? []).some((stem) =>
+      normalized.includes(normalizeForMatching(stem)),
+    ),
+  );
 }
 
 /** Bounded tool loop: every round and call is checked against the budget. */
