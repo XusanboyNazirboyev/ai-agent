@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (feat/sim-deepseek-customer)
+
+- **DeepSeek as the simulated customer (owner 2026-12-07: simulation only, synthetic data).** `SIM_CUSTOMER=llm SIM_CUSTOMER_PROVIDER=deepseek` runs the customer on `deepseek-flash` (no thinking) while the agent keeps its own provider; the report label names the customer model and prices its tokens at DeepSeek's peak rates (facts from api-docs.deepseek.com, read 2026-12-07). The app never calls DeepSeek. Verified: typecheck, lint, simulation unit tests; a 2-unit live run reached DeepSeek and got HTTP 402 `insufficient_balance_error`, so a full run waits for the owner to top up the DeepSeek account.
+
 ## 2026-12-07 (feat/human-contact)
 
 - **Contact asks and repeats ([ADR 073](adr/073-human-like-conversation.md) amendment):** waiting-for-contact replies answer the customer's message (no canned loop); one shared contact-ask rule (after value, varied `phoneRequestVariants`, never twice in a row, never after a decline); repeat guard regenerates a draft equal to the last two agent messages. Unit suite, lint, format, typecheck and `action-eval` integration run locally; not pushed.

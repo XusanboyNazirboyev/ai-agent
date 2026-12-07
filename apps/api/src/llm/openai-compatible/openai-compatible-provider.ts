@@ -68,8 +68,8 @@ export interface OpenAiCompatibleOptions {
    */
   readonly capabilityOf?: (model: string) => CapabilityView;
   readonly maxTokensParam: MaxTokensParam;
-  /** Sent as `reasoning_effort` when set (e.g. Gemini's thinking level). */
-  readonly reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high';
+  /** Sent as `reasoning_effort` when set (e.g. Gemini's thinking level; DeepSeek `none` = no thinking). */
+  readonly reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high';
   /**
    * Overrides `reasoningEffort` for one tier (LLM_FAST_REASONING_EFFORT:
    * extraction only). Unset tiers keep `reasoningEffort`.

@@ -12,6 +12,8 @@
  * - SIM_MODEL_FAST / SIM_MODEL_STRONG (default: preset defaults), SIM_PRICING_VERSION
  * - SIM_REASONING_EFFORT (default LLM_REASONING_EFFORT; gemini: low, as on staging)
  * - SIM_CUSTOMER: scripted (default) | llm;  SIM_K (default 1)
+ * - SIM_CUSTOMER_PROVIDER=deepseek (with SIM_CUSTOMER=llm): the customer runs on DeepSeek
+ *   (DEEPSEEK_API_KEY, SIM_CUSTOMER_MODEL default deepseek-flash); synthetic data only
  * - Knowledge-only packs (software) embed with Gemini as the app does (KNOWLEDGE_EMBEDDING_MODEL or
  *   gemini-embedding-2; key from GEMINI_API_KEY, never printed). The hashing test embedder is for
  *   scripted tests only: it finds nothing on paraphrases and would price the whole run as free.
@@ -199,6 +201,47 @@ function estimate(): void {
   );
 }
 
+/**
+ * Optional separate model for the simulated customer (SIM_CUSTOMER_PROVIDER=deepseek).
+ * Simulation only, synthetic data (owner 2026-12-07); the app never calls DeepSeek.
+ * Facts from https://api-docs.deepseek.com/ (quick_start/pricing, guides/json_mode,
+ * guides/thinking_mode), read 2026-12-07: base URL, model `deepseek-flash`,
+ * `json_object` output, `reasoning_effort: none` disables thinking; peak prices
+ * $0.3 input (cache miss) and $1.2 output per 1M tokens (off-peak is half).
+ */
+export const DEEPSEEK_CUSTOMER = {
+  baseUrl: 'https://api.deepseek.com',
+  model: 'deepseek-flash',
+  inputUsdPerMillion: 0.3,
+  outputUsdPerMillion: 1.2,
+} as const;
+
+function buildCustomerProvider():
+  | { provider: LlmProvider; label: string; priced: typeof DEEPSEEK_CUSTOMER }
+  | undefined {
+  const kind = env.SIM_CUSTOMER_PROVIDER;
+  if (!kind) return undefined;
+  if (kind !== 'deepseek')
+    throw new Error('SIM_CUSTOMER_PROVIDER must be deepseek (or unset).');
+  const apiKey = env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_API_KEY is required (never printed).');
+  const model = env.SIM_CUSTOMER_MODEL ?? DEEPSEEK_CUSTOMER.model;
+  return {
+    provider: new OpenAiCompatibleLlmProvider({
+      baseUrl: DEEPSEEK_CUSTOMER.baseUrl,
+      apiKey,
+      models: { FAST: model, STRONG: model },
+      structuredOutput: 'json_object',
+      maxTokensParam: 'max_tokens',
+      reasoningEffort: 'none',
+      requestTimeoutMs: 60_000,
+      maxRetries: 2,
+    }),
+    label: `deepseek ${model}`,
+    priced: DEEPSEEK_CUSTOMER,
+  };
+}
+
 function buildProvider(): {
   provider: LlmProvider;
   label: string;
@@ -338,6 +381,11 @@ async function main(): Promise<void> {
       })
     : undefined;
   const customerKind = env.SIM_CUSTOMER === 'llm' ? 'llm' : 'scripted';
+  const customerModel =
+    customerKind === 'llm' ? buildCustomerProvider() : undefined;
+  const customerLabel = customerModel
+    ? `llm (${customerModel.label})`
+    : customerKind;
   const db = new PrismaClient({
     adapter: createPostgresAdapter({ ...env, POSTGRES_DATABASE: database }),
   });
@@ -346,7 +394,7 @@ async function main(): Promise<void> {
     ...(paid ? {} : { LLM_TURN_BUDGET_USD: '0.02' }),
   });
   process.stdout.write(
-    `Simulation: ${label}, customer ${customerKind}, k=${k}, ${units.length} units, database ${database}. Synthetic data only.\n`,
+    `Simulation: ${label}, customer ${customerLabel}, k=${k}, ${units.length} units, database ${database}. Synthetic data only.\n`,
   );
   const runs: RunResult[] = [];
   const transcripts: string[] = [];
@@ -358,7 +406,11 @@ async function main(): Promise<void> {
       for (let run = 1; run <= k; run += 1) {
         const customer: SimulatedCustomer =
           customerKind === 'llm'
-            ? new LlmCustomer(provider, scenario, language)
+            ? new LlmCustomer(
+                customerModel?.provider ?? provider,
+                scenario,
+                language,
+              )
             : new ScriptedCustomer(scenario, language);
         const result = await runScenario({
           db,
@@ -412,12 +464,25 @@ async function main(): Promise<void> {
     await db.$disconnect();
   }
   const report = buildReport({
-    label: `v1 baseline (${label})`,
+    label: `v1 baseline (${label}${customerModel ? `; customer ${customerModel.label}` : ''})`,
     agentModel: label,
     customer: customerKind,
     runsPerScenario: k,
     runs,
-    simulatorCostUsd: 0,
+    // The agent's own provider prices its customer calls in its usage; a
+    // separate customer model is priced here (peak rates: an upper bound).
+    simulatorCostUsd: customerModel
+      ? runs.reduce(
+          (sum, r) =>
+            sum +
+            (r.simulatorUsage.inputTokens *
+              customerModel.priced.inputUsdPerMillion +
+              r.simulatorUsage.outputTokens *
+                customerModel.priced.outputUsdPerMillion) /
+              1_000_000,
+          0,
+        )
+      : 0,
   });
   const dir = resolve(root, 'eval/reports');
   mkdirSync(dir, { recursive: true });
