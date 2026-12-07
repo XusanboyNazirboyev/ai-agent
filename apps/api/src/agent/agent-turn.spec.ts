@@ -770,6 +770,7 @@ describe('agent turn: phone request etiquette', () => {
   it.each([
     { text: 'Telefon bermayman, shu yerda narxini ayting.', locale: UZ_LATN },
     { text: 'Instagramdan aytavering, iltimos.', locale: UZ_LATN },
+    { text: 'yuq bermayman . fikrimdan qaytdim', locale: UZ_LATN },
     { text: 'Qo‘ng‘iroq qilmang, narxini yozing.', locale: UZ_LATN },
     { text: 'Қўнғироқ қилманг, нархини ёзинг.', locale: UZ_CYRL },
     { text: 'Не дам номер, пишите здесь.', locale: RU },

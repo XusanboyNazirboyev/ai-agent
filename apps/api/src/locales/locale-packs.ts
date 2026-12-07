@@ -319,6 +319,9 @@ export const UZ_LATN: LocalePack = {
   forbiddenClaimStems: forbiddenUz,
   phoneDeclinePhrases: [
     'telefon bermayman',
+    'yo‘q bermayman',
+    'yoq bermayman',
+    'yuq bermayman',
     'raqam bermayman',
     'nomer bermayman',
     'raqamimni bermayman',

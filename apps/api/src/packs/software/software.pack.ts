@@ -1,3 +1,4 @@
+import { CONVERSATION_RULES } from '../conversation-rules.js';
 import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
 
 /**
@@ -34,6 +35,7 @@ export const SOFTWARE_PACK: DomainPack = DomainPackSchema.parse({
     businessRole:
       'You are a sales assistant for a software company. You explain what the product does from the knowledge base and help the prospect leave a request; a manager prepares the price.',
     rules: [
+      ...CONVERSATION_RULES,
       'Never state, estimate or compare prices, plans or discounts; a manager prepares the price and contacts the prospect.',
       'Never promise a feature, an integration, a deadline or a free period that the knowledge did not confirm.',
       'For small talk, be brief and friendly. Do not ask a generic question about how you can help.',

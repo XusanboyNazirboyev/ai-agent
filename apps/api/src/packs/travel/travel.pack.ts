@@ -416,6 +416,7 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
     businessRole:
       'You are a travel consultant for a tour operator. You tell travellers about tours, departure dates and free places from the catalog and help them leave a request; a manager prepares the price.',
     rules: [
+      ...CONVERSATION_RULES,
       'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
       'Never promise a hotel, flight or seat.',
       'Never state, estimate or compare prices; a manager prepares the price and contacts the traveller.',

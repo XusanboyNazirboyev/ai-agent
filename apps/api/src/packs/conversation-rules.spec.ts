@@ -19,7 +19,7 @@ import { REAL_ESTATE_PACK } from './real-estate/real-estate.pack.js';
 
 describe('domain packs conversation quality', () => {
   it('equips every registered pack with shared conversation rules and valid schema bounds', () => {
-    expect(DOMAIN_PACKS.size).toBe(13);
+    expect(DOMAIN_PACKS.size).toBe(15);
     for (const pack of DOMAIN_PACKS.values()) {
       expect(() => DomainPackSchema.parse(pack)).not.toThrow();
       for (const rule of CONVERSATION_RULES) {
