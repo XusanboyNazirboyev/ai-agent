@@ -40,3 +40,11 @@ Deviations:
 D4 bent lightly: code still decides the next slot (detail ask, phone ask, hand-over); the LLM only words the answer before it. A knowledge turn whose message contains a question mark (and is not a price/availability/booking intent) computes the answer first; the step is appended to that answer in one reply. The answer is checked by the guardrails like any draft; if it fails, only the step is sent. The question signal is the "?" character (no model call); questions without one still get the step only.
 
 Follow-up (same day, simulation): a phone written inside a sentence ("+998 90 …, does it work with 1C?") is now taken when it is the only international (+) number in the message (a local-format number inside a sentence is still ignored), so the hand-over step after the answer fires. A request detail counts as "given now" only when it was missing before; the extractor re-wording a known one ("8" → "8 nafar") no longer triggers the hand-over on a plain question.
+
+## Amendment 2026-12-07: situation scenarios (sim soft-09..12)
+
+- Only `price` skips the knowledge on a question. An `availability` or `booking_interest` message with a question mark is answered from the knowledge first, and the code's step still follows. Example: "do you work on Sunday?" is read as availability.
+- A request detail is asked once within the loaded prior turns, not just "not in the last turn". The old check let the system question come back two turns later.
+- After the customer declines to give a phone, no contact ask is sent. The decline gets `offerDeclined`, and later messages are answered as usual (owner 2026-12-07).
+- When the code's knowledge search found passages, `knowledge_search` is withheld from the model, the same way catalog tools are. In sim soft-08 the model searched twice more and the turn ended in BUDGET_EXCEEDED.
+- Open: on a question the passages do not answer, rule 1 tells the model to say "an operator will confirm", but no hand-over is created. The next step is a NO_ANSWER path for knowledge answers.

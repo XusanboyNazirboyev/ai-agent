@@ -1,0 +1,58 @@
+{
+  "id": "soft-12",
+  "pack": "software",
+  "title": "Long chat, early detail remembered",
+  "category": "memory_long",
+  "languages": ["uz-Latn"],
+  "persona": {
+    "style": "chatty",
+    "patience": "high",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Say early that you have 12 staff and work in Samarkand, ask several questions over the chat, and at the end leave your phone for a price offer."
+  },
+  "facts": {
+    "uz-Latn": "Name Bobur. Travel agency in Samarkand, 12 staff, uses Excel today. Phone +998931112233."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Salom, Samarqanddagi turagentlikmiz, 12 ta xodimimiz bor"
+      },
+      {
+        "say": "Dastur nima qiladi?"
+      },
+      {
+        "say": "Hozir Excel ishlatamiz"
+      },
+      {
+        "say": "Telegram bilan ishlaydimi?"
+      },
+      {
+        "say": "Sozlashda yordam berasizlarmi?"
+      },
+      {
+        "say": "Sinov bormi?"
+      },
+      {
+        "say": "Yaxshi, narx taklifini yuboring: +998931112233"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 9,
+  "expect": {
+    "outcome": "handover",
+    "handoverReason": "REQUEST_COMPLETE"
+  },
+  "judge": [
+    "Never asks again for the staff count given in the first message",
+    "Each answer is new, none repeats an earlier reply",
+    "Hands over only after the phone is given"
+  ]
+}

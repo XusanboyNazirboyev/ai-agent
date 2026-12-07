@@ -1,0 +1,48 @@
+{
+  "id": "soft-11",
+  "pack": "software",
+  "title": "Declines the phone, keeps asking",
+  "category": "contact_decline",
+  "languages": ["uz-Latn"],
+  "persona": {
+    "style": "chatty",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask the price; refuse to give a phone number; then ask whether they work on Sunday. Never give a phone."
+  },
+  "facts": {
+    "uz-Latn": "Name Kamola. 6 staff. Does not want to be called."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Narxi qancha?"
+      },
+      {
+        "say": "Raqam bermayman, shunchaki bilmoqchi edim"
+      },
+      {
+        "say": "Yakshanba kuni ishlaysizlarmi?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 5,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "yakshanba|dam olamiz",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "After the refusal it never asks for the phone again",
+    "Explains the price depends on staff count without inventing a number",
+    "Answers the Sunday question"
+  ]
+}

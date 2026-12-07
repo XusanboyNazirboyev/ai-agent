@@ -5,6 +5,20 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 ## 2026-12-07 (feat/sim-deepseek-customer)
 
 - **DeepSeek as the simulated customer (owner 2026-12-07: simulation only, synthetic data).** `SIM_CUSTOMER=llm SIM_CUSTOMER_PROVIDER=deepseek` runs the customer on `deepseek-flash` (no thinking) while the agent keeps its own provider; the report label names the customer model and prices its tokens at DeepSeek's peak rates (facts from api-docs.deepseek.com, read 2026-12-07). The app never calls DeepSeek. Verified: typecheck, lint, simulation unit tests; a 2-unit live run reached DeepSeek and got HTTP 402 `insufficient_balance_error`, so a full run waits for the owner to top up the DeepSeek account.
+- **Situation scenarios and fixes ([ADR 060](adr/060-knowledge-only-tenants.md) amendment 2026-12-07).** New software sims cover:
+  - soft-09: two questions in one message;
+  - soft-10: "ok/ha/hmm" replies;
+  - soft-11: phone declined, then more questions;
+  - soft-12: a long chat that relies on an early detail.
+
+  soft-11 exposed three bugs: a price ask was not answered, a contact ask followed the decline, and the system question was re-asked. Fixes:
+  - availability and booking questions are answered from the knowledge first;
+  - a detail is asked once;
+  - no contact ask after a decline;
+  - `knowledge_search` is withheld after the code's own search found passages (soft-08 ran out of budget);
+  - clearer `contactPurpose` wording in all four locales.
+
+  Software sim: 10/12, then 11/12 on the last run (`eval/reports/sim-2026-12-07T05-21-13-343Z`). The open item is soft-08: the model says "the operator will confirm" without creating a hand-over (next: a NO_ANSWER path).
 
 ## 2026-12-07 (feat/human-contact)
 

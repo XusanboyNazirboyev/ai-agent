@@ -430,8 +430,8 @@ describe('software (knowledge-only) simulation world', () => {
     shownItems: [],
   });
 
-  it('loads eight uz-Latn scenarios for the software pack', () => {
-    expect(soft).toHaveLength(8);
+  it('loads twelve uz-Latn scenarios for the software pack', () => {
+    expect(soft).toHaveLength(12);
     for (const s of soft) expect(s.languages).toEqual(['uz-Latn']);
     expect(soft.find((s) => s.id === 'soft-02')?.expect.kbAnswer).toContain(
       '7 kun',

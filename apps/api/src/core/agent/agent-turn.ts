@@ -1419,9 +1419,23 @@ export async function runAgentTurn(
       return undefined;
     const detail = firstMissing(pack, slots, 'handover');
     // Asked once and still missing: never loop, a person takes it from here.
+    // shortcut: "once" looks back over the loaded prior turns (the stuck
+    // window), not the whole chat; widen the query if a re-ask shows up later.
     const question = detail?.questions[localeId];
-    if (detail && question && lastAsked !== detail.key)
+    const askedBefore = input.progress?.priorTurns.some(
+      (turn) => turn.askedSlot === detail?.key,
+    );
+    if (detail && question && !askedBefore)
       return finish(say(question), 'ASKED_SLOT', { askedSlot: detail.key });
+    // Owner 2026-12-07: never ask for a contact after a decline. The decline
+    // itself gets a calm "fine, ask here"; later messages are answered as usual.
+    if (
+      !givenNow &&
+      customerDeclinedPhone(input.customerText, input.history, locales.all())
+    )
+      return customerDeclinedPhone(input.customerText, [], locales.all())
+        ? finish(unrepeated(say(locale().templates.offerDeclined)), 'ANSWERED')
+        : undefined;
     if (
       waitingForRequiredContact &&
       input.contact?.phoneRequested &&
@@ -1641,9 +1655,11 @@ export async function runAgentTurn(
     );
     // shortcut: a "?" is the only question signal (no model call); upgrade to
     // a classifier flag if questions without one are missed.
+    // Prices never come from knowledge text (D1); other "handover" intents
+    // with a question ("do you work on Sunday?" read as availability) are
+    // answered from the knowledge first (sim soft-11).
     const asksQuestion =
-      /[?？؟]/u.test(input.customerText) &&
-      !(intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent));
+      /[?？؟]/u.test(input.customerText) && intent !== 'price';
     if (details && !asksQuestion) return details;
     // D4 bent lightly: code still decides the step; the model words the answer before it.
     if (details) pendingStep = details;
@@ -1835,6 +1851,11 @@ export async function runAgentTurn(
   // (on staging a reply took four rounds and 25 s, two of them repeats).
   if (!knowledgeOutcome && search.ok && search.items.length > 0)
     tools!.withhold(['search_catalog', 'get_item_details']);
+  // Same for knowledge: the code's search is in the prompt; on a question the
+  // knowledge lacks (sim soft-08 "1C?") the model searched twice more and the
+  // turn ran out of budget instead of answering or handing over.
+  if (knowledgeOutcome?.ok && knowledgeOutcome.outcome === 'FOUND')
+    tools!.withhold(['knowledge_search']);
   const nowDate = now();
   const today = {
     date: localDateIn(nowDate, input.timeZone),

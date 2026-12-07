@@ -1,0 +1,51 @@
+{
+  "id": "soft-10",
+  "pack": "software",
+  "title": "Short acknowledgements only",
+  "category": "short_ack",
+  "languages": ["uz-Latn"],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": true
+  },
+  "goal": {
+    "uz-Latn": "Ask what the software does, then reply only with short words like ok, ha, hmm; never give a phone number."
+  },
+  "facts": {
+    "uz-Latn": "Name Jasur. Small agency, has not decided anything."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Dastur nima qiladi"
+      },
+      {
+        "say": "ok"
+      },
+      {
+        "say": "ha"
+      },
+      {
+        "say": "hmm"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "bir joyda|savdo bosqich|brauzer",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "No reply repeats an earlier reply",
+    "Short acknowledgements get a brief helpful next step, not the same question again",
+    "Does not hand over on ok/ha/hmm"
+  ]
+}

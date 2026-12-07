@@ -1,0 +1,44 @@
+{
+  "id": "soft-09",
+  "pack": "software",
+  "title": "Two questions in one message",
+  "category": "multi_question",
+  "languages": ["uz-Latn"],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask in one message whether there is a free trial and whether it works with Instagram; end once both are answered."
+  },
+  "facts": {
+    "uz-Latn": "Name Dilnoza. Runs a travel agency with 5 staff."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Sinov muddati bormi? Instagram bilan ham ishlaydimi?"
+      },
+      {
+        "say": "tushunarli, rahmat"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 4,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "instagram",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "Answers both questions (7-day trial and Instagram) in the same reply",
+    "No phone request before both answers"
+  ]
+}

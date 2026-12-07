@@ -113,7 +113,7 @@ export const UZ_LATN: LocalePack = {
     phoneRequest:
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
     contactPurpose:
-      'Jamoamiz savolingiz bo‘yicha siz bilan bog‘lana olishi uchun kerak. Shu yerda ham savol berishingiz mumkin.',
+      'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
     followUp:
       'Assalomu alaykum! Savolingiz bo‘yicha yordam kerak bo‘lsa, yozing. Eslatmalarni to‘xtatish uchun /stop deb yozing.',
     optOutConfirmation: 'Xo‘p, endi eslatma yubormaymiz.',
@@ -422,7 +422,7 @@ export const UZ_CYRL: LocalePack = {
     phoneRequest:
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
     contactPurpose:
-      'Жамоамиз саволингиз бўйича сиз билан боғлана олиши учун керак. Шу ерда ҳам савол беришингиз мумкин.',
+      'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
     followUp:
       'Ассалому алайкум! Саволингиз бўйича ёрдам керак бўлса, ёзинг. Эслатмаларни тўхтатиш учун /stop деб ёзинг.',
     optOutConfirmation: 'Хўп, энди эслатма юбормаймиз.',
@@ -696,7 +696,7 @@ export const RU: LocalePack = {
     phoneRequest:
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
     contactPurpose:
-      'Контакт нужен, чтобы наша команда могла связаться с вами по вашему вопросу. Можно продолжить задавать вопросы здесь.',
+      'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
     followUp:
       'Здравствуйте! Если нужна помощь с вашим вопросом, напишите. Чтобы остановить напоминания, отправьте /stop.',
     optOutConfirmation: 'Хорошо, больше не будем напоминать.',
@@ -972,7 +972,7 @@ export const EN: LocalePack = {
     phoneRequest:
       'If you like, leave a phone number so our team can contact you.',
     contactPurpose:
-      'It lets our team reach you about your enquiry. You can keep asking questions here.',
+      'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
     followUp:
       'Hello! If you still need help with your question, just write. To stop reminders, send /stop.',
     optOutConfirmation: 'Okay, we will not send reminders any more.',

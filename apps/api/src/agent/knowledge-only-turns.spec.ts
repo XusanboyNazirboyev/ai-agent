@@ -78,7 +78,8 @@ describe('knowledge turn (ADR 060)', () => {
     });
   });
 
-  it('offers the model knowledge_search only', async () => {
+  // The code's search is in the prompt; a second search only cost budget (sim soft-08).
+  it('offers the model no tool once the code’s knowledge search found passages', async () => {
     const provider = new ScriptedLlmProvider([
       extraction({}, 'details'),
       { kind: 'tools', text: '{{F1}}' },
@@ -91,21 +92,34 @@ describe('knowledge turn (ADR 060)', () => {
       connector: null,
       knowledge: found(),
     });
-    expect(new Set(toolNames(provider))).toEqual(new Set(['knowledge_search']));
+    expect(toolNames(provider)).toEqual([]);
   });
 
-  it.each(['price', 'availability', 'booking_interest'])(
-    'hands over NO_DATA for a %s question without searching',
+  it('hands over NO_DATA for a price question without searching', async () => {
+    const knowledge = found();
+    const { result } = await ask(
+      'How much is it?',
+      [extraction({}, 'price')],
+      knowledge,
+    );
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).toBe('NO_DATA');
+    expect(knowledge.queries).toEqual([]);
+  });
+
+  // sim soft-11: "do you work on Sunday?" was read as availability and never
+  // looked up; the knowledge answers first, the hand-over still follows.
+  it.each(['availability', 'booking_interest'])(
+    'searches the knowledge first for a %s question, then hands over NO_DATA',
     async (intent) => {
       const knowledge = found();
       const { result } = await ask(
-        'How much is it?',
+        'Do you work on Sunday?',
         [extraction({}, intent)],
         knowledge,
       );
-      expect(result.outcome).toBe('HANDOVER');
+      expect(knowledge.queries).not.toEqual([]);
       expect(result.handover).toBe('NO_DATA');
-      expect(knowledge.queries).toEqual([]);
     },
   );
 
@@ -182,7 +196,7 @@ describe('knowledge turn (ADR 060)', () => {
       connector: null,
       knowledge,
     });
-    expect(new Set(toolNames(provider))).toEqual(new Set(['knowledge_search']));
+    expect(toolNames(provider)).toEqual([]);
     expect(result.tools.filter((t) => t.name !== 'knowledge_search')).toEqual([
       expect.objectContaining({ name: 'get_quote', status: 'error' }),
     ]);

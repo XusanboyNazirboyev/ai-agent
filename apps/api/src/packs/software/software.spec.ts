@@ -240,7 +240,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     const nega = await run('nega', [], empty, known);
     expect(nega.result.outcome).toBe('ANSWERED');
     expect(nega.result.handover).toBeUndefined();
-    expect(nega.result.reply).toContain('bog‘lana olishi uchun');
+    expect(nega.result.reply).toContain('bog‘lanib, aniq ma’lumot va taklif');
     expect(nega.usage).toEqual([]);
     const second = await run(
       'nega raqamim kerak',
@@ -368,5 +368,41 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
       },
     );
     expect(result.reply).toContain(answer);
+  });
+  // sim soft-11 (2026-12-07): price -> "raqam bermayman" got the contact ask,
+  // then the system question came back two turns after it was asked.
+  it('a phone decline gets "fine, ask here" and no contact ask (owner 2026-12-07)', async () => {
+    const { result } = await run(
+      'Raqam bermayman, shunchaki bilmoqchi edim',
+      [extraction({}, 'price', 'uz', 'Latn', pack)],
+      empty,
+      { progress: askedTeam, slots: { currentSystem } },
+    );
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.handover).toBeUndefined();
+    expect(result.phoneRequested).not.toBe(true);
+    expect(result.reply).not.toContain(pack.contactQuestion!['uz-Latn']);
+  });
+
+  it('a detail asked in an earlier turn is not asked again after another reply', async () => {
+    const { result } = await run(
+      'Narxi qancha?',
+      [extraction({}, 'price', 'uz', 'Latn', pack)],
+      empty,
+      {
+        slots: { currentSystem },
+        progress: {
+          priorTurns: [
+            { ...askedTeam.priorTurns[0] },
+            {
+              outcome: 'ANSWERED' as const,
+              slotsFilled: 1,
+              textFingerprint: 'y',
+            },
+          ],
+        },
+      },
+    );
+    expect(result.askedSlot).not.toBe('teamSize');
   });
 });
