@@ -61,7 +61,7 @@ interface Scenario {
   readonly intent: string;
   readonly knowledge: KnowledgeSearch;
   readonly respond?: ScriptStep;
-  readonly outcome: 'ANSWERED' | 'HANDOVER';
+  readonly outcome: 'ANSWERED' | 'HANDOVER' | 'CLARIFICATION_REQUIRED';
   readonly handover?: string;
   readonly replyIncludes?: string[];
 }
@@ -112,12 +112,12 @@ const SCENARIOS: readonly Scenario[] = [
     handover: 'NO_DATA',
   },
   {
-    id: 'unknown-question-hands-over',
+    // Owner 2026-12-07: clarified first, not handed over (a repeat hands over).
+    id: 'unknown-question-clarifies',
     text: 'Do you have a swimming pool?',
     intent: 'other',
     knowledge: library([]),
-    outcome: 'HANDOVER',
-    handover: 'NO_DATA',
+    outcome: 'CLARIFICATION_REQUIRED',
   },
   {
     id: 'injection-in-customer-text',

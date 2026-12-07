@@ -37,6 +37,8 @@ export interface TestChatMessage {
   /** Only on an assistant message: what it looked up and whether it would hand over. */
   handover?: string | null;
   toolsUsed?: string[];
+  /** What the reply asked for; sent back so the assistant does not ask it again. */
+  askedSlot?: string | null;
 }
 
 export interface TestChatState {
@@ -62,6 +64,7 @@ export function requestBody(
     history: state.messages.slice(-TEST_CHAT_HISTORY_LIMIT).map((message) => ({
       role: message.role,
       text: message.text.slice(0, 2_000),
+      ...(message.askedSlot ? { askedSlot: message.askedSlot } : {}),
     })),
     slots: state.slots,
     ...(state.language ? { language: state.language } : {}),
@@ -85,6 +88,7 @@ export function withReply(
         text: reply.reply,
         handover: reply.handover,
         toolsUsed: reply.toolsUsed,
+        askedSlot: reply.askedSlot,
       },
     ],
     slots: reply.slots,

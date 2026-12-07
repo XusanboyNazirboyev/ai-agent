@@ -2,6 +2,19 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (fix/free-conversation-agent): owner screenshots
+
+- **The bot talks like a consultant instead of a questionnaire ([ADR 060](adr/060-knowledge-only-tenants.md) amendment 2026-12-07 b).**
+  - Small talk is answered; it no longer triggers request-detail questions.
+  - An unconfirmed feature question gets one clarifying question, not a hand-over or a contact ask.
+  - A price question hears why no number is given before a detail is asked, and never gets the contact purpose.
+  - "Yo'q" to a contact ask is a calm decline.
+  - The test chat now behaves like a real chat ("asked once" works).
+  - Knowledge-off and retrieval-failure reasons are logged as codes.
+- Verified locally: API typecheck; lint; format check; API unit tests (5322 passed); web unit tests (616 passed); the sandbox, test-chat and simulation integration specs.
+- Full integration run: 1 failure, `catalog-sync` BullMQ "processes an enqueued sync". It also failed before this change.
+- Not run: live LLM simulations. Not committed or pushed.
+
 ## 2026-12-07 (feat/sim-deepseek-customer)
 
 - **DeepSeek as the simulated customer (owner 2026-12-07: simulation only, synthetic data).** `SIM_CUSTOMER=llm SIM_CUSTOMER_PROVIDER=deepseek` runs the customer on `deepseek-flash` (no thinking) while the agent keeps its own provider; the report label names the customer model and prices its tokens at DeepSeek's peak rates (facts from api-docs.deepseek.com, read 2026-12-07). The app never calls DeepSeek. Verified: typecheck, lint, simulation unit tests; a 2-unit live run reached DeepSeek and got HTTP 402 `insufficient_balance_error`, so a full run waits for the owner to top up the DeepSeek account.

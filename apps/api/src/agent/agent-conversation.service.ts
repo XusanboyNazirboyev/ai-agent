@@ -114,6 +114,8 @@ export interface SandboxTurn {
   readonly history: ReadonlyArray<{
     readonly role: 'customer' | 'agent';
     readonly text: string;
+    /** What that assistant reply asked for (sent back by the test chat). */
+    readonly askedSlot?: string;
   }>;
   readonly slots: SlotState;
   readonly language?: string;
@@ -497,7 +499,19 @@ export class AgentConversationService implements OnModuleInit {
     ].filter((text): text is string => text !== undefined);
     const [priorTurns, lastHandover, contactRow, phoneAsked] = sandbox
       ? [
-          [],
+          // A test chat keeps no turn rows: its replies say what they asked,
+          // so "asked once, never again" works there as in a real chat.
+          sandbox.history
+            .filter((entry) => entry.role === 'agent')
+            .slice(-stuckLimit)
+            .reverse()
+            .map((entry) => ({
+              outcome: entry.askedSlot ? 'ASKED_SLOT' : 'ANSWERED',
+              askedSlot: entry.askedSlot ?? null,
+              slotsFilled: null,
+              textFingerprint: null,
+              completedAt: new Date(),
+            })),
           null,
           null,
           // A test chat keeps no rows: its own history says what was asked.
@@ -562,6 +576,24 @@ export class AgentConversationService implements OnModuleInit {
       ) ||
         account?.isTestAccount === true ||
         environment.LLM_ALLOW_REAL_CUSTOMER_DATA === true);
+    // Why a knowledge pack runs without retrieval, as a code only (no text).
+    const knowledgeOff = !pack.tools.includes('knowledge_search')
+      ? undefined
+      : this.embedder === undefined
+        ? 'EMBEDDER_NOT_CONFIGURED'
+        : this.knowledgeStore === undefined
+          ? 'KNOWLEDGE_STORE_NOT_INJECTED'
+          : knowledgeAllowed
+            ? undefined
+            : 'PROVIDER_NOT_TRUSTED_FOR_CUSTOMER_DATA';
+    if (knowledgeOff)
+      this.logger.warn(
+        JSON.stringify({
+          event: 'agent.knowledge_off',
+          tenant: tenantId,
+          reason: knowledgeOff,
+        }),
+      );
     const knowledge =
       knowledgeAllowed && this.embedder && this.knowledgeStore
         ? new KnowledgeRetriever(

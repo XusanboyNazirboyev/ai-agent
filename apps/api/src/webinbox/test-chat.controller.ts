@@ -47,6 +47,7 @@ const Body_ = z
           .object({
             role: z.enum(['customer', 'agent']),
             text: z.string().max(2_000),
+            askedSlot: z.string().max(64).optional(),
           })
           .strict(),
       )

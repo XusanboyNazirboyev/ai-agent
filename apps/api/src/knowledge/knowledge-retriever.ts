@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { BudgetExhaustedError } from '../core/llm/budget.js';
 import type { MeteredLlm } from '../core/llm/metered-llm.js';
 import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
@@ -15,6 +16,8 @@ import type { KnowledgeService } from './knowledge.service.js';
  * knowledge", so a provider outage cannot read as an answer.
  */
 export class KnowledgeRetriever implements KnowledgeSearch {
+  private readonly logger = new Logger(KnowledgeRetriever.name);
+
   constructor(
     private readonly store: KnowledgeService,
     private readonly embedder: EmbeddingProvider,
@@ -43,12 +46,28 @@ export class KnowledgeRetriever implements KnowledgeSearch {
           this.embedder.model,
         );
         if (coverage.activeDocuments > 0 && coverage.withModel === 0)
-          return { ok: false, code: 'EMBEDDING_MODEL_MISMATCH' };
+          return this.failed('EMBEDDING_MODEL_MISMATCH');
       }
       return { ok: true, passages };
     } catch (error: unknown) {
       if (error instanceof BudgetExhaustedError) throw error;
-      return { ok: false, code: 'EMBEDDING_UNAVAILABLE' };
+      return this.failed('EMBEDDING_UNAVAILABLE', error);
     }
+  }
+
+  /** Codes and error names only: never the query, passages or provider text. */
+  private failed(
+    code: 'EMBEDDING_UNAVAILABLE' | 'EMBEDDING_MODEL_MISMATCH',
+    error?: unknown,
+  ): KnowledgeSearchResult {
+    this.logger.warn(
+      JSON.stringify({
+        event: 'knowledge.retrieval_failed',
+        tenant: this.tenantId,
+        code,
+        ...(error instanceof Error ? { error: error.name } : {}),
+      }),
+    );
+    return { ok: false, code };
   }
 }

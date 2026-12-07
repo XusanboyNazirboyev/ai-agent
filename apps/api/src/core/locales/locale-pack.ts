@@ -103,6 +103,13 @@ export interface LocaleTemplates {
   /** Explains why the previous reply asked for contact information. */
   readonly contactPurpose: string;
   /**
+   * Said when the knowledge has no verified passage for a question: no
+   * feature is asserted, one clarifying question, no operator or contact ask.
+   */
+  readonly knowledgeClarification: string;
+  /** A pack that hides prices: why no number is given (no amount, no promise). */
+  readonly priceOnRequest: string;
+  /**
    * One gentle message to a customer who went silent after the bot spoke.
    * No commercial facts, no promises, and it tells how to stop messages.
    */

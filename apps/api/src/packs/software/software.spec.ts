@@ -5,6 +5,8 @@ import type {
 } from '../../core/knowledge/passage.js';
 import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
 import { extraction, runTurn } from '../../agent/testing/agent-harness.js';
+import { CLARIFY_MARK } from '../../core/agent/agent-turn.js';
+import { INITIAL_LOCALE_PACKS, UZ_LATN } from '../../locales/locale-packs.js';
 import { DOMAIN_PACKS, SIGNUP_PACK_KEYS, packByKey } from '../registry.js';
 import { SOFTWARE_PACK as pack } from './software.pack.js';
 
@@ -29,6 +31,12 @@ const found = port({
   ],
 });
 const empty = port({ ok: true, passages: [] });
+const PRICE = UZ_LATN.templates.priceOnRequest;
+const CLARIFY = UZ_LATN.templates.knowledgeClarification;
+const requestQuestions = [
+  ...pack.slots.map((slot) => slot.questions['uz-Latn']!),
+  pack.contactQuestion!['uz-Latn'],
+];
 const noPhone = { hasPhone: false, phoneRequested: false };
 const currentSystem = { value: 'Excel', source: 'customer' };
 const askedTeam = {
@@ -75,7 +83,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     ['knowledge available', found],
     ['knowledge disabled', undefined],
   ])(
-    'greets, asks the current system and staff count, then waits for a contact (%s)',
+    'greets, answers small talk without request questions; a price request collects the system, staff count and a contact (%s)',
     async (_mode, knowledge) => {
       const greeting = await run(
         'Assalomu alaykum',
@@ -89,9 +97,34 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         knowledge,
         { history: [{ role: 'agent', text: greeting.result.reply }] },
       );
-      expect(first.result.outcome).toBe('ASKED_SLOT');
-      expect(first.result.askedSlot).toBe('currentSystem');
-      expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+      // Owner 2026-12-07 screenshot: "yaxshi" got "Hozir qaysi tizimdan
+      // foydalanasiz?". Small talk gets small talk; nothing is asked.
+      expect(first.result.outcome).toBe('ANSWERED');
+      expect(first.result.askedSlot).toBeUndefined();
+      expect(first.result.phoneRequested).toBeFalsy();
+      expect(first.result.handover).toBeUndefined();
+      expect(first.result.reply).toBe('Rahmat, yaxshi!');
+      for (const question of requestQuestions)
+        expect(first.result.reply).not.toContain(question);
+      // A price request starts the details, saying first why no number.
+      const price = await run(
+        'Narxi qancha?',
+        [extraction({}, 'price', 'uz', 'Latn', pack)],
+        knowledge,
+        {
+          history: [
+            { role: 'agent', text: greeting.result.reply },
+            { role: 'customer', text: 'Yaxshi, rahmat' },
+            { role: 'agent', text: first.result.reply },
+          ],
+        },
+      );
+      expect(price.result.outcome).toBe('ASKED_SLOT');
+      expect(price.result.askedSlot).toBe('currentSystem');
+      expect(price.result.reply).toBe(
+        `${PRICE} ${pack.slots[0]!.questions['uz-Latn']}`,
+      );
+      expect(price.result.reply).not.toMatch(/\d/u);
       const staff = await run(
         'Excel',
         [extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', pack)],
@@ -105,7 +138,9 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         { progress: askedTeam, slots: staff.result.slots },
       );
       expect(phone.result.phoneRequested).toBe(true);
-      expect(phone.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+      expect(phone.result.reply).toBe(
+        `${PRICE} ${pack.contactQuestion!['uz-Latn']}`,
+      );
       expect(phone.result.handover).toBeUndefined();
       const earlierAsk = await run(
         '5 tacha. narxiga qarab',
@@ -117,7 +152,9 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
           contact: { ...noPhone, phoneRequested: true },
         },
       );
-      expect(earlierAsk.result.reply).toBe(pack.contactQuestion!['uz-Latn']);
+      expect(earlierAsk.result.reply).toBe(
+        `${PRICE} ${pack.contactQuestion!['uz-Latn']}`,
+      );
       expect(earlierAsk.result.handover).toBeUndefined();
       const waiting = await run(
         'Nech pul o‘zi CRM?',
@@ -132,6 +169,8 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
       expect(waiting.result.reply).not.toContain(
         pack.handoverMessage!['uz-Latn'],
       );
+      // Screenshot: a price question got "...uchun kerak" (the contact purpose).
+      expect(waiting.result.reply).toBe(PRICE);
       const done = await run(
         '+998 90 123 45 67',
         [extraction({}, 'other', 'uz', 'Latn', pack)],
@@ -146,14 +185,36 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     },
   );
 
-  it('an unanswered feature question starts by asking which system the prospect uses', async () => {
+  it('an unconfirmed integration question is clarified once (no claim, no contact); a repeat collects details for a person', async () => {
     const first = await run(
       '1C bilan ishlaydimi?',
       [extraction({}, 'other', 'uz', 'Latn', pack)],
       empty,
     );
+    expect(first.result.outcome).toBe('CLARIFICATION_REQUIRED');
     expect(first.result.handover).toBeUndefined();
-    expect(first.result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+    expect(first.result.phoneRequested).toBeFalsy();
+    expect(first.result.askedSlot).toBe(CLARIFY_MARK);
+    expect(first.result.reply).toBe(CLARIFY);
+    expect(first.result.reply.match(/\?/gu)).toHaveLength(1);
+    const again = await run(
+      '1C buxgalteriya bilan',
+      [extraction({}, 'other', 'uz', 'Latn', pack)],
+      empty,
+      {
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'CLARIFICATION_REQUIRED',
+              askedSlot: CLARIFY_MARK,
+              slotsFilled: 0,
+              textFingerprint: 'c',
+            },
+          ],
+        },
+      },
+    );
+    expect(again.result.askedSlot).toBe('currentSystem');
     const phone = await run(
       '3 kishi',
       [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
@@ -208,14 +269,17 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     );
     expect(contact.result.handover).toBe('REQUEST_COMPLETE');
     expect(contact.result.reply).toBe(pack.handoverMessage!['uz-Latn']);
-    // A question the knowledge cannot answer: no phone loop, no "request sent".
+    // A question the knowledge cannot answer: clarified in the chat, no
+    // phone loop, no hand-over, no "request sent" (owner 2026-12-07).
     const unknown = await run(
       '1C buxgalteriya bilan integratsiya bormi?',
       [extraction({ teamSize: '3' }, 'other', 'uz', 'Latn', pack)],
       empty,
       known,
     );
-    expect(unknown.result.handover).toBe('NO_DATA');
+    expect(unknown.result.outcome).toBe('CLARIFICATION_REQUIRED');
+    expect(unknown.result.handover).toBeUndefined();
+    expect(unknown.result.reply).toBe(CLARIFY);
     expect(unknown.result.reply).not.toContain(
       pack.contactQuestion!['uz-Latn'],
     );
@@ -404,5 +468,72 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
       },
     );
     expect(result.askedSlot).not.toBe('teamSize');
+  });
+  it('the model words the clarification; NO_ANSWER or a blocked draft falls back to the code template', async () => {
+    const worded =
+      'Bu integratsiya haqida tasdiqlangan ma’lumot yo‘q. Qaysi jarayonni ulamoqchisiz?';
+    const model = await run(
+      '1C bilan ishlaydimi?',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: 'NO_ANSWER' },
+        { kind: 'tools', text: worded },
+      ],
+      empty,
+    );
+    expect(model.result.outcome).toBe('CLARIFICATION_REQUIRED');
+    expect(model.result.reply).toBe(worded);
+    const refused = await run(
+      '1C bilan ishlaydimi?',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: 'NO_ANSWER' },
+        { kind: 'tools', text: 'NO_ANSWER' },
+      ],
+      empty,
+    );
+    expect(refused.result.reply).toBe(CLARIFY);
+    expect(refused.result.handover).toBeUndefined();
+  });
+
+  it('a "yo‘q" to a contact ask is a calm decline, not a search (owner 2026-12-07)', async () => {
+    for (const text of ['yoq', 'yo‘q', "yo'q"]) {
+      const { result } = await run(text, [], empty, {
+        history: [{ role: 'agent', text: pack.contactQuestion!['uz-Latn'] }],
+        contact: { ...noPhone, phoneRequested: true },
+      });
+      expect(result.reply).toBe(UZ_LATN.templates.offerDeclined);
+      expect(result.handover).toBeUndefined();
+      expect(result.tools).toEqual([]);
+    }
+  });
+
+  it('"nega raqamimni jo‘natishim kerak" after a contact ask hears why', async () => {
+    const { result } = await run(
+      'nega raqamimni jo‘natishim kerak',
+      [],
+      empty,
+      {
+        history: [{ role: 'agent', text: pack.contactQuestion!['uz-Latn'] }],
+        contact: { ...noPhone, phoneRequested: true },
+      },
+    );
+    expect(result.reply).toBe(UZ_LATN.templates.contactPurpose);
+    expect(result.handover).toBeUndefined();
+  });
+
+  it('every locale has a safe clarification and price line: one question, no operator, no digits', () => {
+    for (const locale of INITIAL_LOCALE_PACKS) {
+      const { knowledgeClarification, priceOnRequest } = locale.templates;
+      expect(knowledgeClarification.match(/[?？]/gu)).toHaveLength(1);
+      expect(knowledgeClarification).not.toMatch(/operator|оператор|\d|@/iu);
+      expect(priceOnRequest).not.toMatch(/\d|\?/u);
+    }
+    expect(INITIAL_LOCALE_PACKS.map((l) => l.id).sort()).toEqual([
+      'en',
+      'ru',
+      'uz-Cyrl',
+      'uz-Latn',
+    ]);
   });
 });

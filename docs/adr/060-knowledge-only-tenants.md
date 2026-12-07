@@ -48,3 +48,12 @@ Follow-up (same day, simulation): a phone written inside a sentence ("+998 90 â€
 - After the customer declines to give a phone, no contact ask is sent. The decline gets `offerDeclined`, and later messages are answered as usual (owner 2026-12-07).
 - When the code's knowledge search found passages, `knowledge_search` is withheld from the model, the same way catalog tools are. In sim soft-08 the model searched twice more and the turn ended in BUDGET_EXCEEDED.
 - Open: on a question the passages do not answer, rule 1 tells the model to say "an operator will confirm", but no hand-over is created. The next step is a NO_ANSWER path for knowledge answers.
+
+## Amendment 2026-12-07 (b): owner screenshots â€” clarify, do not hand over
+
+- Small talk on a knowledge turn ("Yaxshi, rahmat" after the greeting) is answered as small talk. It runs no knowledge search and asks no request detail. The greeting no longer asks the first `handover` slot.
+- A question with no passage (search `ok`, nothing above `minScore`) returns `CLARIFICATION_REQUIRED` and is marked with the `CLARIFY_MARK` asked slot. The reply says the information is not confirmed and asks one clarifying question, either in the model's wording (`knowledge_clarification` prompt kind) or with the `knowledgeClarification` template. It sends no hand-over, contact ask or operator offer. A second unconfirmed question in a row takes the earlier path (collect the details, then the contact, then a hand-over), so the bot never loops. A failed retrieval (`EMBEDDING_UNAVAILABLE`, `EMBEDDING_MODEL_MISMATCH`) also keeps the earlier path and is logged as `knowledge.retrieval_failed`. A turn without retrieval logs `agent.knowledge_off` with a reason code.
+- A price question in a pack with `hidePrices` first conveys `priceOnRequest`: the exact price is prepared by a manager, and no number is given. Then the next detail is asked. While the bot waits for a contact, it answers with the price policy (`price_policy` kind), never with the contact purpose. A detail question already in the recent agent messages counts as asked.
+- A bare "no" to a contact ask gets `offerDeclined` before any search. A wider set of "why do you need my number" phrases now get `contactPurpose`.
+- The test chat sends each reply's `askedSlot` back with the history, so the server rebuilds the prior turns as in a real chat.
+- This closes the open soft-08 item above for the not-found case.

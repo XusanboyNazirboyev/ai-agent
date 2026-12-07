@@ -298,6 +298,8 @@ export const OUT_OF_SCOPE_MARK = 'scope:outside';
  * row goes to a person.
  */
 export const NO_RESULTS_MARK = 'search:no_results';
+/** askedSlot of a turn that said the knowledge does not confirm a question. */
+export const CLARIFY_MARK = 'knowledge:clarify';
 
 /** Intents that, sent with a language switch, are answered in the new language. */
 const SWITCH_CONTENT_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
@@ -779,25 +781,51 @@ export async function runAgentTurn(
   const matchPhrase = (text: string): string =>
     normalizeForMatching(text).replace(/[.!?…？؟\s]+$/u, '');
   const customerPhrase = matchPhrase(input.customerText);
-  if (
-    !fromComment &&
-    !asked &&
-    input.contact?.phoneRequested &&
-    !input.contact.givenNow &&
-    lastAgentText &&
+  // Any wording of a contact ask (template, pack question, variant or stem).
+  const asksForContact = (text: string): boolean =>
+    replyAlreadyAsksForPhone(text, locales.all()) ||
     locales
       .all()
       .some(
-        ({ id, templates, contactPurposeQuestions }) =>
-          (lastAgentText.includes(templates.phoneRequest) ||
-            (pack.contactQuestion?.[id] &&
-              lastAgentText.includes(pack.contactQuestion[id]))) &&
-          contactPurposeQuestions.some(
-            (question) => matchPhrase(question) === customerPhrase,
-          ),
+        ({ id, templates, phoneRequestVariants }) =>
+          text.includes(templates.phoneRequest) ||
+          (pack.contactQuestion?.[id] !== undefined &&
+            text.includes(pack.contactQuestion[id])) ||
+          phoneRequestVariants.some((variant) => text.includes(variant)),
+      );
+  const contactJustAsked =
+    !fromComment &&
+    !asked &&
+    input.contact?.givenNow !== true &&
+    lastAgentText !== undefined &&
+    asksForContact(lastAgentText);
+  // "Why do you need my number?" right after a contact ask.
+  if (
+    contactJustAsked &&
+    locales
+      .all()
+      .some(({ contactPurposeQuestions }) =>
+        contactPurposeQuestions.some(
+          (question) => matchPhrase(question) === customerPhrase,
+        ),
       )
   )
     return build(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
+  // Owner 2026-12-07 screenshot: "yo'q" to a contact ask was searched as a
+  // request and ended in "nothing found". A bare no is a decline: calm reply.
+  if (
+    contactJustAsked &&
+    // Only a bare no: "no phone, tell me the price here" is still a request.
+    (confirmationOf(input.customerText, locales.all()) === 'DECLINE' ||
+      locales
+        .all()
+        .some((pack) =>
+          (pack.phoneDeclinePhrases ?? []).some(
+            (phrase) => matchPhrase(phrase) === customerPhrase,
+          ),
+        ))
+  )
+    return build(unrepeated(locale().templates.offerDeclined), 'ANSWERED');
 
   // 1-2. Candidate slots: deterministic enum matches plus model extraction.
   const deterministic = detectEnumSlots(pack, input.customerText);
@@ -1116,7 +1144,9 @@ export async function runAgentTurn(
       | 'language_question'
       | 'attachment_question'
       | 'ask_detail'
-      | 'conversation';
+      | 'conversation'
+      | 'knowledge_clarification'
+      | 'price_policy';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
@@ -1294,13 +1324,9 @@ export async function runAgentTurn(
     (intent === 'greeting' || intent === 'small_talk') &&
     !gaveSlot
   ) {
+    // Owner 2026-12-07: "Yaxshi" after the greeting is small talk, not a
+    // cue for request details; those wait for a real request (price, demo).
     if (lastAgentText === undefined) return finish(opening, 'ANSWERED');
-    if (Object.values(pack.greeting ?? {}).includes(lastAgentText)) {
-      const detail = firstMissing(pack, slots, 'handover');
-      const question = detail?.questions[localeId];
-      if (detail && question)
-        return finish(question, 'ASKED_SLOT', { askedSlot: detail.key });
-    }
   }
   const talkReply = async (
     kind: 'capabilities' | 'small_talk' | 'frustration',
@@ -1312,7 +1338,10 @@ export async function runAgentTurn(
           ? locale().templates.smallTalk
           : locale().templates.frustration;
     const next = firstMissing(pack, slots, 'search');
-    const tail = next?.questions[localeId] ?? locale().templates.anythingElse;
+    // Small talk asks only a detail the search needs, never "anything else?".
+    const tail =
+      next?.questions[localeId] ??
+      (kind === 'small_talk' ? '' : locale().templates.anythingElse);
     const worded = await conversationalReply({
       kind,
       // Small talk answers the message itself; the template is only a
@@ -1326,10 +1355,10 @@ export async function runAgentTurn(
   };
   if (
     switchedFor !== 'repeat' &&
-    // Owner 2026-12-02: without a catalog, capabilities, small talk and a
-    // frustrated remark all go through the knowledge search first and then a
-    // model reply (below); a lone frustration there never counts toward the
-    // COMPLAINT hand-over.
+    // Owner 2026-12-02: without a catalog, capabilities and a frustrated
+    // remark go through the knowledge search first and then a model reply
+    // (below); small talk is answered there without a search (2026-12-07).
+    // A lone frustration there never counts toward the COMPLAINT hand-over.
     !knowledgeOnly &&
     (intent === 'capabilities' ||
       intent === 'small_talk' ||
@@ -1384,7 +1413,12 @@ export async function runAgentTurn(
     afterAnswer: boolean,
     lead = '',
   ): Promise<AgentTurnResult | undefined> => {
-    const say = (text: string): string => (lead ? `${lead} ${text}` : text);
+    // A price question in a pack that hides prices first hears why no number
+    // is given (owner 2026-12-07: a bare detail question read as ignoring it).
+    const priceAsked = pack.hidePrices && intent === 'price';
+    const opener =
+      lead || (priceAsked ? locale().templates.priceOnRequest : '');
+    const say = (text: string): string => (opener ? `${opener} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
       afterAnswer &&
@@ -1422,11 +1456,24 @@ export async function runAgentTurn(
     // shortcut: "once" looks back over the loaded prior turns (the stuck
     // window), not the whole chat; widen the query if a re-ask shows up later.
     const question = detail?.questions[localeId];
-    const askedBefore = input.progress?.priorTurns.some(
-      (turn) => turn.askedSlot === detail?.key,
-    );
-    if (detail && question && !askedBefore)
-      return finish(say(question), 'ASKED_SLOT', { askedSlot: detail.key });
+    const askedBefore =
+      input.progress?.priorTurns.some(
+        (turn) => turn.askedSlot === detail?.key,
+      ) ||
+      (question !== undefined &&
+        recentAgentTexts(6).some((text) => text.includes(question)));
+    if (detail && question && !askedBefore) {
+      const worded = priceAsked
+        ? await conversationalReply({
+            kind: 'ask_detail',
+            convey: opener,
+            ask: question,
+          })
+        : undefined;
+      return finish(worded ?? say(question), 'ASKED_SLOT', {
+        askedSlot: detail.key,
+      });
+    }
     // Owner 2026-12-07: never ask for a contact after a decline. The decline
     // itself gets a calm "fine, ask here"; later messages are answered as usual.
     if (
@@ -1442,15 +1489,27 @@ export async function runAgentTurn(
       !gaveDetail
     ) {
       // Answer what the customer wrote; the canned purpose line is only a
-      // fallback and is never sent twice in a row.
-      const worded = await conversationalReply({
-        kind: 'conversation',
-        convey:
-          'A contact lets a colleague send the exact offer. The customer may keep asking questions here meanwhile.',
-        ask: '',
-      });
+      // fallback and is never sent twice in a row. A price question gets the
+      // price policy, never "it is needed so we can call you".
+      const worded = await conversationalReply(
+        priceAsked
+          ? {
+              kind: 'price_policy',
+              convey: `${opener} Once the customer leaves a contact, a colleague sends it; meanwhile they may keep asking questions here.`,
+              ask: '',
+            }
+          : {
+              kind: 'conversation',
+              convey:
+                'A contact lets a colleague send the exact offer. The customer may keep asking questions here meanwhile.',
+              ask: '',
+            },
+      );
       return finish(
-        worded ?? unrepeated(say(locale().templates.contactPurpose)),
+        worded ??
+          unrepeated(
+            priceAsked ? opener : say(locale().templates.contactPurpose),
+          ),
         'ANSWERED',
       );
     }
@@ -1644,6 +1703,19 @@ export async function runAgentTurn(
     )
       return handover('LEGAL_UNVERIFIED');
   } else if (knowledgeTurn) {
+    // Owner 2026-12-07: "Yaxshi, rahmat" is answered as small talk; no
+    // knowledge search and no request-detail question appended to it.
+    if (intent === 'small_talk' && !gaveSlot) {
+      const worded = await conversationalReply({
+        kind: 'small_talk',
+        convey: '',
+        ask: '',
+      });
+      return finish(
+        worded ?? unrepeated(locale().templates.smallTalk),
+        'ANSWERED',
+      );
+    }
     // Commercial facts (price, availability, booking) exist only as catalog
     // or offer facts, which this tool set has none of: a person answers them.
     // The intent comes from the classifier, never from the customer's words.
@@ -1697,16 +1769,50 @@ export async function runAgentTurn(
       });
       if (worded) return finish(worded, 'ANSWERED');
       if (pendingStep) return pendingStep;
-      // The contact was asked already: an unanswered question goes to a
-      // person as a question ("no data, saved"), not as a done request.
+      // A failed retrieval (provider outage, embedding model mismatch) is not
+      // "nothing found": it keeps the old hand-over path, never a claim that
+      // the knowledge was searched.
+      // A second unconfirmed question in a row is not clarified again (no
+      // loop): the old path offers a person, now a real next step.
       if (
-        input.contact?.phoneRequested === true &&
-        input.contact.givenNow !== true &&
-        firstMissing(pack, slots, 'handover') === undefined
-      )
-        return handover('NO_DATA');
-      return (
-        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+        !knowledgeOutcome.ok ||
+        input.progress?.priorTurns.at(-1)?.askedSlot === CLARIFY_MARK
+      ) {
+        // The contact was asked already: an unanswered question goes to a
+        // person as a question ("no data, saved"), not as a done request.
+        if (
+          input.contact?.phoneRequested === true &&
+          input.contact.givenNow !== true &&
+          firstMissing(pack, slots, 'handover') === undefined
+        )
+          return handover('NO_DATA');
+        return (
+          (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+        );
+      }
+      // Small talk and a frustrated remark need no knowledge: a short human
+      // reply, never "not confirmed".
+      if (intent === 'small_talk' || intent === 'frustration')
+        return finish(
+          unrepeated(
+            intent === 'small_talk'
+              ? locale().templates.smallTalk
+              : locale().templates.frustration,
+          ),
+          'ANSWERED',
+        );
+      // Owner 2026-12-07: a question the knowledge does not answer is not a
+      // contact or operator moment. Say it is not confirmed and ask one
+      // clarifying question; the chat goes on here.
+      const clarified = await conversationalReply({
+        kind: 'knowledge_clarification',
+        convey: '',
+        ask: '',
+      });
+      return finish(
+        clarified ?? unrepeated(locale().templates.knowledgeClarification),
+        'CLARIFICATION_REQUIRED',
+        { askedSlot: CLARIFY_MARK },
       );
     }
   } else if (

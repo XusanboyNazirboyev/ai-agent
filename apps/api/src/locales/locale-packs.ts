@@ -41,6 +41,10 @@ export const UZ_LATN: LocalePack = {
     'nega raqamim kerak',
     'telefon raqamim nima uchun kerak',
     'nega telefonimni qoldirishim kerak',
+    'nega raqamimni jo‘natishim kerak',
+    'nega raqamimni berishim kerak',
+    'raqamim nimaga kerak',
+    'nega nomerimni berishim kerak',
   ],
   language: 'uz',
   script: 'Latn',
@@ -114,6 +118,10 @@ export const UZ_LATN: LocalePack = {
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
     contactPurpose:
       'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
+    knowledgeClarification:
+      'Bu haqida hozircha tasdiqlangan ma’lumot topmadim. Aynan qaysi tizim yoki jarayon uchun kerakligini yozib bera olasizmi?',
+    priceOnRequest:
+      'Aniq narx so‘rovingizga qarab hisoblanadi, uni menejerimiz tayyorlab beradi.',
     followUp:
       'Assalomu alaykum! Savolingiz bo‘yicha yordam kerak bo‘lsa, yozing. Eslatmalarni to‘xtatish uchun /stop deb yozing.',
     optOutConfirmation: 'Xo‘p, endi eslatma yubormaymiz.',
@@ -357,6 +365,8 @@ export const UZ_CYRL: LocalePack = {
     'нега рақамим керак',
     'телефон рақамим нима учун керак',
     'нега телефонимни қолдиришим керак',
+    'нега рақамимни жўнатишим керак',
+    'нега рақамимни беришим керак',
   ],
   language: 'uz',
   script: 'Cyrl',
@@ -423,6 +433,10 @@ export const UZ_CYRL: LocalePack = {
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
     contactPurpose:
       'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
+    knowledgeClarification:
+      'Бу ҳақида ҳозирча тасдиқланган маълумот топмадим. Айнан қайси тизим ёки жараён учун кераклигини ёзиб бера оласизми?',
+    priceOnRequest:
+      'Аниқ нарх сўровингизга қараб ҳисобланади, уни менежеримиз тайёрлаб беради.',
     followUp:
       'Ассалому алайкум! Саволингиз бўйича ёрдам керак бўлса, ёзинг. Эслатмаларни тўхтатиш учун /stop деб ёзинг.',
     optOutConfirmation: 'Хўп, энди эслатма юбормаймиз.',
@@ -697,6 +711,10 @@ export const RU: LocalePack = {
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
     contactPurpose:
       'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
+    knowledgeClarification:
+      'У меня пока нет подтверждённой информации об этом. Подскажите, для какой системы или какого процесса это нужно?',
+    priceOnRequest:
+      'Точная цена зависит от вашего запроса, её подготовит наш менеджер.',
     followUp:
       'Здравствуйте! Если нужна помощь с вашим вопросом, напишите. Чтобы остановить напоминания, отправьте /stop.',
     optOutConfirmation: 'Хорошо, больше не будем напоминать.',
@@ -973,6 +991,10 @@ export const EN: LocalePack = {
       'If you like, leave a phone number so our team can contact you.',
     contactPurpose:
       'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
+    knowledgeClarification:
+      "I don't have verified information about that yet. Which system or process do you need it for?",
+    priceOnRequest:
+      'The exact price depends on your request; our manager will prepare it for you.',
     followUp:
       'Hello! If you still need help with your question, just write. To stop reminders, send /stop.',
     optOutConfirmation: 'Okay, we will not send reminders any more.',

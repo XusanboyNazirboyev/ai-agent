@@ -8,6 +8,7 @@ import type { AppEnvironment } from '../config/environment.js';
 import { createConnectorRegistry } from '../connectors/connectors.module.js';
 import { TenantConnectorLoader } from '../connectors/sync/tenant-connector-loader.js';
 import { extraction } from './testing/agent-harness.js';
+import { SOFTWARE_PACK } from '../packs/software/software.pack.js';
 import { TRAVEL_PACK_V2 } from '../packs/travel/travel.pack.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
@@ -288,10 +289,56 @@ describe('test chat sandbox (ADR 065)', () => {
       });
     const asked = TRAVEL_PACK_V2.contactQuestion!['en']!;
     const first = await turn([]);
-    expect(first.result.reply).toBe(asked);
+    expect(first.result.reply).toBe(
+      `The exact price depends on your request; our manager will prepare it for you. ${asked}`,
+    );
     expect(first.result.phoneRequested).toBe(true);
     const again = await turn([{ role: 'agent', text: asked }]);
     expect(again.result.handover).toBe('REQUEST_COMPLETE');
+  });
+
+  it('a test chat sends back what a reply asked, so a worded question is not asked again (owner 2026-12-07)', async () => {
+    const tenant = await prisma.tenant.create({
+      data: {
+        slug: `sandbox-${randomUUID()}`,
+        name: 'Sandbox software fixture',
+        defaultLocale: 'uz-Latn',
+        supportedLocales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
+        timezone: 'Asia/Tashkent',
+        packKey: 'software',
+        packVersion: '1',
+      },
+    });
+    const result = await service(
+      new ScriptedLlmProvider([
+        extraction({}, 'price', 'uz', 'Latn', SOFTWARE_PACK),
+      ]),
+    ).compute({
+      tenantId: tenant.id,
+      conversationId: randomUUID(),
+      turnKey: `sandbox-${randomUUID()}`,
+      text: 'menn narxini soradim',
+      readOnly: true,
+      sandbox: {
+        history: [
+          { role: 'customer', text: 'narxi qancha' },
+          {
+            role: 'agent',
+            text: 'Narx so‘rovingizga bog‘liq. Hozir qanday tizimda ishlaysiz?',
+            askedSlot: 'currentSystem',
+          },
+        ],
+        slots: {},
+        language: 'uz',
+        script: 'Latn',
+      },
+    });
+    expect(result.result.reply).not.toContain(
+      SOFTWARE_PACK.slots[0]!.questions['uz-Latn'],
+    );
+    expect(result.result.reply).toContain(
+      SOFTWARE_PACK.contactQuestion!['uz-Latn'],
+    );
   });
 
   it('refuses an unknown workspace like any other turn', async () => {

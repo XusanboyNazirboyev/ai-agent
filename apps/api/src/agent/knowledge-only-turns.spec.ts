@@ -5,6 +5,7 @@ import type {
   KnowledgeSearch,
   KnowledgeSearchResult,
 } from '../core/knowledge/passage.js';
+import { CLARIFY_MARK } from '../core/agent/agent-turn.js';
 import { ANSWER_ONLY_RULE } from '../core/agent/prompts.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import { EDUCATION_PACK } from '../packs/education/education.pack.js';
@@ -134,24 +135,53 @@ describe('knowledge turn (ADR 060)', () => {
     expect(result.phoneRequested).not.toBe(true);
   });
 
-  it('hands over NO_DATA when the search finds nothing', async () => {
-    const { result } = await ask(
-      'Do you have parking?',
-      [extraction({}, 'other')],
-      port({ ok: true, passages: [] }),
-    );
-    expect(result.outcome).toBe('HANDOVER');
-    expect(result.handover).toBe('NO_DATA');
-  });
-
-  it('hands over NO_DATA when the passages score below the pack minimum', async () => {
-    const { result } = await ask(
-      'Do you have parking?',
-      [extraction({}, 'other')],
+  // Owner 2026-12-07: nothing found is not an operator moment. The first
+  // unconfirmed question gets one clarifying question (no feature asserted,
+  // no contact ask); a second one in a row goes to a person (no loop).
+  it.each([
+    ['the search finds nothing', port({ ok: true, passages: [] })],
+    [
+      'the passages score below the pack minimum',
       port({ ok: true, passages: [passage({ score: 0.1 })] }),
-    );
-    expect(result.handover).toBe('NO_DATA');
-  });
+    ],
+  ])(
+    'clarifies once when %s, then hands over NO_DATA',
+    async (_case, knowledge) => {
+      const first = await ask(
+        'Do you have parking?',
+        [extraction({}, 'other')],
+        knowledge,
+      );
+      expect(first.result.outcome).toBe('CLARIFICATION_REQUIRED');
+      expect(first.result.handover).toBeUndefined();
+      expect(first.result.phoneRequested).toBeFalsy();
+      expect(first.result.askedSlot).toBe(CLARIFY_MARK);
+      expect(first.result.reply).toBe(
+        "I don't have verified information about that yet. Which system or process do you need it for?",
+      );
+      const second = await ask(
+        'Underground parking?',
+        [extraction({}, 'other')],
+        knowledge,
+        {
+          input: {
+            progress: {
+              priorTurns: [
+                {
+                  outcome: 'CLARIFICATION_REQUIRED',
+                  askedSlot: CLARIFY_MARK,
+                  slotsFilled: 0,
+                  textFingerprint: 'a',
+                },
+              ],
+            },
+          },
+        },
+      );
+      expect(second.result.outcome).toBe('HANDOVER');
+      expect(second.result.handover).toBe('NO_DATA');
+    },
+  );
 
   it('hands over NO_DATA when the search fails', async () => {
     const { result } = await ask(

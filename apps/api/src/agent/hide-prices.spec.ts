@@ -105,7 +105,10 @@ describe('hidePrices pack (travel@2)', () => {
       { progress: asked('travellers') },
     );
     expect(phone.result.phoneRequested).toBe(true);
-    expect(phone.result.reply).toBe(pack.contactQuestion!['en']);
+    // Owner 2026-12-07: the price question hears why no number comes first.
+    expect(phone.result.reply).toBe(
+      `The exact price depends on your request; our manager will prepare it for you. ${pack.contactQuestion!['en']}`,
+    );
     const done = await run(
       { destination: 'Antalya', travelDate: 'July', travellers: '2 adults' },
       { contact: { hasPhone: false, phoneRequested: true } },

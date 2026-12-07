@@ -67,3 +67,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-12-05
 
 - **Phone-request suppression covered only the current reply and slot questions.** Review of `88e35fa8` found that a model-worded phone request did not set `phoneRequested`, allowing a later automatic repeat; a choice question with all slots filled could also receive an extra phone request. **Rule:** preserve the existing request marker for model-worded requests too, and test questions outside slot filling as well as declines in each supported script before claiming one contact request per conversation.
+
+## 2026-12-07
+
+- **Staging bot asked request details after small talk, repeated one question three times, and answered a price question with the contact purpose.** Scripted sims started from a business question, so the greeting → "yaxshi" path and a repeated price question were never run. The test chat sent no prior turns, so "asked once" never applied there. **Rule:** before claiming a conversation fix, replay the owner's exact screenshot turns as unit tests, including small talk, a repeated question and "yo'q" after a contact ask. Keep the test chat's turn signals the same as a real chat's.

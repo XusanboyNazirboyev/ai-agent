@@ -65,6 +65,18 @@ describe('test chat state', () => {
     ]);
   });
 
+  it('sends back what each assistant reply asked, so it is not asked again', () => {
+    const state = withReply(
+      newChat('s4'),
+      'narxi qancha',
+      reply({ reply: 'Qaysi tizim?', askedSlot: 'currentSystem' }),
+    );
+    expect(requestBody(state, 'narx').history).toEqual([
+      { role: 'customer', text: 'narxi qancha' },
+      { role: 'agent', text: 'Qaysi tizim?', askedSlot: 'currentSystem' },
+    ]);
+  });
+
   it('sends only the newest turns and never an oversized text', () => {
     let state = newChat('s2');
     for (let i = 0; i < 40; i += 1)

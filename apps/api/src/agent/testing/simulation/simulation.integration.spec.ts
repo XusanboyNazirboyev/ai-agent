@@ -16,6 +16,7 @@ import { ScriptedCustomer } from './customer.js';
 import { runScenario } from './runner.js';
 import { loadScenarios, type Scenario, type SimLanguage } from './scenario.js';
 import { simulationSettings } from './world.js';
+import { UZ_LATN } from '../../../locales/locale-packs.js';
 
 /**
  * The harness end to end through the real v1 pipeline with a scripted model
@@ -186,6 +187,8 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
   });
 
   it('completes a CRM enquiry only after the pipeline captures a phone number', async () => {
+    const WORDED_PRICE_ASK =
+      'Aniq narxni menejerimiz hisoblab beradi. Hozir qaysi tizimdan foydalanasiz?';
     const soft = EVAL_PACKS.software;
     const base = byId('soft-05');
     const phone = '+998901234567';
@@ -204,6 +207,8 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
     };
     const result = await run(scenario, 'uz-Latn', [
       extraction({}, 'price', 'uz', 'Latn', soft),
+      // The price question's detail ask is worded by the model (2026-12-07).
+      { kind: 'tools', text: WORDED_PRICE_ASK },
       extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', soft),
       extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', soft),
       extraction({}, 'other', 'uz', 'Latn', soft),
@@ -217,9 +222,9 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
         .filter((entry) => entry.from === 'business')
         .map((entry) => entry.text),
     ).toEqual([
-      soft.slots[0]?.questions['uz-Latn'],
+      WORDED_PRICE_ASK,
       soft.slots[1]?.questions['uz-Latn'],
-      soft.contactQuestion?.['uz-Latn'],
+      `${UZ_LATN.templates.priceOnRequest} ${soft.contactQuestion?.['uz-Latn']}`,
       expect.stringContaining('bog‘lanib, aniq ma’lumot va taklif'),
       soft.handoverMessage?.['uz-Latn'],
     ]);
