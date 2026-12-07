@@ -2,6 +2,13 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (fix/natural-detail-asks): owner screenshots, round 2
+
+- **"omon crmni olmoqchiman" got a bare "Hozir qaysi tizimdan foydalanasiz?".** Every request-detail ask, not only price ones, is now worded by the model (`ask_detail`): the model reacts to the message and says the detail helps prepare a fitting offer. The pack's question is the fallback. An ask appended to a model-written knowledge answer stays bare.
+- **Contact ask, then "yoq", then "nega" got a product pitch from the knowledge.** A why-question now gets `contactPurpose` when either of the last two agent messages asked for a contact.
+- Verified locally: typecheck; lint; format check; API unit tests (5331 passed); the simulation, sandbox and test-chat integration specs.
+- Full integration run: one failure, `catalog-sync` BullMQ. It also failed before this change.
+
 ## 2026-12-07 (fix/learn-opaque-ids): "Chatlarni o‘qib bo‘lmadi"
 
 - **The learn-from-chats scan failed on staging every time with `ERROR` (omon-crm, 09:35 UTC).** The Graph client accepted only numeric conversation and message ids, so the first message threw a `RangeError`. Meta's sample message id is the opaque string `aWdGGiblWZ...` (conversations-api docs, read 2026-12-07). Conversation and message ids now pass an id-only character check and are URL-encoded; path and query characters are still refused. The failure log now names the error type. Verified locally: Graph unit tests (new opaque-id and refusal cases), full API unit suite, learning integration specs, typecheck, lint, format. Not verified: a live scan; the owner should press scan again after deploy.

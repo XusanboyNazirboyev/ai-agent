@@ -799,9 +799,13 @@ export async function runAgentTurn(
     input.contact?.givenNow !== true &&
     lastAgentText !== undefined &&
     asksForContact(lastAgentText);
-  // "Why do you need my number?" right after a contact ask.
+  // "Why do you need my number?" after a contact ask, also when the "fine,
+  // ask here" reply to a decline came in between (owner screenshot 2026-12-07).
   if (
-    contactJustAsked &&
+    !fromComment &&
+    !asked &&
+    input.contact?.givenNow !== true &&
+    recentAgentTexts(2).some(asksForContact) &&
     locales
       .all()
       .some(({ contactPurposeQuestions }) =>
@@ -1412,6 +1416,8 @@ export async function runAgentTurn(
     wanted: boolean,
     afterAnswer: boolean,
     lead = '',
+    // False when the ask is appended to an answer the model writes anyway.
+    wordAsk = true,
   ): Promise<AgentTurnResult | undefined> => {
     // A price question in a pack that hides prices first hears why no number
     // is given (owner 2026-12-07: a bare detail question read as ignoring it).
@@ -1463,10 +1469,15 @@ export async function runAgentTurn(
       (question !== undefined &&
         recentAgentTexts(6).some((text) => text.includes(question)));
     if (detail && question && !askedBefore) {
-      const worded = priceAsked
+      // Owner 2026-12-07 ("omon crmni olmoqchiman" -> a bare "which system?"):
+      // the model reacts to the message and says why it asks; the pack's
+      // question is the fallback.
+      const worded = wordAsk
         ? await conversationalReply({
             kind: 'ask_detail',
-            convey: opener,
+            convey:
+              opener ||
+              'This detail helps a colleague prepare an offer that fits the customer.',
             ask: question,
           })
         : undefined;
@@ -1721,10 +1732,6 @@ export async function runAgentTurn(
     // The intent comes from the classifier, never from the customer's words.
     // A pack may opt in (slots with requiredFor 'handover') to be asked its
     // request details, then once for a phone number, before the hand-over.
-    const details = await collectDetailsThenHandover(
-      intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
-      true,
-    );
     // shortcut: a "?" is the only question signal (no model call); upgrade to
     // a classifier flag if questions without one are missed.
     // Prices never come from knowledge text (D1); other "handover" intents
@@ -1732,6 +1739,12 @@ export async function runAgentTurn(
     // answered from the knowledge first (sim soft-11).
     const asksQuestion =
       /[?？؟]/u.test(input.customerText) && intent !== 'price';
+    const details = await collectDetailsThenHandover(
+      intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
+      true,
+      '',
+      !asksQuestion,
+    );
     if (details && !asksQuestion) return details;
     // D4 bent lightly: code still decides the step; the model words the answer before it.
     if (details) pendingStep = details;

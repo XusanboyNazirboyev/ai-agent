@@ -536,4 +536,75 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
       'uz-Latn',
     ]);
   });
+  it('owner screenshot: "omon crmni olmoqchiman" -> the detail ask reacts to the message (model-worded)', async () => {
+    const welcome =
+      'Ajoyib, xursandmiz! Sizga mos taklif tayyorlashimiz uchun: hozir qaysi tizimdan foydalanasiz?';
+    const buy = await run(
+      'omon crmni olmoqchiman',
+      [
+        extraction({}, 'booking_interest', 'uz', 'Latn', pack),
+        { kind: 'tools', text: welcome },
+      ],
+      found,
+    );
+    expect(buy.result.askedSlot).toBe('currentSystem');
+    expect(buy.result.reply).toBe(welcome);
+    const none =
+      'Tushunarli, unda noldan boshlaymiz. Tizimdan nechta xodimingiz foydalanadi?';
+    const next = await run(
+      'hech qaysi',
+      [
+        extraction(
+          { currentSystem: 'hech qaysi' },
+          'details',
+          'uz',
+          'Latn',
+          pack,
+        ),
+        { kind: 'tools', text: none },
+      ],
+      found,
+      {
+        history: [
+          { role: 'customer', text: 'omon crmni olmoqchiman' },
+          { role: 'agent', text: welcome },
+        ],
+        progress: {
+          priorTurns: [
+            {
+              outcome: 'ASKED_SLOT',
+              askedSlot: 'currentSystem',
+              slotsFilled: 0,
+              textFingerprint: 'b',
+            },
+          ],
+        },
+      },
+    );
+    expect(next.result.askedSlot).toBe('teamSize');
+    expect(next.result.reply).toBe(none);
+  });
+
+  it('the bare pack question is only the fallback when the model fails', async () => {
+    const { result } = await run(
+      'omon crmni olmoqchiman',
+      [extraction({}, 'booking_interest', 'uz', 'Latn', pack)],
+      found,
+    );
+    expect(result.askedSlot).toBe('currentSystem');
+    expect(result.reply).toBe(pack.slots[0]!.questions['uz-Latn']);
+  });
+  it('owner screenshot: contact ask -> "yoq" -> "nega" hears why a contact was asked, not a product pitch', async () => {
+    const { result } = await run('nega', [], found, {
+      history: [
+        { role: 'agent', text: pack.contactQuestion!['uz-Latn'] },
+        { role: 'customer', text: 'yoq' },
+        { role: 'agent', text: UZ_LATN.templates.offerDeclined },
+      ],
+      contact: { ...noPhone, phoneRequested: true },
+    });
+    expect(result.reply).toBe(UZ_LATN.templates.contactPurpose);
+    expect(result.tools).toEqual([]);
+    expect(result.handover).toBeUndefined();
+  });
 });

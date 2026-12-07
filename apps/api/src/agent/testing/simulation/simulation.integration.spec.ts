@@ -187,6 +187,8 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
   });
 
   it('completes a CRM enquiry only after the pipeline captures a phone number', async () => {
+    const WORDED_STAFF_ASK =
+      'Excel bilan ishlash tanish. Tizimdan nechta xodimingiz foydalanadi?';
     const WORDED_PRICE_ASK =
       'Aniq narxni menejerimiz hisoblab beradi. Hozir qaysi tizimdan foydalanasiz?';
     const soft = EVAL_PACKS.software;
@@ -210,6 +212,7 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
       // The price question's detail ask is worded by the model (2026-12-07).
       { kind: 'tools', text: WORDED_PRICE_ASK },
       extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', soft),
+      { kind: 'tools', text: WORDED_STAFF_ASK },
       extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', soft),
       extraction({}, 'other', 'uz', 'Latn', soft),
     ]);
@@ -223,7 +226,7 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
         .map((entry) => entry.text),
     ).toEqual([
       WORDED_PRICE_ASK,
-      soft.slots[1]?.questions['uz-Latn'],
+      WORDED_STAFF_ASK,
       `${UZ_LATN.templates.priceOnRequest} ${soft.contactQuestion?.['uz-Latn']}`,
       expect.stringContaining('bog‘lanib, aniq ma’lumot va taklif'),
       soft.handoverMessage?.['uz-Latn'],
