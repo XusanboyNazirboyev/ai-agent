@@ -5,6 +5,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 ## 2026-12-07 (feat/human-contact)
 
 - **Contact asks and repeats ([ADR 073](adr/073-human-like-conversation.md) amendment):** waiting-for-contact replies answer the customer's message (no canned loop); one shared contact-ask rule (after value, varied `phoneRequestVariants`, never twice in a row, never after a decline); repeat guard regenerates a draft equal to the last two agent messages. Unit suite, lint, format, typecheck and `action-eval` integration run locally; not pushed.
+- **Longer chat memory (owner 2026-12-07).** `AGENT_HISTORY_MESSAGES` default 8 → 20 (max 40), and the simulation world uses 20. Owner declined cross-conversation memory of returning customers. More input tokens per turn; cost to be measured in the next sim.
 
 ## 2026-12-05 (feat/agents-wip-2026-11-28)
 

@@ -468,7 +468,7 @@ const environmentSchema = postgresEnvironmentSchema
       .min(500)
       .max(30_000)
       .default(8_000),
-    AGENT_HISTORY_MESSAGES: z.coerce.number().int().min(0).max(20).default(8),
+    AGENT_HISTORY_MESSAGES: z.coerce.number().int().min(0).max(40).default(20),
     /** Whole-turn deadline (model + tools); on expiry the turn hands over. */
     AGENT_TURN_TIMEOUT_MS: z.coerce
       .number()
