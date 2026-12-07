@@ -46,6 +46,8 @@ const reply = (status: number, body: unknown) =>
 interface Fake {
   /** conversation id -> messages (oldest first); `gone` ones answer "deleted". */
   conversations: Map<string, { from: string; text?: string; gone?: boolean }[]>;
+  /** Reading this conversation answers Meta's rate-limit error (code 4). */
+  rateLimitedAt?: string;
 }
 /** A fake Graph API: conversations (paged by 100), message ids, message details. */
 function transport(fake: Fake, me: string) {
@@ -75,6 +77,8 @@ function transport(fake: Fake, me: string) {
     }
     if (url.searchParams.get('fields') === 'messages') {
       const id = path;
+      if (fake.rateLimitedAt === id)
+        return reply(400, { error: { code: 4, message: 'limit' } });
       const list = fake.conversations.get(id) ?? [];
       return reply(200, {
         id,
@@ -203,6 +207,7 @@ function build(fake: Fake, me: string, extra: { trusted?: string[] } = {}) {
   const graph = new InstagramGraphClient(
     net.request as unknown as typeof fetch,
   );
+  graph.conversationsIntervalMs = 0;
   const scanner = tenantScoped(
     new ChatLearningScanner(
       prisma,
@@ -279,6 +284,30 @@ describe('learning from Instagram and Messenger chats (ADR 104)', () => {
       suggestions: 2,
     });
     expect(JSON.stringify(scan)).not.toContain(TOKEN);
+  });
+
+  // Staging 2026-12-07: every scan ended META_rate_limited (Meta allows 2
+  // Conversations API calls per second per account).
+  it('a rate limit mid-scan keeps what was read: DONE with those suggestions', async () => {
+    const w = await world();
+    const b = build(
+      {
+        conversations: chat('Toshkentda, Chilonzorda joylashganmiz.'),
+        rateLimitedAt: '5002',
+      },
+      w.account.externalAccountId,
+    );
+    await db.tenant.update({
+      where: { id: w.t.id },
+      data: { config: { learning: { consentAt: new Date().toISOString() } } },
+    });
+    await b.scanner.run(w.t.id, w.account.id);
+    const scan = (await b.state.scans(w.t.id))[w.account.id];
+    expect(scan).toMatchObject({ status: 'DONE' });
+    const rows = await db.faqSuggestion.findMany({
+      where: { tenantId: w.t.id },
+    });
+    expect(rows.map((r) => r.question)).toContain('Qayerda joylashgansiz?');
   });
 
   it('Facebook Messenger uses the Page token and platform=messenger', async () => {

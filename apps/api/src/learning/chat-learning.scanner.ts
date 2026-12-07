@@ -101,16 +101,34 @@ export class ChatLearningScanner {
     transcripts: Transcript[];
     conversations: number;
   }> {
+    // shortcut: Meta's rate limit stops the reading and the scan learns from
+    // what was read; a resumable scan would fetch the rest later.
+    const limited = (error: unknown): boolean =>
+      error instanceof InstagramApiError && error.kind === 'rate_limited';
     const ids: string[] = [];
     let next: string | undefined;
     do {
-      const page = await this.graph.listConversations(target, next);
+      let page: Awaited<ReturnType<InstagramGraphClient['listConversations']>>;
+      try {
+        page = await this.graph.listConversations(target, next);
+      } catch (error) {
+        if (limited(error) && ids.length > 0) break;
+        throw error;
+      }
       ids.push(...page.ids);
       next = page.next;
     } while (next && ids.length < MAX_CONVERSATIONS);
     const transcripts: Transcript[] = [];
     for (const id of ids.slice(0, MAX_CONVERSATIONS)) {
-      const messages = await this.graph.conversationMessages(target, id);
+      let messages: Awaited<
+        ReturnType<InstagramGraphClient['conversationMessages']>
+      >;
+      try {
+        messages = await this.graph.conversationMessages(target, id);
+      } catch (error) {
+        if (limited(error) && transcripts.length > 0) break;
+        throw error;
+      }
       if (messages.some((m) => m.from === 'customer'))
         transcripts.push({ messages });
     }

@@ -2,6 +2,12 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (fix/learn-rate-limit): scan hit Meta's rate limit
+
+- **After the id fix, every staging scan ended `META_rate_limited`.** The scanner sent one call per conversation and one per message, back to back. Meta allows 2 Conversations API calls per second per Instagram professional account (developers.facebook.com/docs/graph-api/overview/rate-limiting, read 2026-12-07).
+- Conversations API calls are now spaced 600 ms apart per account. A rate-limit error mid-scan stops the reading, and the scan learns from what it already read (status DONE). A full 200-conversation scan can take tens of minutes.
+- Verified locally: Graph unit tests (pacing case), learning integration specs (new partial-scan case), API unit suite, typecheck, lint, format. Not verified: a live scan.
+
 ## 2026-12-07 (fix/natural-detail-asks): owner screenshots, round 2
 
 - **"omon crmni olmoqchiman" got a bare "Hozir qaysi tizimdan foydalanasiz?".** Every request-detail ask, not only price ones, is now worded by the model (`ask_detail`): the model reacts to the message and says the detail helps prepare a fitting offer. The pack's question is the fallback. An ask appended to a model-written knowledge answer stays bare.

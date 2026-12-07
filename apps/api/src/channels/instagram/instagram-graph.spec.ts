@@ -213,6 +213,18 @@ describe('Instagram Graph client: conversations (ADR 104)', () => {
   const CONV = 'aWdfZAG06MTpJR01lc3NhZA2VUaHJlYWQ6MTc4NDE0';
   const MSG = 'aWdGGiblWZAG1faXRlbToxOklHTWVzc2FnZAUlE';
 
+  it('spaces Conversations API calls per account (2 per second documented)', async () => {
+    const { graph } = client([
+      { status: 200, body: { data: [] } },
+      { status: 200, body: { data: [] } },
+      { status: 200, body: { data: [] } },
+    ]);
+    graph.conversationsIntervalMs = 40;
+    const started = Date.now();
+    for (let i = 0; i < 3; i++) await graph.listConversations(target);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(75);
+  });
+
   it('reads the messages of a conversation whose ids are not numeric', async () => {
     const { graph, calls } = client([
       { status: 200, body: { data: [{ id: CONV }] } },

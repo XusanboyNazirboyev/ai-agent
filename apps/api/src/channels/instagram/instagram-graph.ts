@@ -144,8 +144,18 @@ function requireOpaqueId(value: string, what: string): string {
   return encodeURIComponent(value);
 }
 
+/**
+ * Conversations API: "Your app can make 2 calls per second per Instagram
+ * professional account" (developers.facebook.com/docs/graph-api/overview/
+ * rate-limiting, read 2026-12-07). 600 ms between calls keeps a margin.
+ */
+export const CONVERSATIONS_CALL_INTERVAL_MS = 600;
+
 @Injectable()
 export class InstagramGraphClient {
+  /** Spacing of Conversations API calls per account (tests set 0). */
+  conversationsIntervalMs = CONVERSATIONS_CALL_INTERVAL_MS;
+  private readonly nextConversationsCall = new Map<string, number>();
   private readonly request: InstagramFetch;
   private readonly base: string;
   private readonly facebookBase: string;
@@ -167,6 +177,17 @@ export class InstagramGraphClient {
       config?.get('INSTAGRAM_API_BASE_URL', { infer: true }) ??
       FACEBOOK_GRAPH_BASE_URL
     ).replace(/\/+$/u, '');
+  }
+
+  /** Waits for the account's next Conversations API slot (one process). */
+  private async paced(accountId: string): Promise<void> {
+    const now = Date.now();
+    const at = Math.max(now, this.nextConversationsCall.get(accountId) ?? 0);
+    this.nextConversationsCall.set(
+      accountId,
+      at + this.conversationsIntervalMs,
+    );
+    if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
   }
 
   /** Reads JSON; a network failure here never sent anything, so it is temporary. */
@@ -446,6 +467,7 @@ export class InstagramGraphClient {
       url.searchParams.set('platform', target.platform);
       url.searchParams.set('access_token', target.token);
     }
+    await this.paced(target.accountId);
     const body = (await this.call(url.toString(), {
       method: 'GET',
       redirect: 'error',
@@ -483,6 +505,7 @@ export class InstagramGraphClient {
     );
     list.searchParams.set('fields', 'messages');
     list.searchParams.set('access_token', target.token);
+    await this.paced(target.accountId);
     const body = (await this.call(list.toString(), {
       method: 'GET',
       redirect: 'error',
@@ -509,6 +532,7 @@ export class InstagramGraphClient {
         from?: { id?: unknown };
         message?: unknown;
       } | null;
+      await this.paced(target.accountId);
       try {
         message = (await this.call(url.toString(), {
           method: 'GET',
