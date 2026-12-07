@@ -182,6 +182,8 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     const known = {
       slots: { currentSystem, teamSize: { value: '3', source: 'customer' } },
       contact: { hasPhone: false, phoneRequested: true },
+      // The contact was just asked (2026-12-07 rule: never in two replies in a row).
+      history: [{ role: 'agent', text: pack.contactQuestion!['uz-Latn'] }],
     };
     const question = await run(
       'dastur haqida qisqacha malumot ber',
@@ -328,5 +330,43 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         expect(text).not.toMatch(
           /narx|нарх|менежер|menejer|цен|менеджер|price|manager/iu,
         );
+  });
+
+  it('waiting for contact: "ha" twice never gets the same canned line twice in a row', async () => {
+    const known = {
+      slots: { currentSystem, teamSize: { value: '3', source: 'customer' } },
+      contact: { hasPhone: false, phoneRequested: true },
+    };
+    const first = await run(
+      'ha',
+      [extraction({}, 'price', 'uz', 'Latn', pack)],
+      empty,
+      known,
+    );
+    expect(first.result.outcome).toBe('ANSWERED');
+    const second = await run(
+      'ha',
+      [extraction({}, 'price', 'uz', 'Latn', pack)],
+      empty,
+      { ...known, history: [{ role: 'agent', text: first.result.reply }] },
+    );
+    expect(second.result.reply).not.toBe(first.result.reply);
+  });
+
+  it('waiting for contact: the model answers what the customer wrote', async () => {
+    const answer = 'Jamoamiz aniq taklifni yuborishi uchun kontakt kerak.';
+    const { result } = await run(
+      'nima kerak',
+      [
+        extraction({}, 'price', 'uz', 'Latn', pack),
+        { kind: 'tools', text: answer },
+      ],
+      empty,
+      {
+        slots: { currentSystem, teamSize: { value: '3', source: 'customer' } },
+        contact: { hasPhone: false, phoneRequested: true },
+      },
+    );
+    expect(result.reply).toContain(answer);
   });
 });

@@ -340,6 +340,12 @@ export const UZ_LATN: LocalePack = {
     'qo‘ng‘iroq qilmang',
   ],
   phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
+  phoneRequestVariants: [
+    'Aniq ma’lumotni tayyorlab yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldirsangiz bo‘ladi.',
+    'Sizga mos variantlarni batafsil yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldiring.',
+    'Hamkasbimiz qulay vaqtda aniqlashtirib bera olishi uchun telefon raqamingizni qoldirsangiz, juda yaxshi bo‘lardi.',
+    'Savollaringizga to‘liq javob berishimiz uchun telefon raqamingiz yoki Telegram username’ingizni yozib qoldiring.',
+  ],
 };
 
 export const UZ_CYRL: LocalePack = {
@@ -611,6 +617,12 @@ export const UZ_CYRL: LocalePack = {
     'қўнғироқ қилманг',
   ],
   phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
+  phoneRequestVariants: [
+    'Аниқ маълумотни тайёрлаб юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдирсангиз бўлади.',
+    'Сизга мос вариантларни батафсил юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдиринг.',
+    'Ҳамкасбимиз қулай вақтда аниқлаштириб бера олиши учун телефон рақамингизни қолдирсангиз, жуда яхши бўларди.',
+    'Саволларингизга тўлиқ жавоб беришимиз учун телефон рақамингиз ёки Telegram username’ингизни ёзиб қолдиринг.',
+  ],
 };
 
 export const RU: LocalePack = {
@@ -881,6 +893,12 @@ export const RU: LocalePack = {
     'не звоните',
   ],
   phoneAskStems: ['номер телефона', 'оставьте номер', 'оставьте телефон'],
+  phoneRequestVariants: [
+    'Чтобы мы подготовили и отправили точную информацию, оставьте номер телефона или Telegram username.',
+    'Чтобы прислать вам подходящие варианты подробнее, оставьте номер телефона или Telegram username.',
+    'Коллега уточнит детали в удобное время, оставьте номер телефона, пожалуйста.',
+    'Чтобы ответить на все вопросы подробно, оставьте номер телефона или Telegram username.',
+  ],
 };
 
 export const EN: LocalePack = {
@@ -1162,6 +1180,12 @@ export const EN: LocalePack = {
     "don't call",
   ],
   phoneAskStems: ['phone number', 'leave your number', 'leave a phone'],
+  phoneRequestVariants: [
+    'So we can prepare and send you the exact details, you can leave your phone number or Telegram username.',
+    'To send you the options that fit you in detail, please leave your phone number or Telegram username.',
+    'A colleague can follow up at a convenient time if you leave a phone number.',
+    'To answer everything in full, feel free to leave your phone number or Telegram username.',
+  ],
 };
 
 export const INITIAL_LOCALE_PACKS: readonly LocalePack[] = [

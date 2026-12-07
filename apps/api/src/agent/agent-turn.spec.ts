@@ -933,3 +933,99 @@ describe('agent turn: phone request etiquette', () => {
     expect(result.phoneRequested).toBe(true);
   });
 });
+
+describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
+  const quoteScript = (draft: string): ScriptStep[] => [
+    extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+    {
+      kind: 'tools',
+      toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
+    },
+    {
+      kind: 'tools',
+      toolCalls: [{ name: 'get_quote', input: { offerId: WEEKDAY } }],
+    },
+    { kind: 'tools', text: draft },
+  ];
+  const valueTurn = (
+    history: { role: 'customer' | 'agent'; text: string }[],
+    text = 'Oflayn IELTS narxi qancha?',
+    draft = '{{F1}} narxi {{F10}}.',
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: script(...quoteScript(draft)),
+      text,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true },
+        history,
+      },
+    });
+
+  it('never asks right after a reply that asked; asks again with another wording next time', async () => {
+    const afterAsk = await valueTurn([
+      { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+    ]);
+    expect(afterAsk.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+    expect(afterAsk.result.phoneRequested).toBeUndefined();
+    const later = await valueTurn([
+      { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+      { role: 'customer', text: 'rahmat' },
+      { role: 'agent', text: 'Marhamat, yana savol bo‘lsa yozing.' },
+    ]);
+    expect(later.result.phoneRequested).toBe(true);
+    const variant = UZ_LATN.phoneRequestVariants.find((v) =>
+      later.result.reply.includes(v),
+    );
+    expect(variant).toBeDefined();
+    expect(later.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+  });
+
+  it('never asks after a decline', async () => {
+    const { result } = await valueTurn(
+      [
+        { role: 'customer', text: 'yo‘q bermayman' },
+        { role: 'agent', text: 'Xo‘p, shu yerda davom etamiz.' },
+      ],
+      'Oflayn IELTS narxi qancha?',
+    );
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.phoneRequested).toBeUndefined();
+    expect(result.reply).not.toMatch(/telefon raqam/iu);
+  });
+
+  it('rewrites a model draft that repeats the previous agent message', async () => {
+    const repeated = 'Albatta, yana bir bor ayting-chi.';
+    const provider = script(...quoteScript(repeated), {
+      kind: 'tools',
+      text: '{{F1}} narxi {{F10}}.',
+    });
+    const { result } = await runTurn({
+      provider,
+      text: 'Oflayn IELTS narxi qancha?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: true, phoneRequested: false },
+        history: [{ role: 'agent', text: repeated }],
+      },
+    });
+    expect(result.regenerated).toBe(true);
+    expect(result.reply).not.toBe(repeated);
+    expect(result.reply).toContain('IELTS');
+  });
+
+  it.each([UZ_LATN, UZ_CYRL, RU, EN])(
+    'every phone request variant of $id contains a phone-ask stem',
+    (locale) => {
+      expect(locale.phoneRequestVariants.length).toBeGreaterThanOrEqual(3);
+      for (const variant of locale.phoneRequestVariants) {
+        const text = variant.toLowerCase();
+        expect(
+          (locale.phoneAskStems ?? []).some((stem) =>
+            text.includes(stem.toLowerCase()),
+          ),
+        ).toBe(true);
+      }
+    },
+  );
+});

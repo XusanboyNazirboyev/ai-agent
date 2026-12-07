@@ -590,6 +590,38 @@ export async function runAgentTurn(
       ? locale().templates.offerOperator
       : text;
   };
+  const recentAgentTexts = (count: number): string[] =>
+    input.history
+      .filter((h) => h.role === 'agent')
+      .slice(-count)
+      .map((h) => h.text);
+  // Owner 2026-12-07: a contact ask comes after value, in varied wording, never
+  // twice in a row and never after a decline. Code decides; wording is locale/pack.
+  const contactAskFor = (reply: string): string | undefined => {
+    const contact = input.contact;
+    if (!contact || contact.hasPhone || contact.givenNow) return undefined;
+    if (customerDeclinedPhone(input.customerText, input.history, locales.all()))
+      return undefined;
+    const options = [
+      pack.contactQuestion?.[localeId],
+      locale().templates.phoneRequest,
+      ...locale().phoneRequestVariants,
+    ].filter((text): text is string => !!text);
+    const previous = recentAgentTexts(1)[0];
+    if (
+      previous !== undefined &&
+      (replyAlreadyAsksForPhone(previous, locales.all()) ||
+        options.some((option) => previous.includes(option)))
+    )
+      return undefined;
+    if (/[?？؟]/u.test(reply) || replyAlreadyAsksForPhone(reply, locales.all()))
+      return undefined;
+    const recent = recentAgentTexts(4);
+    return (
+      options.find((o) => !recent.some((text) => text.includes(o))) ??
+      options[0]
+    );
+  };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
   const noReply = (extra: Partial<AgentTurnResult> = {}): AgentTurnResult =>
@@ -767,7 +799,7 @@ export async function runAgentTurn(
           ),
       )
   )
-    return build(locale().templates.contactPurpose, 'ANSWERED');
+    return build(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
 
   // 1-2. Candidate slots: deterministic enum matches plus model extraction.
   const deterministic = detectEnumSlots(pack, input.customerText);
@@ -1349,11 +1381,11 @@ export async function runAgentTurn(
   // takes over. Runs when `wanted`, when every detail is known, or (if
   // `afterAnswer`) right after a handover slot was answered. `lead` (e.g.
   // "nothing found") comes before the question it asks.
-  const collectDetailsThenHandover = (
+  const collectDetailsThenHandover = async (
     wanted: boolean,
     afterAnswer: boolean,
     lead = '',
-  ): AgentTurnResult | undefined => {
+  ): Promise<AgentTurnResult | undefined> => {
     const say = (text: string): string => (lead ? `${lead} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
@@ -1396,8 +1428,20 @@ export async function runAgentTurn(
       waitingForRequiredContact &&
       input.contact?.phoneRequested &&
       !gaveDetail
-    )
-      return finish(say(locale().templates.contactPurpose), 'ANSWERED');
+    ) {
+      // Answer what the customer wrote; the canned purpose line is only a
+      // fallback and is never sent twice in a row.
+      const worded = await conversationalReply({
+        kind: 'conversation',
+        convey:
+          'A contact lets a colleague send the exact offer. The customer may keep asking questions here meanwhile.',
+        ask: '',
+      });
+      return finish(
+        worded ?? unrepeated(say(locale().templates.contactPurpose)),
+        'ANSWERED',
+      );
+    }
     if (
       input.contact &&
       !input.contact.hasPhone &&
@@ -1487,7 +1531,7 @@ export async function runAgentTurn(
   if (pack.hidePrices && !knowledgeTurn && !regulated && !schedulingTurn) {
     // An answered detail is not a trigger here: the catalog answer comes
     // first and the next detail is asked after it (nextQuestion).
-    const details = collectDetailsThenHandover(intent === 'price', false);
+    const details = await collectDetailsThenHandover(intent === 'price', false);
     if (details) return details;
   }
 
@@ -1593,7 +1637,7 @@ export async function runAgentTurn(
     // The intent comes from the classifier, never from the customer's words.
     // A pack may opt in (slots with requiredFor 'handover') to be asked its
     // request details, then once for a phone number, before the hand-over.
-    const details = collectDetailsThenHandover(
+    const details = await collectDetailsThenHandover(
       intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
       true,
     );
@@ -1647,14 +1691,18 @@ export async function runAgentTurn(
         firstMissing(pack, slots, 'handover') === undefined
       )
         return handover('NO_DATA');
-      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
+      return (
+        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+      );
     }
   } else if (
     !schedulingTurn &&
     (!tools || !tools.available().includes('search_catalog'))
   ) {
     if (pack.requireHandoverContact)
-      return collectDetailsThenHandover(true, true) ?? handover('NO_DATA');
+      return (
+        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+      );
     return handover('NO_DATA');
   }
   // A scheduling turn needs no catalog search: its context is the service
@@ -1735,7 +1783,7 @@ export async function runAgentTurn(
         firstMissing(pack, slots, 'handover') === undefined
       )
     ) {
-      const details = collectDetailsThenHandover(
+      const details = await collectDetailsThenHandover(
         true,
         true,
         locale().templates.noResults,
@@ -2001,14 +2049,44 @@ export async function runAgentTurn(
     if (listed.outcome !== 'FALLBACK' || listed.shownFactIds.length > 0)
       return listed;
   }
-  // ADR 073 A2: never the previous bot message again, word for word.
-  if (
-    checked.rendered !== undefined &&
-    lastAgentText !== undefined &&
-    checked.rendered.trim() === lastAgentText
-  ) {
+  // ADR 073 A2 (amended 2026-12-07): never one of the last two bot messages
+  // again. The model rewrites once; a code fallback is the last resort.
+  const normText = (t: string): string =>
+    t.trim().replace(/\s+/gu, ' ').toLowerCase();
+  const repeatsEarlier = (text: string | undefined): boolean =>
+    text !== undefined &&
+    recentAgentTexts(2).some((earlier) => normText(earlier) === normText(text));
+  if (repeatsEarlier(checked.rendered)) {
+    try {
+      stopwatch.countRound();
+      const retry = await stopwatch.time('respond', () =>
+        llm.withTools({
+          tier: 'STRONG',
+          purpose: 'respond',
+          system: replyPrompt.system,
+          messages: [
+            ...draft.messages,
+            {
+              role: 'user',
+              text: 'Your draft repeats an earlier message. Answer the latest message differently or add something new.',
+            },
+          ],
+          tools: [],
+          maxOutputTokens: deps.maxOutputTokens.respond,
+        }),
+      );
+      regenerated = true;
+      const again = retry.stopReason === 'end' ? guard(retry.text) : undefined;
+      if (again?.rendered && !repeatsEarlier(again.rendered)) checked = again;
+    } catch (error: unknown) {
+      if (!(error instanceof BudgetExhaustedError) && !isLlmError(error))
+        throw error;
+    }
+  }
+  if (checked.rendered !== undefined && repeatsEarlier(checked.rendered)) {
     const listed = fallback({ violations: checked.violations, regenerated });
-    if (listed.reply.trim() !== lastAgentText) return listed;
+    if (!repeatsEarlier(listed.reply)) return listed;
+    return finish(unrepeated(checked.rendered), 'ANSWERED', { regenerated });
   }
   if (!checked.rendered) {
     return handover('GUARDRAIL', {
@@ -2061,15 +2139,6 @@ export async function runAgentTurn(
     checked.rendered,
     locales.all(),
   );
-  const askPhone =
-    !collectsDetails &&
-    input.contact !== undefined &&
-    !input.contact.hasPhone &&
-    !input.contact.phoneRequested &&
-    (checked.references?.length ?? 0) > 0 &&
-    !/[?？؟]/u.test(checked.rendered) &&
-    !replyAsksForPhone &&
-    !customerDeclinedPhone(input.customerText, input.history, locales.all());
   const reply =
     collectsDetails &&
     !schedulingTurn &&
@@ -2077,25 +2146,29 @@ export async function runAgentTurn(
     !/[?？؟]/u.test(checked.rendered)
       ? `${checked.rendered}\n\n${nextQuestion}`
       : checked.rendered;
-  return finish(
-    askPhone ? `${reply}\n\n${locale().templates.phoneRequest}` : reply,
-    'ANSWERED',
-    {
-      shownFactIds: [...(checked.references ?? [])],
-      ...(schedulingTurn ? { askedSlot: SCHEDULING_MARK } : askedNow(reply)),
-      ...(askPhone || replyAsksForPhone ? { phoneRequested: true } : {}),
-      regenerated,
-      ...(firstViolations.length > 0
-        ? {
-            safety: {
-              status: 'BLOCKED' as const,
-              gate: 'DISPLAY' as const,
-              reasonCodes: firstViolations,
-            },
-          }
-        : {}),
-    },
-  );
+  // A pack that collects details keeps its first phone step; later value
+  // replies may re-ask under the shared rule.
+  const phoneAsk =
+    (checked.references?.length ?? 0) > 0 &&
+    (!collectsDetails || input.contact?.phoneRequested === true)
+      ? contactAskFor(reply)
+      : undefined;
+  const askPhone = phoneAsk !== undefined;
+  return finish(askPhone ? `${reply}\n\n${phoneAsk}` : reply, 'ANSWERED', {
+    shownFactIds: [...(checked.references ?? [])],
+    ...(schedulingTurn ? { askedSlot: SCHEDULING_MARK } : askedNow(reply)),
+    ...(askPhone || replyAsksForPhone ? { phoneRequested: true } : {}),
+    regenerated,
+    ...(firstViolations.length > 0
+      ? {
+          safety: {
+            status: 'BLOCKED' as const,
+            gate: 'DISPLAY' as const,
+            reasonCodes: firstViolations,
+          },
+        }
+      : {}),
+  });
 }
 
 /** Local calendar date `YYYY-MM-DD` of an instant in a time zone. */

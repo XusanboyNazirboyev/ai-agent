@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (feat/human-contact)
+
+- **Contact asks and repeats ([ADR 073](adr/073-human-like-conversation.md) amendment):** waiting-for-contact replies answer the customer's message (no canned loop); one shared contact-ask rule (after value, varied `phoneRequestVariants`, never twice in a row, never after a decline); repeat guard regenerates a draft equal to the last two agent messages. Unit suite, lint, format, typecheck and `action-eval` integration run locally; not pushed.
+
 ## 2026-12-05 (feat/agents-wip-2026-11-28)
 
 - **Rebased onto feat/production-pilot (2026-12-07, feat/consultant-tone).** Kept the pilot's request-details flow (`collectsDetails`, answer-only rule) and combined it with the phone etiquette; the shared conversation rules now also reach travel@2 and software (15 packs); "yo‘q bermayman" counts as a phone decline (owner test chat). Unit 5306 passed; integration, e2e and live eval not run locally.
