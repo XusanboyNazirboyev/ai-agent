@@ -219,8 +219,14 @@ export class ChatLearningScanner {
     } catch (error) {
       const code =
         error instanceof InstagramApiError ? `META_${error.kind}` : 'ERROR';
+      // The error name says where it broke (2026-12-07: a bare "ERROR" hid
+      // a RangeError on a non-numeric message id); never the message text.
       this.logger.error(
-        JSON.stringify({ event: 'chat_learning_failed', code }),
+        JSON.stringify({
+          event: 'chat_learning_failed',
+          code,
+          error: error instanceof Error ? error.name : typeof error,
+        }),
       );
       await fail(code);
       if (error instanceof InstagramApiError && error.retryable) throw error;

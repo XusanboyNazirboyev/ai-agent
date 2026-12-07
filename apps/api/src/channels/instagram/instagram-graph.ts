@@ -131,6 +131,19 @@ function requireId(value: string, what: string): string {
   return value;
 }
 
+/**
+ * Conversation and message ids are opaque strings, not numbers (official
+ * sample message id "aWdGGiblWZ...", developers.facebook.com/docs/
+ * instagram-platform/instagram-api-with-instagram-login/conversations-api,
+ * read 2026-12-07). Only id characters pass, never a path or query.
+ */
+const GRAPH_OPAQUE_ID = /^[A-Za-z0-9_\-=.:]{1,512}$/u;
+function requireOpaqueId(value: string, what: string): string {
+  if (!GRAPH_OPAQUE_ID.test(value) || /^\.+$/u.test(value))
+    throw new RangeError(`Invalid ${what}`);
+  return encodeURIComponent(value);
+}
+
 @Injectable()
 export class InstagramGraphClient {
   private readonly request: InstagramFetch;
@@ -466,7 +479,7 @@ export class InstagramGraphClient {
   ): Promise<{ from: 'customer' | 'staff'; text: string }[]> {
     const base = this.conversationsBase(target);
     const list = new URL(
-      `${base}/${requireId(conversationId, 'conversation id')}`,
+      `${base}/${requireOpaqueId(conversationId, 'conversation id')}`,
     );
     list.searchParams.set('fields', 'messages');
     list.searchParams.set('access_token', target.token);
@@ -489,7 +502,7 @@ export class InstagramGraphClient {
       .slice(-20);
     const out: { from: 'customer' | 'staff'; text: string }[] = [];
     for (const { id } of ids) {
-      const url = new URL(`${base}/${requireId(id, 'message id')}`);
+      const url = new URL(`${base}/${requireOpaqueId(id, 'message id')}`);
       url.searchParams.set('fields', 'id,created_time,from,to,message');
       url.searchParams.set('access_token', target.token);
       let message: {

@@ -2,6 +2,10 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (fix/learn-opaque-ids): "Chatlarni o‘qib bo‘lmadi"
+
+- **The learn-from-chats scan failed on staging every time with `ERROR` (omon-crm, 09:35 UTC).** The Graph client accepted only numeric conversation and message ids, so the first message threw a `RangeError`. Meta's sample message id is the opaque string `aWdGGiblWZ...` (conversations-api docs, read 2026-12-07). Conversation and message ids now pass an id-only character check and are URL-encoded; path and query characters are still refused. The failure log now names the error type. Verified locally: Graph unit tests (new opaque-id and refusal cases), full API unit suite, learning integration specs, typecheck, lint, format. Not verified: a live scan; the owner should press scan again after deploy.
+
 ## 2026-12-07 (fix/free-conversation-agent): owner screenshots
 
 - **The bot talks like a consultant instead of a questionnaire ([ADR 060](adr/060-knowledge-only-tenants.md) amendment 2026-12-07 b).**

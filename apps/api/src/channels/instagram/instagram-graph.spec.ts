@@ -200,3 +200,51 @@ describe('classifyInstagramError', () => {
     expect(classifyInstagramError(368, 400)).toBe('temporary');
   });
 });
+
+describe('Instagram Graph client: conversations (ADR 104)', () => {
+  // Official sample ids are opaque strings ("aWdGGiblWZ..."), not numbers;
+  // a numeric-only check failed every staging scan with "ERROR" (2026-12-07).
+  const target = {
+    platform: 'instagram' as const,
+    accountId: IG,
+    token: TOKEN,
+    unified: false,
+  };
+  const CONV = 'aWdfZAG06MTpJR01lc3NhZA2VUaHJlYWQ6MTc4NDE0';
+  const MSG = 'aWdGGiblWZAG1faXRlbToxOklHTWVzc2FnZAUlE';
+
+  it('reads the messages of a conversation whose ids are not numeric', async () => {
+    const { graph, calls } = client([
+      { status: 200, body: { data: [{ id: CONV }] } },
+      {
+        status: 200,
+        body: {
+          messages: {
+            data: [{ id: MSG, created_time: '2026-12-07T09:00:00+0000' }],
+          },
+        },
+      },
+      {
+        status: 200,
+        body: { id: MSG, from: { id: '555' }, message: 'Narxi qancha?' },
+      },
+    ]);
+    const { ids } = await graph.listConversations(target);
+    expect(ids).toEqual([CONV]);
+    const messages = await graph.conversationMessages(target, CONV);
+    expect(messages).toEqual([{ from: 'customer', text: 'Narxi qancha?' }]);
+    expect(new URL(calls[1]!.url).pathname.endsWith(`/${CONV}`)).toBe(true);
+    expect(new URL(calls[2]!.url).pathname.endsWith(`/${MSG}`)).toBe(true);
+  });
+
+  it.each(['../me', 'a/b', 'a?x=1', '..', ''])(
+    'refuses an id that could change the path or query: %j',
+    async (bad) => {
+      const { graph, calls } = client([]);
+      await expect(graph.conversationMessages(target, bad)).rejects.toThrow(
+        RangeError,
+      );
+      expect(calls).toHaveLength(0);
+    },
+  );
+});
