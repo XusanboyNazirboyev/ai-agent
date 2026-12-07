@@ -1806,16 +1806,20 @@ export async function runAgentTurn(
       },
     });
   }
-  // One polite request for a phone number, after value was delivered, no slot
+  // One polite request for a phone number, after value was delivered, no other
   // question is still pending in this reply, and the customer has not already
   // declined sharing a phone or asked to continue in this chat.
+  const replyAsksForPhone = replyAlreadyAsksForPhone(
+    checked.rendered,
+    locales.all(),
+  );
   const askPhone =
     input.contact !== undefined &&
     !input.contact.hasPhone &&
     !input.contact.phoneRequested &&
     (checked.references?.length ?? 0) > 0 &&
-    !askedNow(checked.rendered).askedSlot &&
-    !replyAlreadyAsksForPhone(checked.rendered, locales.all()) &&
+    !/[?？؟]/u.test(checked.rendered) &&
+    !replyAsksForPhone &&
     !customerDeclinedPhone(input.customerText, input.history, locales.all());
   return finish(
     askPhone
@@ -1827,7 +1831,7 @@ export async function runAgentTurn(
       ...(schedulingTurn
         ? { askedSlot: SCHEDULING_MARK }
         : askedNow(checked.rendered)),
-      ...(askPhone ? { phoneRequested: true } : {}),
+      ...(askPhone || replyAsksForPhone ? { phoneRequested: true } : {}),
       regenerated,
       ...(firstViolations.length > 0
         ? {
