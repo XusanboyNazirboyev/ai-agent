@@ -220,7 +220,7 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
       soft.slots[0]?.questions['uz-Latn'],
       soft.slots[1]?.questions['uz-Latn'],
       soft.contactQuestion?.['uz-Latn'],
-      expect.stringContaining('bog‘lana olishi uchun'),
+      expect.stringContaining('bog‘lanib, aniq ma’lumot va taklif'),
       soft.handoverMessage?.['uz-Latn'],
     ]);
     expect(result.tenantId).toBeDefined();
