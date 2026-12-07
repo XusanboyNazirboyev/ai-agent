@@ -272,7 +272,8 @@
       "slots": {
        "destination": "Antalya",
        "travelMonth": "july",
-       "partySize": "2"
+       "partySize": "2",
+       "childrenAges": "adults only"
       },
       "intent": "booking_interest",
       "language": "ru",
@@ -288,7 +289,8 @@
       "slots": {
        "destination": "Antalya",
        "travelMonth": "july",
-       "partySize": "2"
+       "partySize": "2",
+       "childrenAges": "adults only"
       },
       "intent": "other",
       "language": "ru",
@@ -308,7 +310,8 @@
       "slots": {
        "destination": "Antalya",
        "travelMonth": "july",
-       "partySize": "2"
+       "partySize": "2",
+       "childrenAges": "adults only"
       },
       "intent": "other",
       "language": "ru",
