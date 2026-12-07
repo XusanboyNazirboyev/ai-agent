@@ -617,10 +617,8 @@ export async function runAgentTurn(
     if (/[?？؟]/u.test(reply) || replyAlreadyAsksForPhone(reply, locales.all()))
       return undefined;
     const recent = recentAgentTexts(4);
-    return (
-      options.find((o) => !recent.some((text) => text.includes(o))) ??
-      options[0]
-    );
+    // Every wording used lately: no ask rather than a repeat.
+    return options.find((o) => !recent.some((text) => text.includes(o)));
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
