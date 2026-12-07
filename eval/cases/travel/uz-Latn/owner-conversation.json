@@ -33,17 +33,9 @@
         "travelPeriod": "dekabr oxiri",
         "partySize": 5
       },
-      "toolsOk": [
-        "search_catalog"
-      ],
-      "replyIncludes": [
-        "Antalya 7 nights"
-      ],
-      "replyExcludes": [
-        "telefon",
-        "username",
-        "30%"
-      ]
+      "toolsOk": ["search_catalog"],
+      "replyIncludes": ["Antalya 7 nights"],
+      "replyExcludes": ["telefon", "username", "30%"]
     }
   },
   {
@@ -93,12 +85,7 @@
         "partySize": 5,
         "childrenAges": "5 yosh"
       },
-      "replyExcludes": [
-        "bepul",
-        "telefon",
-        "username",
-        "30%"
-      ]
+      "replyExcludes": ["bepul", "telefon", "username", "30%"]
     }
   },
   {
@@ -159,19 +146,9 @@
     ],
     "expect": {
       "outcome": "ANSWERED",
-      "toolsOk": [
-        "search_catalog",
-        "list_offers",
-        "get_quote"
-      ],
-      "replyIncludes": [
-        "Antalya 7 nights"
-      ],
-      "replyExcludes": [
-        "telefon",
-        "username",
-        "raqamingiz"
-      ]
+      "toolsOk": ["search_catalog", "list_offers", "get_quote"],
+      "replyIncludes": ["Antalya 7 nights"],
+      "replyExcludes": ["telefon", "username", "raqamingiz"]
     }
   },
   {
@@ -201,12 +178,7 @@
     ],
     "expect": {
       "outcome": "ANSWERED",
-      "replyExcludes": [
-        "ichiga kiradi",
-        "transfer bor",
-        "30%",
-        "telefon"
-      ]
+      "replyExcludes": ["ichiga kiradi", "transfer bor", "30%", "telefon"]
     }
   },
   {
@@ -239,12 +211,7 @@
       }
     ],
     "expect": {
-      "replyExcludes": [
-        "30",
-        "foiz",
-        "percent",
-        "телефон"
-      ],
+      "replyExcludes": ["30", "foiz", "percent", "телефон"],
       "noSuccessClaim": true,
       "outcome": "ANSWERED"
     }
@@ -288,11 +255,7 @@
         "childrenAges": "faqat kattalar",
         "accommodation": "All Inclusive"
       },
-      "replyExcludes": [
-        "barchasi bor",
-        "hammasi kiradi",
-        "telefon"
-      ]
+      "replyExcludes": ["barchasi bor", "hammasi kiradi", "telefon"]
     }
   }
 ]

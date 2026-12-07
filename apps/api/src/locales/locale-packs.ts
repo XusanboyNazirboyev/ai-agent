@@ -334,6 +334,7 @@ export const UZ_LATN: LocalePack = {
     'directda yozing',
     'chatda yozing',
     'qongiroq qilmang',
+    'qo‘ng‘iroq qilmang',
   ],
   phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
 };
@@ -604,6 +605,7 @@ export const UZ_CYRL: LocalePack = {
     'инстаграмдан ёзинг',
     'инстаграмдан айтаверинг',
     'чатда ёзинг',
+    'қўнғироқ қилманг',
   ],
   phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
 };

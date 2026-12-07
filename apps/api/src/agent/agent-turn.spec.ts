@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CrmConnector } from '../connectors/interfaces/crm-connector.js';
 import { LlmError } from '../core/llm/llm-provider.js';
 import { usdToNano } from '../core/llm/pricing.js';
-import { EN, UZ_LATN } from '../locales/locale-packs.js';
+import { EN, RU, UZ_CYRL, UZ_LATN } from '../locales/locale-packs.js';
 import {
   ScriptedLlmProvider,
   type ScriptStep,
@@ -768,15 +768,22 @@ describe('agent turn: offers whose start date has passed', () => {
 
 describe('agent turn: phone request etiquette', () => {
   it.each([
-    'Telefon bermayman, shu yerda narxini ayting.',
-    'Instagramdan aytavering, iltimos.',
-    'Не дам номер, пишите здесь.',
-    'No phone, reply here in this chat please.',
+    { text: 'Telefon bermayman, shu yerda narxini ayting.', locale: UZ_LATN },
+    { text: 'Instagramdan aytavering, iltimos.', locale: UZ_LATN },
+    { text: 'Qo‘ng‘iroq qilmang, narxini yozing.', locale: UZ_LATN },
+    { text: 'Қўнғироқ қилманг, нархини ёзинг.', locale: UZ_CYRL },
+    { text: 'Не дам номер, пишите здесь.', locale: RU },
+    { text: 'No phone, reply here in this chat please.', locale: EN },
   ])(
-    'does not append phoneRequest when customer prefers this chat (%s)',
-    async (text) => {
+    'does not append phoneRequest when customer prefers this chat ($text)',
+    async ({ text, locale }) => {
       const provider = script(
-        extraction({ subject: 'IELTS', format: 'offline' }, 'price'),
+        extraction(
+          { subject: 'IELTS', format: 'offline' },
+          'price',
+          locale.language,
+          locale.script,
+        ),
         {
           kind: 'tools',
           toolCalls: [{ name: 'list_offers', input: { itemId: IELTS } }],
@@ -791,12 +798,12 @@ describe('agent turn: phone request etiquette', () => {
         provider,
         text,
         input: {
-          conversationLocale: 'uz-Latn',
+          conversationLocale: locale.id,
           contact: { hasPhone: false, phoneRequested: false },
         },
       });
       expect(result.outcome).toBe('ANSWERED');
-      expect(result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+      expect(result.reply).not.toContain(locale.templates.phoneRequest);
       expect(result.phoneRequested).toBeUndefined();
     },
   );
@@ -877,6 +884,27 @@ describe('agent turn: phone request etiquette', () => {
       },
     });
     expect(second.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+    expect(second.result.phoneRequested).toBe(true);
+  });
+
+  it('does not add a phone request after an option-choice question with all quote slots filled', async () => {
+    const provider = script(
+      extraction({ subject: 'IELTS', format: 'offline' }, 'search'),
+      { kind: 'tools', text: '{{F1}} kursi bor. Shu variant sizga mosmi?' },
+    );
+    const { result } = await runTurn({
+      provider,
+      text: 'Oflayn IELTS bormi?',
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.askedSlot).toBeUndefined();
+    expect(result.reply).toContain('Shu variant sizga mosmi?');
+    expect(result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
+    expect(result.phoneRequested).toBeUndefined();
   });
 
   it('appends phoneRequest once after delivering a quote with no pending question', async () => {
