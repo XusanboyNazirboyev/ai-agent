@@ -63,6 +63,7 @@ function useScanStatus(): ReturnType<typeof useQuery<ScanStatus>> {
 
 /** Maps a scan error code to the i18n suffix of its friendly message. */
 export function scanErrorKey(code: string | undefined): string {
+  if (code === 'META_rate_limited') return 'RATE_LIMITED';
   if (code?.startsWith('META_')) return 'META';
   if (
     code === 'NO_CONSENT' ||

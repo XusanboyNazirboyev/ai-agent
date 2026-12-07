@@ -54,6 +54,8 @@ export class InstagramApiError extends Error {
     readonly kind: InstagramErrorKind,
     readonly code: number | null,
     readonly httpStatus: number,
+    /** Meta's usage headers (percentages, seconds to regain access); no customer data. */
+    readonly usage?: string,
   ) {
     super(`Instagram API error (${kind}, code ${code ?? 'none'})`);
     this.name = 'InstagramApiError';
@@ -107,17 +109,27 @@ export const INSTAGRAM_FETCH = Symbol('INSTAGRAM_FETCH');
 
 const TIMEOUT_MS = 10_000;
 
-function errorOf(body: unknown, httpStatus: number): InstagramApiError {
+function errorOf(
+  body: unknown,
+  httpStatus: number,
+  headers?: Headers,
+): InstagramApiError {
   const raw =
     body && typeof body === 'object' && 'error' in body
       ? (body as { error?: { code?: unknown } }).error?.code
       : undefined;
   const code = typeof raw === 'number' && Number.isInteger(raw) ? raw : null;
-  return new InstagramApiError(
-    classifyInstagramError(code, httpStatus),
-    code,
-    httpStatus,
-  );
+  const kind = classifyInstagramError(code, httpStatus);
+  // https://developers.facebook.com/docs/graph-api/overview/rate-limiting (read 2026-12-07)
+  const usage =
+    kind === 'rate_limited' && headers
+      ? ['x-app-usage', 'x-business-use-case-usage']
+          .map((name) => headers.get(name))
+          .filter((v): v is string => !!v)
+          .join(' ')
+          .slice(0, 400) || undefined
+      : undefined;
+  return new InstagramApiError(kind, code, httpStatus, usage);
 }
 
 function checkText(text: string): void {
@@ -204,7 +216,7 @@ export class InstagramGraphClient {
       throw new InstagramApiError('temporary', null, 0);
     }
     if (!response.ok || (body && typeof body === 'object' && 'error' in body))
-      throw errorOf(body, response.status);
+      throw errorOf(body, response.status, response.headers);
     return body;
   }
 
@@ -503,19 +515,58 @@ export class InstagramGraphClient {
     const list = new URL(
       `${base}/${requireOpaqueId(conversationId, 'conversation id')}`,
     );
-    list.searchParams.set('fields', 'messages');
     list.searchParams.set('access_token', target.token);
-    await this.paced(target.accountId);
-    const body = (await this.call(list.toString(), {
-      method: 'GET',
-      redirect: 'error',
-    })) as {
-      messages?: { data?: { id?: unknown; created_time?: unknown }[] };
-    } | null;
+    type Row = {
+      id?: unknown;
+      created_time?: unknown;
+      from?: { id?: unknown };
+      message?: unknown;
+    };
+    const read = async (
+      fields: string,
+    ): Promise<{ messages?: { data?: Row[] } } | null> => {
+      list.searchParams.set('fields', fields);
+      await this.paced(target.accountId);
+      return (await this.call(list.toString(), {
+        method: 'GET',
+        redirect: 'error',
+      })) as { messages?: { data?: Row[] } } | null;
+    };
+    // Graph field expansion returns the 20 newest messages in one call
+    // instead of 21 (2026-12-07: per-message reads hit Meta's rate limit on
+    // staging). Unverified for this endpoint: when Meta refuses it or leaves
+    // out `from`, the documented per-message reads below still run.
+    let body: { messages?: { data?: Row[] } } | null;
+    try {
+      body = await read('messages.limit(20){id,created_time,from,message}');
+    } catch (error) {
+      if (!(error instanceof InstagramApiError && error.kind === 'rejected'))
+        throw error;
+      body = null;
+    }
     const time = (value: unknown): number => {
       const n = typeof value === 'number' ? value : Number(value);
       return Number.isFinite(n) ? n : Date.parse(String(value)) / 1000 || 0;
     };
+    const rows = body?.messages?.data ?? [];
+    if (rows.some((m) => typeof m.from?.id === 'string')) {
+      return rows
+        .filter(
+          (m) =>
+            typeof m.from?.id === 'string' &&
+            typeof m.message === 'string' &&
+            m.message.trim() !== '',
+        )
+        .sort((a, b) => time(a.created_time) - time(b.created_time))
+        .map((m) => ({
+          from:
+            m.from!.id === target.accountId
+              ? ('staff' as const)
+              : ('customer' as const),
+          text: m.message as string,
+        }));
+    }
+    if (!body) body = await read('messages');
     const ids = (body?.messages?.data ?? [])
       .filter(
         (m): m is { id: string; created_time?: unknown } =>

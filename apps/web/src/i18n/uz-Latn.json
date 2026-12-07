@@ -2341,6 +2341,7 @@
   "learn.error.NOT_CONFIGURED": "Bu serverda o‘rganish sozlanmagan.",
   "learn.error.LLM_UNAVAILABLE": "AI xizmati javob bermadi. Keyinroq urinib ko‘ring.",
   "learn.error.META": "Instagram yoki Facebook chatlarni bermadi. Akkauntni qayta ulang va yana urinib ko‘ring.",
+  "learn.error.RATE_LIMITED": "Meta hozircha so‘rovlarni cheklab qo‘ydi. Taxminan bir soatdan keyin yana bosing, akkauntni qayta ulash shart emas.",
   "learn.error.OTHER": "Chatlarni o‘qib bo‘lmadi. Keyinroq urinib ko‘ring.",
   "learn.consentTitle": "Yordamchiga chatlarni o‘qishga ruxsat berasizmi?",
   "learn.consentBody": "Oxirgi 200 ta suhbat o‘qiladi (Meta har birining eng ko‘pi bilan 20 ta oxirgi xabarini beradi). Matn tez-tez so‘raladigan savollarni topish uchun AI provayderga yuboriladi. Siz tasdiqlamaguningizcha yordamchi hech narsani ishlatmaydi. Ruxsat bir marta beriladi.",

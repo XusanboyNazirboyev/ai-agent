@@ -2341,6 +2341,7 @@
   "learn.error.NOT_CONFIGURED": "Learning is not set up on this server.",
   "learn.error.LLM_UNAVAILABLE": "The AI service did not answer. Try again later.",
   "learn.error.META": "Instagram or Facebook refused to give the chats. Reconnect the account and try again.",
+  "learn.error.RATE_LIMITED": "Meta is limiting requests for now. Try again in about an hour; there is no need to reconnect the account.",
   "learn.error.OTHER": "Reading chats failed. Try again later.",
   "learn.consentTitle": "Let the assistant read your chats?",
   "learn.consentBody": "The last 200 conversations are read (Meta gives at most the 20 latest messages of each). The text is sent to the AI provider to find frequent questions. Nothing is used by the assistant until you approve it. You give this permission once.",

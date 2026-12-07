@@ -2,6 +2,14 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-07 (fix/learn-fewer-calls): pacing did not stop the rate limit
+
+- **The paced build (58e37b7) still failed with `META_rate_limited`, 9 seconds into the scan.** Spacing calls does not help when the quota itself is used up. The scanner made 1 + 20 calls per conversation, about 4200 for 200 conversations.
+- Each conversation is now one call, using Graph field expansion (`messages.limit(20){id,created_time,from,message}`). This is unverified for this endpoint. If Meta refuses the expansion or leaves out `from`, the documented per-message reads still run.
+- The failure log now carries Meta's error code and usage headers (`x-app-usage`, `x-business-use-case-usage`). Those headers say which limit was hit and when access returns.
+- The web panel shows a rate-limit error as "try again in about an hour; no need to reconnect" instead of "reconnect the account".
+- Verified locally: Graph unit tests (3 new), learning integration spec, API unit suite, web tests, typecheck, lint. Not verified: a live scan.
+
 ## 2026-12-07 (fix/learn-rate-limit): scan hit Meta's rate limit
 
 - **After the id fix, every staging scan ended `META_rate_limited`.** The scanner sent one call per conversation and one per message, back to back. Meta allows 2 Conversations API calls per second per Instagram professional account (developers.facebook.com/docs/graph-api/overview/rate-limiting, read 2026-12-07).

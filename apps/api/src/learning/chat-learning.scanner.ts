@@ -244,6 +244,9 @@ export class ChatLearningScanner {
           event: 'chat_learning_failed',
           code,
           error: error instanceof Error ? error.name : typeof error,
+          ...(error instanceof InstagramApiError
+            ? { metaCode: error.code, usage: error.usage }
+            : {}),
         }),
       );
       await fail(code);

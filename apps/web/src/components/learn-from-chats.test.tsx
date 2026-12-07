@@ -122,6 +122,7 @@ describe('learn from chats (ADR 104)', () => {
 
   it('maps scan error codes to a friendly message', () => {
     expect(scanErrorKey('META_TOKEN_EXPIRED')).toBe('META');
+    expect(scanErrorKey('META_rate_limited')).toBe('RATE_LIMITED');
     expect(scanErrorKey('DATA_PROTECTION')).toBe('DATA_PROTECTION');
     expect(scanErrorKey('boom')).toBe('OTHER');
     expect(scanErrorKey(undefined)).toBe('OTHER');

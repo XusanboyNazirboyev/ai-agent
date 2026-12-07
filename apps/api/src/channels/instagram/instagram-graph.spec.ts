@@ -249,6 +249,79 @@ describe('Instagram Graph client: conversations (ADR 104)', () => {
     expect(new URL(calls[2]!.url).pathname.endsWith(`/${MSG}`)).toBe(true);
   });
 
+  it('reads a conversation in one call when Meta expands the messages', async () => {
+    const { graph, calls } = client([
+      {
+        status: 200,
+        body: {
+          messages: {
+            data: [
+              {
+                id: 'm2',
+                created_time: '2026-12-07T09:01:00+0000',
+                from: { id: IG },
+                message: 'Salom!',
+              },
+              {
+                id: 'm1',
+                created_time: '2026-12-07T09:00:00+0000',
+                from: { id: '555' },
+                message: 'Narxi?',
+              },
+              {
+                id: 'm0',
+                created_time: '2026-12-07T08:59:00+0000',
+                from: { id: '555' },
+              },
+            ],
+          },
+        },
+      },
+    ]);
+    const messages = await graph.conversationMessages(target, CONV);
+    expect(messages).toEqual([
+      { from: 'customer', text: 'Narxi?' },
+      { from: 'staff', text: 'Salom!' },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]!.url).searchParams.get('fields')).toBe(
+      'messages.limit(20){id,created_time,from,message}',
+    );
+  });
+
+  it('falls back to per-message reads when Meta refuses the expansion', async () => {
+    const { graph, calls } = client([
+      metaError(100),
+      { status: 200, body: { messages: { data: [{ id: MSG }] } } },
+      { status: 200, body: { id: MSG, from: { id: '555' }, message: 'Salom' } },
+    ]);
+    const messages = await graph.conversationMessages(target, CONV);
+    expect(messages).toEqual([{ from: 'customer', text: 'Salom' }]);
+    expect(new URL(calls[1]!.url).searchParams.get('fields')).toBe('messages');
+  });
+
+  it('keeps Meta usage headers on a rate-limit error, nothing else', async () => {
+    const request = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { code: 4, message: 'secret' } }),
+          {
+            status: 400,
+            headers: { 'x-app-usage': '{"call_count":100}' },
+          },
+        ),
+    );
+    const graph = new InstagramGraphClient(request as unknown as typeof fetch);
+    const error = await graph
+      .listConversations(target)
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      kind: 'rate_limited',
+      code: 4,
+      usage: '{"call_count":100}',
+    });
+  });
+
   it.each(['../me', 'a/b', 'a?x=1', '..', ''])(
     'refuses an id that could change the path or query: %j',
     async (bad) => {
