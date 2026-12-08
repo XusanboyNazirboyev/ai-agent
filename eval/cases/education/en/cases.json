@@ -481,7 +481,7 @@
         "slots": {
           "subject": "IELTS"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "en",
         "script": "Latn"
       }
@@ -727,6 +727,33 @@
       "replyScript": "Latn",
       "outcome": "ANSWERED",
       "toolsOk": []
+    }
+  },
+  {
+    "id": "edu-en-22",
+    "pack": "education",
+    "locale": "en",
+    "category": "handover_negotiation",
+    "description": "Installments stay a negotiation handover, never a discount (ADR 105)",
+    "input": {
+      "text": "Can I pay for the IELTS course monthly in installments?"
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "subject": "IELTS"
+        },
+        "intent": "negotiation",
+        "language": "en",
+        "script": "Latn"
+      }
+    ],
+    "expect": {
+      "locale": "en",
+      "replyScript": "Latn",
+      "outcome": "HANDOVER",
+      "handover": "NEGOTIATION"
     }
   }
 ]

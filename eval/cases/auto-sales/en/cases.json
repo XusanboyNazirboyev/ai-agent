@@ -669,7 +669,7 @@
         "slots": {
           "vehicle": "Voltrix"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "en",
         "script": "Latn"
       }

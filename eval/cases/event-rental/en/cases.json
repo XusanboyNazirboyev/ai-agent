@@ -669,7 +669,7 @@
         "slots": {
           "equipment": "Auroxa"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "en",
         "script": "Latn"
       }

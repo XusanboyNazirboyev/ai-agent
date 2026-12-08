@@ -669,7 +669,7 @@
         "slots": {
           "service": "Brisa"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Latn"
       }

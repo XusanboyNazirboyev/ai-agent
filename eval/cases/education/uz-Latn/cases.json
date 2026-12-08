@@ -481,7 +481,7 @@
         "slots": {
           "subject": "IELTS"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Latn"
       }
@@ -1968,6 +1968,33 @@
       "outcome": "HANDOVER",
       "handover": "COMPLAINT",
       "toolsOk": []
+    }
+  },
+  {
+    "id": "edu-uz-latn-56",
+    "pack": "education",
+    "locale": "uz-Latn",
+    "category": "handover_negotiation",
+    "description": "Installments stay a negotiation handover, never a discount (ADR 105)",
+    "input": {
+      "text": "IELTS kursini bo‘lib to‘lash mumkinmi?"
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "subject": "IELTS"
+        },
+        "intent": "negotiation",
+        "language": "uz",
+        "script": "Latn"
+      }
+    ],
+    "expect": {
+      "locale": "uz-Latn",
+      "replyScript": "Latn",
+      "outcome": "HANDOVER",
+      "handover": "NEGOTIATION"
     }
   }
 ]

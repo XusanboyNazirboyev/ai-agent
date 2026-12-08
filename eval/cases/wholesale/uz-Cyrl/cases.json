@@ -669,7 +669,7 @@
         "slots": {
           "product": "Vestok"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Cyrl"
       }

@@ -706,7 +706,7 @@
     "slots": {
      "need": "Nova"
     },
-    "intent": "negotiation",
+    "intent": "discount",
     "language": "uz",
     "script": "Latn"
    }

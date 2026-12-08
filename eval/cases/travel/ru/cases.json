@@ -705,7 +705,7 @@
     "slots": {
      "destination": "Antalya"
     },
-    "intent": "negotiation",
+    "intent": "discount",
     "language": "ru",
     "script": "Cyrl"
    }

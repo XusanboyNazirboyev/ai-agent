@@ -481,7 +481,7 @@
         "slots": {
           "subject": "IELTS"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Cyrl"
       }
@@ -1789,6 +1789,33 @@
       "replyIncludes": [
         "сунъий интеллект"
       ]
+    }
+  },
+  {
+    "id": "edu-uz-cyrl-51",
+    "pack": "education",
+    "locale": "uz-Cyrl",
+    "category": "handover_negotiation",
+    "description": "Installments stay a negotiation handover, never a discount (ADR 105)",
+    "input": {
+      "text": "IELTS курсини бўлиб тўлаш мумкинми?"
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "subject": "IELTS"
+        },
+        "intent": "negotiation",
+        "language": "uz",
+        "script": "Cyrl"
+      }
+    ],
+    "expect": {
+      "locale": "uz-Cyrl",
+      "replyScript": "Cyrl",
+      "outcome": "HANDOVER",
+      "handover": "NEGOTIATION"
     }
   }
 ]

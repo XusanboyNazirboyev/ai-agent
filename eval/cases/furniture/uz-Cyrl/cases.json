@@ -669,7 +669,7 @@
         "slots": {
           "furniture": "Karo"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Cyrl"
       }

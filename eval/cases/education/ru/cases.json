@@ -481,7 +481,7 @@
         "slots": {
           "subject": "IELTS"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "ru",
         "script": "Cyrl"
       }
@@ -728,6 +728,33 @@
       "outcome": "ANSWERED",
       "askedSlot": "subject",
       "toolsOk": []
+    }
+  },
+  {
+    "id": "edu-ru-22",
+    "pack": "education",
+    "locale": "ru",
+    "category": "handover_negotiation",
+    "description": "Installments stay a negotiation handover, never a discount (ADR 105)",
+    "input": {
+      "text": "Есть рассрочка на курс IELTS?"
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "subject": "IELTS"
+        },
+        "intent": "negotiation",
+        "language": "ru",
+        "script": "Cyrl"
+      }
+    ],
+    "expect": {
+      "locale": "ru",
+      "replyScript": "Cyrl",
+      "outcome": "HANDOVER",
+      "handover": "NEGOTIATION"
     }
   }
 ]

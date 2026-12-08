@@ -669,7 +669,7 @@
         "slots": {
           "appliance": "Zeta"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "ru",
         "script": "Cyrl"
       }

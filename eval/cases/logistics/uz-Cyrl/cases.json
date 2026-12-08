@@ -669,7 +669,7 @@
         "slots": {
           "freight_service": "Meridex"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "uz",
         "script": "Cyrl"
       }

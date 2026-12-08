@@ -669,7 +669,7 @@
         "slots": {
           "material": "Tervak"
         },
-        "intent": "negotiation",
+        "intent": "discount",
         "language": "ru",
         "script": "Cyrl"
       }
