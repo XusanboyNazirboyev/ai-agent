@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Logger, Query, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { agentModePolicyFrom } from '../agent/agent-mode.js';
@@ -40,6 +40,8 @@ export interface PlatformHealthTenant {
 @Controller('api/v1/platform/health')
 @UseGuards(PlatformSessionGuard)
 export class PlatformHealthController {
+  private readonly logger = new Logger(PlatformHealthController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly privileged: PrivilegedDatabase,
@@ -89,8 +91,15 @@ export class PlatformHealthController {
           )
             cur.codes.push(c.code);
         }
-      } catch {
+      } catch (error) {
         entry.error = true; // one tenant's failure never hides the others
+        this.logger.warn(
+          JSON.stringify({
+            event: 'platform.health_failed',
+            tenantId: row.id,
+            error: error instanceof Error ? error.name : 'unknown',
+          }),
+        );
       }
       tenants.push(entry);
     }
