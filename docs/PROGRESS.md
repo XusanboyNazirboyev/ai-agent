@@ -2,6 +2,44 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-08 (feat/commercial-policy): per-business price and discount policy (ADR 105)
+
+- **Why.** `hidePrices` was one flag per pack, shared by every tenant on it. Owner rules are prompt text: they cannot decide routing, tool access or which facts are shown.
+- **What.**
+  - `PriceHandling` = SHOW_VERIFIED_PRICE | HANDOVER | CUSTOM_QUOTE; `DiscountHandling` = SHOW_VERIFIED_DISCOUNT | HANDOVER | DISALLOW.
+  - Pack defaults are derived from `hidePrices`.
+  - Each tenant can override them in `tenant.config.commercialPolicy`, resolved on every turn (tenant > pack > HANDOVER fallback; an invalid value resolves to HANDOVER).
+  - Every turn gets a copy of the pack (`packForTenant`), so the existing `hidePrices` consumers enforce the tenant's choice. The registry pack is never changed.
+  - New intent `discount`. `negotiation` is now installments, special payment terms or a contract, and still hands over as NEGOTIATION.
+  - DISALLOW gives a fixed template answer and no handover.
+  - Discount-stating knowledge passages are always dropped, because no source verifies a discount.
+  - SHOW_VERIFIED_DISCOUNT acts as HANDOVER; the API refuses to save it and the UI shows it disabled.
+  - Owner 2026-12-08: "chegirma bermaslik joyida qolsin". The bot never offers a discount, and the guardrail is unchanged.
+  - Handover summaries carry `commercial=PRICE_REQUEST|CUSTOM_QUOTE|DISCOUNT_REQUEST`.
+  - Logs carry policy codes only.
+- **API/UI.**
+  - `GET/PUT /api/v1/business-profile/commercial-policy`: OWNER/ADMIN only, audited with previous and new codes. A choice equal to the default is stored as no override.
+  - New card on AI agent → Rules, in uz/ru/en, with a What's new entry.
+- **Tests.**
+  - Resolver: 5. Turn routing: 17, covering every mode, 4 locales, knowledge price/discount leaks, a CUSTOM_QUOTE multi-turn handover and installments ≠ discount.
+  - Summary label: 1. Integration: 1, covering two tenants, RBAC, reset, audit and the pack not being mutated.
+  - Web card: 4.
+  - Eval: 52 discount cases relabelled `negotiation` → `discount` (the expected NEGOTIATION handover is unchanged), plus 4 installment cases.
+- **Checks (local).**
+  - typecheck, lint and format:check passed.
+  - Unit: 5476 passed. Web: 620 passed. Eval: 206 passed, scripted 2026/2026, lifecycle 204/204.
+  - Strict RLS could not run locally (needs a role-creating user; CI runs it).
+- **Live (gemini-3.8-flash, LIVE_EVAL_MAX_OUTPUT_TOKENS=1024).**
+  - 17/20 discount and installment cases passed: education 8/8, general 4/4, auto-sales 4/4, auto-parts 1/4.
+  - The 3 auto-parts failures are provider truncation of the extraction call (16–20 output tokens, `truncated`), not a classification error.
+  - With the default 200-token cap, 12/20 failed the same way.
+  - The live eval does not record the extracted intent, so live discount-vs-negotiation labelling is seen only through the handover.
+- **Not done.**
+  - No trusted discount source.
+  - No payment-terms policy.
+  - Discount requests hand over at once, with no contact ask, as before.
+  - No E2E (Playwright) for the card.
+
 ## 2026-12-08 (fix/semantic-routing): punctuation-independent routing, answer-first, business phone
 
 - **Root cause (owner screenshot).** "bilimlar bazasida qanaqa kurslar bor" got only "Qaysi fan yoki kurs bo‘yicha o‘qimoqchisiz?". The same text with "?" got the course list from the knowledge.
