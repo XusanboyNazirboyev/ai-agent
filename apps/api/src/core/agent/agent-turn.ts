@@ -3,6 +3,7 @@ import {
   legacyToUpdatedLatn,
   normalizeForMatching,
   packCommercialPolicy,
+  updatedLatnToLegacy,
   usesUpdatedAlphabet,
   type DomainPack,
 } from '@agentcore/shared';
@@ -2647,13 +2648,24 @@ export async function runAgentTurn(
   input: AgentTurnInput,
   deps: AgentDependencies,
 ): Promise<AgentTurnResult> {
-  const result = await runAgentTurnLegacyAlphabet(input, deps);
-  if (result.locale !== 'uz-Latn') return result;
   const customerTexts = [
     ...input.history.filter((h) => h.role === 'customer').map((h) => h.text),
     input.customerText,
   ];
-  if (!usesUpdatedAlphabet(customerTexts)) return result;
+  if (!usesUpdatedAlphabet(customerTexts))
+    return runAgentTurnLegacyAlphabet(input, deps);
+  // Earlier replies were sent converted; fold them back so repeat and
+  // "already asked" checks compare like with like.
+  const result = await runAgentTurnLegacyAlphabet(
+    {
+      ...input,
+      history: input.history.map((h) =>
+        h.role === 'agent' ? { ...h, text: updatedLatnToLegacy(h.text) } : h,
+      ),
+    },
+    deps,
+  );
+  if (result.locale !== 'uz-Latn') return result;
   const protect = result.facts.flatMap((fact) =>
     fact.value.kind === 'title' ? [fact.value.text] : [],
   );

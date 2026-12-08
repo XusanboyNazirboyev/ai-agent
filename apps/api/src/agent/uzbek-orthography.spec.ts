@@ -259,13 +259,14 @@ describe('replies in the updated Uzbek Latin alphabet (ADR 107)', () => {
     expect(usesUpdatedAlphabet(['salom', 'narxi qancha'])).toBe(false);
   });
 
+  let provider: ScriptedLlmProvider;
   const run = (
     text: string,
     history: Array<{ role: 'customer' | 'agent'; text: string }> = [],
   ): ReturnType<typeof runTurn> =>
     runTurn({
       pack: PLAIN_EDUCATION_PACK,
-      provider: new ScriptedLlmProvider([
+      provider: (provider = new ScriptedLlmProvider([
         extraction({ subject: 'IELTS' }, 'price'),
         {
           kind: 'tools',
@@ -289,7 +290,7 @@ describe('replies in the updated Uzbek Latin alphabet (ADR 107)', () => {
           kind: 'tools',
           text: "{{F1}} kursi narxi: {{F10}}. Shahar markazida choy ichamiz, o'qish uchun keling.",
         },
-      ]),
+      ])),
       text,
       input: { history },
     });
@@ -300,6 +301,16 @@ describe('replies in the updated Uzbek Latin alphabet (ADR 107)', () => {
     expect(title).toBeDefined();
     expect(result.reply).toContain((title!.value as { text: string }).text);
     expect(result.reply).toContain('Şahar markazida çoy içamiz, öqiş uçun');
+  });
+
+  it('folds earlier converted replies back to legacy before the turn reads them', async () => {
+    await run('IELTS kursi narxi qança?', [
+      { role: 'customer', text: 'Salom, öqiş haqida' },
+      { role: 'agent', text: 'Qaysi kurs sizni qiziqtiradi? Şahar markazida' },
+    ]);
+    const prompts = JSON.stringify(provider.calls);
+    expect(prompts).toContain('Shahar markazida');
+    expect(prompts).not.toContain('Şahar markazida');
   });
 
   it('keeps the legacy alphabet for a legacy-writing customer', async () => {
