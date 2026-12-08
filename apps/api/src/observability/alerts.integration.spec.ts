@@ -32,6 +32,9 @@ const db = ownerClient();
 const app = appClient();
 const prisma = app as unknown as PrismaService;
 const privileged = { db } as PrivilegedDatabase;
+// Every scan now also computes system health (ADR 106) for each tenant with an
+// operator group in the shared test database (thousands).
+vi.setConfig({ testTimeout: 240_000 });
 afterAll(async () => {
   await Promise.all([db.$disconnect(), app.$disconnect()]);
 });
@@ -41,6 +44,10 @@ afterEach(() => {
 
 const SETTINGS: Record<string, unknown> = {
   ALERTS_ENABLED: true,
+  NODE_ENV: 'test',
+  LLM_PROVIDER: 'mock',
+  LLM_TRUSTED_PROVIDERS: ['mock'],
+  LLM_ALLOW_REAL_CUSTOMER_DATA: 'false',
   ALERT_BUDGET_PERCENT: 80,
   ALERT_CRM_FAILURES_PER_HOUR: 5,
   ALERT_OUTBOX_BACKLOG_MINUTES: 10,
@@ -284,6 +291,61 @@ describe('operator alerts (fixed clock)', () => {
         text: 'Внимание: 7 лидов не удалось передать в CRM за последний час',
       },
     ]);
+  });
+});
+
+describe('health alerts (ADR 106)', () => {
+  const failTurns = async (f: Fixture, count: number): Promise<void> => {
+    for (let i = 0; i < count; i += 1)
+      await db.agentTurn.create({
+        data: {
+          tenantId: f.tenantId,
+          conversationId: f.conversationId,
+          channelAccountId: f.accountId,
+          idempotencyKey: `h-${randomUUID()}`,
+          attempt: 1,
+          mode: 'LIVE',
+          status: 'FAILED',
+          claimToken: 'x',
+          leaseExpiresAt: NOW,
+          answeredSequence: 1,
+          seenInboundSequence: 1,
+          conversationVersion: 1,
+          inboundEventIds: [],
+          correlationId: 'c',
+          createdAt: minutesAgo(10 + i),
+        },
+      });
+  };
+  const healthAlerts = async (f: Fixture): Promise<{ check: string }[]> =>
+    (await queuedAlerts(f.tenantId)).filter(
+      (p) => (p as { kind: string }).kind === 'HEALTH_FAIL',
+    ) as { check: string }[];
+
+  it('queues one alert per tenant, check and UTC day for FAIL, none for OK or IDLE', async () => {
+    const quiet = await tenant();
+    const failing = await tenant();
+    await failTurns(failing, 3);
+    const errors: string[] = [];
+    vi.spyOn(Logger.prototype, 'error').mockImplementation((m: unknown) => {
+      errors.push(String(m));
+    });
+    const service = alerts();
+    await service.scanDue(NOW);
+    await service.scanDue(new Date(NOW.getTime() + 60_000)); // same day, same hour
+    expect(await healthAlerts(quiet)).toEqual([]);
+    const sent = await healthAlerts(failing);
+    expect(sent.filter((a) => a.check === 'ai')).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: 'HEALTH_FAIL', family: 'ai' });
+    const logs = errors.filter(
+      (e) => e.includes('alert.health_fail') && e.includes(failing.tenantId),
+    );
+    expect(logs.filter((e) => e.includes('"check":"ai"'))).toHaveLength(1);
+    // Next UTC day: failing turns are older than 24 h, so the check is not FAIL.
+    await alerts().scanDue(new Date('2031-03-16T10:30:00Z'));
+    expect(
+      (await healthAlerts(failing)).filter((a) => a.check === 'ai'),
+    ).toHaveLength(1);
   });
 });
 

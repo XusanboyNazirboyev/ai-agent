@@ -37,6 +37,7 @@ interface Strings {
   digestGaps: (count: number) => string;
   alertBudget: (percent: number, month: string) => string;
   alertCrmFailures: (count: number) => string;
+  alertHealthFail: (family: string, code: string) => string;
   alertSubscriptionEnding: (date: string, daysLeft: number) => string;
   taskDue: (task: {
     title: string;
@@ -81,6 +82,8 @@ const EN: Strings = {
     `Alert: ${percent}% of the monthly AI budget is used (${month})`,
   alertCrmFailures: (count) =>
     `Alert: ${count} leads could not be sent to the CRM in the last hour`,
+  alertHealthFail: (family, code) =>
+    `Alert: a system check failed (${family}: ${code}). Open the System health page for what to do.`,
   alertSubscriptionEnding: (date, daysLeft) =>
     `Reminder: the subscription ends on ${date} (${daysLeft === 1 ? 'in 1 day' : `in ${daysLeft} days`}). The owner or an admin should renew it so the assistant keeps answering.`,
   taskDue: ({ title, lead, assignee, due }) =>
@@ -125,6 +128,8 @@ const RU: Strings = {
     `Внимание: использовано ${percent}% месячного бюджета ИИ (${month})`,
   alertCrmFailures: (count) =>
     `Внимание: ${count} лидов не удалось передать в CRM за последний час`,
+  alertHealthFail: (family, code) =>
+    `Внимание: проверка системы не пройдена (${family}: ${code}). Откройте страницу «Состояние системы», там указано, что делать.`,
   alertSubscriptionEnding: (date, daysLeft) =>
     `Напоминание: подписка заканчивается ${date} (осталось дней: ${daysLeft}). Владельцу или администратору нужно её продлить, чтобы ассистент продолжал отвечать.`,
   taskDue: ({ title, lead, assignee, due }) =>
@@ -169,6 +174,8 @@ const UZ: Strings = {
     `Diqqat: oylik AI byudjetining ${percent}% ishlatildi (${month})`,
   alertCrmFailures: (count) =>
     `Diqqat: oxirgi bir soatda ${count} ta lid CRMga yuborilmadi`,
+  alertHealthFail: (family, code) =>
+    `Diqqat: tizim tekshiruvi muvaffaqiyatsiz (${family}: ${code}). Nima qilish kerakligi \u201cTizim holati\u201d sahifasida.`,
   alertSubscriptionEnding: (date, daysLeft) =>
     `Eslatma: obuna ${date} kuni tugaydi (${daysLeft} kun qoldi). Yordamchi javob berishda davom etishi uchun egasi yoki administrator uni uzaytirsin.`,
   taskDue: ({ title, lead, assignee, due }) =>

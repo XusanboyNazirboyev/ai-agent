@@ -1761,4 +1761,86 @@ describe('available plans for customer creation', () => {
       ).toBe(400);
     }
   });
+
+  it('platform health: worst status per family per tenant; platform admins only (ADR 106)', async () => {
+    const t = await db.tenant.create({
+      data: {
+        slug: `hl-${suffix}`,
+        name: `Health ${suffix}`,
+        defaultLocale: 'en',
+        supportedLocales: ['en'],
+        timezone: 'UTC',
+        packKey: PACK,
+        packVersion: '1',
+      },
+    });
+    const account = await db.channelAccount.create({
+      data: {
+        tenantId: t.id,
+        channelType: 'telegram',
+        externalAccountId: `hl-${suffix}`,
+        status: 'ACTIVE',
+      },
+    });
+    const contact = await db.contact.create({
+      data: {
+        tenantId: t.id,
+        channelAccountId: account.id,
+        providerUserId: `hl-${suffix}`,
+        name: 'Health contact',
+      },
+    });
+    const conversation = await db.conversation.create({
+      data: {
+        tenantId: t.id,
+        channelAccountId: account.id,
+        contactId: contact.id,
+        providerChatId: `hl-${suffix}`,
+      },
+    });
+    for (let i = 0; i < 3; i += 1)
+      await db.agentTurn.create({
+        data: {
+          tenantId: t.id,
+          conversationId: conversation.id,
+          channelAccountId: account.id,
+          idempotencyKey: `hl-${randomUUID()}`,
+          attempt: 1,
+          mode: 'LIVE',
+          status: 'FAILED',
+          claimToken: 'x',
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+          answeredSequence: 1,
+          seenInboundSequence: 1,
+          conversationVersion: 1,
+          inboundEventIds: [],
+          correlationId: 'c',
+        },
+      });
+    const support = await platformLogin(SUPPORT_EMAIL);
+    const result = await call(
+      'GET',
+      `/api/v1/platform/health?tenantId=${t.id}`,
+      {
+        session: support,
+      },
+    );
+    expect(result.status).toBe(200);
+    const row = (
+      result.body as unknown as {
+        tenants: {
+          tenantId: string;
+          families: Record<string, { status: string; codes: string[] } | null>;
+        }[];
+      }
+    ).tenants.find((x) => x.tenantId === t.id);
+    expect(row?.families.ai).toEqual({
+      status: 'FAIL',
+      codes: expect.any(Array),
+    });
+    expect(row?.families.channel?.status).toBeDefined();
+    expect(JSON.stringify(row)).not.toContain('Health contact');
+    expect((await call('GET', '/api/v1/platform/health')).status).toBe(401);
+    await db.tenant.delete({ where: { id: t.id } });
+  });
 });

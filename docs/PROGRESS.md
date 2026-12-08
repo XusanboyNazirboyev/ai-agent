@@ -9,8 +9,9 @@ History, audit and per-phase verification records: [progress-archive.md](progres
   - Endpoint: `GET /api/v1/system-health`.
   - The learning scan now stores `pairs` and gives a reason for 0 FAQs (no conversations, no staff answers, no repeated questions) or STALLED.
   - Tests: unit 10, integration 4 (tenant isolation; channel FAIL and ai FAIL; a seeded phone never appears in the result).
+- **B2 done (not released).** `GET /api/v1/platform/health` (platform admins; route follows the other platform controllers; optional `?tenantId=`) lists active tenants (cap 200, sequential, each under its own tenant context) with the worst status and codes per family. `AlertsService.scanDue` queues `HEALTH_FAIL` for channel, ai, knowledge and learning FAIL, once per tenant, check and UTC day, rendered in uz/ru/en, and logs `alert.health_fail` at most hourly per tenant and check. One tenant's failure does not stop the scan.
+  - The alerts integration spec now sets a 240 s test timeout: each scan computes health for every tenant of the shared test database.
 - **Next.**
-  - B2: `GET /api/platform/health` (all tenants) and health alerts in `AlertsService`.
   - B3: "Tizim holati" page, console page, i18n and What's new.
   - Then review, PR and release.
   - Owner step: set `ALERTS_ENABLED=true` on staging.

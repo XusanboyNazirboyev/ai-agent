@@ -367,6 +367,10 @@ export class HandoverNotificationService {
     } else if (kind === 'CRM_SYNC_FAILURES') {
       const count = number('count');
       if (count !== undefined) text = t.alertCrmFailures(count);
+    } else if (kind === 'HEALTH_FAIL') {
+      const family = field(payload, 'family');
+      const code = field(payload, 'code');
+      if (family && code) text = t.alertHealthFail(family, code);
     } else if (kind === 'LEAD_LIMIT') {
       const percent = number('percent');
       const count = number('count');

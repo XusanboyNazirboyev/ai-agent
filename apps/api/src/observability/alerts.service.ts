@@ -1,9 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { monthlyLlmBudgetNano, openPlanLimits } from '../access/plan-limits.js';
+import { agentModePolicyFrom } from '../agent/agent-mode.js';
 import { monthStart } from '../agent/llm-budget-ledger.js';
 import type { AppEnvironment } from '../config/environment.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
+import { systemHealth } from '../health/system-health.js';
 import type { ScheduledScan } from '../handover/handover-runtime.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
@@ -33,8 +35,17 @@ export type OperatorAlert =
       readonly count: number;
       readonly limit: number;
       readonly month: string;
+    }
+  /** ADR 106: a health check of one family is FAIL (code is a machine code). */
+  | {
+      readonly kind: 'HEALTH_FAIL';
+      readonly family: string;
+      readonly check: string;
+      readonly code: string;
     };
 
+/** ADR 106: families that alert; handover and cost stay on the page. */
+const ALERT_FAMILIES = new Set(['channel', 'ai', 'knowledge', 'learning']);
 const HOUR_MS = 3_600_000;
 
 /**
@@ -59,6 +70,8 @@ const HOUR_MS = 3_600_000;
 export class AlertsService implements ScheduledScan {
   private readonly logger = new Logger(AlertsService.name);
   private readonly logged = new Set<string>();
+  /** shortcut: in-memory, per process; a restart may log a FAIL again, move to Redis if that matters. */
+  private readonly healthLogged = new Map<string, number>();
 
   /** RLS plan S7: finds due work of every tenant; the work runs per tenant. */
   private readonly crossTenant: PrismaClient;
@@ -88,7 +101,8 @@ export class AlertsService implements ScheduledScan {
       queued += await runWithTenant(tenantId, async () => {
         return (
           (await this.budget(tenantId, now)) +
-          (await this.crmFailures(tenantId, now))
+          (await this.crmFailures(tenantId, now)) +
+          (await this.healthFailures(tenantId, now))
         );
       });
     }
@@ -138,6 +152,54 @@ export class AlertsService implements ScheduledScan {
       kind: 'CRM_SYNC_FAILURES',
       count,
     });
+  }
+
+  /** ADR 106: one alert per tenant, check and UTC day; one tenant's error never stops the scan. */
+  private async healthFailures(tenantId: string, now: Date): Promise<number> {
+    let queued = 0;
+    try {
+      const { checks } = await systemHealth(this.prisma, tenantId, now, {
+        policy: agentModePolicyFrom(this.config),
+        serverBudgetUsd: this.config.get('LLM_TENANT_MONTHLY_BUDGET_USD', {
+          infer: true,
+        }),
+      });
+      for (const c of checks) {
+        const family = c.key.split(':')[0] ?? c.key;
+        if (c.status !== 'FAIL' || !ALERT_FAMILIES.has(family)) continue;
+        this.logHealthFail(tenantId, c.key, c.code, now);
+        queued += await this.queue(
+          tenantId,
+          `alert:health:${tenantId}:${c.key}:${now.toISOString().slice(0, 10)}`,
+          { kind: 'HEALTH_FAIL', family, check: c.key, code: c.code },
+        );
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'alert.health_scan_failed',
+          tenantId,
+          error: error instanceof Error ? error.name : 'unknown',
+        }),
+      );
+    }
+    return queued;
+  }
+
+  private logHealthFail(
+    tenantId: string,
+    check: string,
+    code: string,
+    now: Date,
+  ): void {
+    const key = `${tenantId}:${check}`;
+    const last = this.healthLogged.get(key);
+    if (last !== undefined && now.getTime() - last < HOUR_MS) return;
+    if (this.healthLogged.size > 5_000) this.healthLogged.clear();
+    this.healthLogged.set(key, now.getTime());
+    this.logger.error(
+      JSON.stringify({ event: 'alert.health_fail', tenantId, check, code }),
+    );
   }
 
   private async queue(
