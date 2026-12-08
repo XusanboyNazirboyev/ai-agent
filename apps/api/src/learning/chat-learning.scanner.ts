@@ -27,6 +27,16 @@ const MAX_CANDIDATES = 100;
 /** Why a scan did not read anything (stored as the scan's `error`). */
 export type ScanRefusal = 'NO_CONSENT' | 'DATA_PROTECTION' | 'NOT_CONFIGURED';
 
+/** Customer messages directly answered by staff: what the extractor can learn from (ADR 106). */
+export function countPairs(transcripts: readonly Transcript[]): number {
+  let pairs = 0;
+  for (const { messages } of transcripts)
+    messages.forEach((m, i) => {
+      if (m.from === 'customer' && messages[i + 1]?.from === 'staff') pairs++;
+    });
+  return pairs;
+}
+
 /**
  * ADR 104 step 3: reads a connected Instagram account or Facebook Page's
  * recent conversations and stores FAQ candidates as PENDING suggestions.
@@ -232,6 +242,7 @@ export class ChatLearningScanner {
         startedAt,
         finishedAt: new Date().toISOString(),
         conversations,
+        pairs: countPairs(transcripts),
         suggestions,
       });
     } catch (error) {

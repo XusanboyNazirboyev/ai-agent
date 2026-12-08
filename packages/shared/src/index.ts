@@ -7,3 +7,4 @@ export * from './inbox-events';
 export * from './normalization';
 export * from './persistence-schemas';
 export * from './transliteration';
+export * from './system-health';

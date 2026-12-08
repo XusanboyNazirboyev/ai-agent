@@ -2,6 +2,20 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-08 (feat/system-health): system health and early warning (ADR 106), in progress
+
+- **Why (owner).** Problems must be found before the owner complains. Today they are found by reading `docker logs` over SSM. `ALERTS_ENABLED` is unset on staging (checked 2026-12-08), so no alert runs there.
+- **B1 done (not released).** `systemHealth()` computes channel, ai, knowledge, handover, cost and learning checks (OK/WARN/FAIL/IDLE plus a code and facts, no customer text).
+  - Endpoint: `GET /api/v1/system-health`.
+  - The learning scan now stores `pairs` and gives a reason for 0 FAQs (no conversations, no staff answers, no repeated questions) or STALLED.
+  - Tests: unit 10, integration 4 (tenant isolation; channel FAIL and ai FAIL; a seeded phone never appears in the result).
+- **Next.**
+  - B2: `GET /api/platform/health` (all tenants) and health alerts in `AlertsService`.
+  - B3: "Tizim holati" page, console page, i18n and What's new.
+  - Then review, PR and release.
+  - Owner step: set `ALERTS_ENABLED=true` on staging.
+- **Do not touch.** The local `feat/production-pilot` has diverged from origin (e7ccb850, 131 commits not on origin). Work branches start from `origin/feat/production-pilot`.
+
 ## 2026-12-08 (feat/commercial-policy): per-business price and discount policy (ADR 105)
 
 - **Why.** `hidePrices` was one flag per pack, shared by every tenant on it. Owner rules are prompt text: they cannot decide routing, tool access or which facts are shown.

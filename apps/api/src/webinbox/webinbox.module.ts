@@ -28,6 +28,7 @@ import { TeamModule } from '../team/team.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { TeamController } from './team.controller.js';
 import { BusinessProfileController } from './business-profile.controller.js';
+import { SystemHealthController } from './system-health.controller.js';
 import { SubscriptionController } from './subscription.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AnalyticsController } from './analytics.controller.js';
@@ -94,6 +95,7 @@ import { MetaSentLedger } from '../channels/meta/meta-sent-ledger.js';
   ],
   controllers: [
     BusinessProfileController,
+    SystemHealthController,
     AuthController,
     InboxController,
     EventsController,
