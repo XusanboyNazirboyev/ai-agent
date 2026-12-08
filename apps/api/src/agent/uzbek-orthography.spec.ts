@@ -262,7 +262,7 @@ describe('replies in the updated Uzbek Latin alphabet (ADR 107)', () => {
   const run = (
     text: string,
     history: Array<{ role: 'customer' | 'agent'; text: string }> = [],
-  ) =>
+  ): ReturnType<typeof runTurn> =>
     runTurn({
       pack: PLAIN_EDUCATION_PACK,
       provider: new ScriptedLlmProvider([
