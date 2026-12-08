@@ -5,6 +5,7 @@ import { canManageTeam } from '@/lib/roles';
 import { useShell } from './app-shell';
 import { BotScheduleCard } from './bot-schedule-card';
 import { BusinessProfileCard } from './business-profile-card';
+import { CommercialPolicyCard } from './commercial-policy-card';
 import { OwnerRulesCard } from './owner-rules-card';
 import { Icon } from './ui/icons';
 
@@ -34,6 +35,7 @@ export function AgentRulesPage(): ReactNode {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-3 sm:p-6">
         <p className="text-sm text-muted">{t('agent.rules.intro')}</p>
         <BusinessProfileCard canChange={canManageTeam(operator.role)} />
+        <CommercialPolicyCard canChange={canManageTeam(operator.role)} />
         <OwnerRulesCard canChange={canManageTeam(operator.role)} />
         <BotScheduleCard canChange={canManageTeam(operator.role)} />
         <section
