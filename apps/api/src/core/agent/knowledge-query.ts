@@ -12,7 +12,7 @@ export function knowledgeQuery(
   latest: string,
   history: readonly HistoryEntry[],
 ): string {
-  const text = latest.trim();
+  const text = normalizeQuery(latest);
   if (text.split(/\s+/u).length >= SHORT_WORDS) return text;
   const lastOf = (role: HistoryEntry['role']): string | undefined =>
     [...history]
@@ -23,4 +23,20 @@ export function knowledgeQuery(
     .filter((part): part is string => Boolean(part))
     .join(' ')
     .slice(0, MAX_QUERY);
+}
+
+/**
+ * The same question with "?", "!", "???", "." or none, or in capitals, is the
+ * same search (owner screenshot 2026-12-08: the score moved with the mark).
+ * Marks at the edges and repeats are dropped and the case lowered; the words
+ * themselves are never changed.
+ */
+export function normalizeQuery(text: string): string {
+  const trimmed = text.trim().replace(/\s+/gu, ' ');
+  const bare = trimmed
+    // Sentence marks only: "C#", "50%" and "(online)" keep their signs.
+    .replace(/^[!?.,;:…¿¡？！。\p{Extended_Pictographic}\uFE0F\s]+/u, '')
+    .replace(/[!?.,;:…¿¡？！。؟\p{Extended_Pictographic}\uFE0F\s]+$/u, '')
+    .replace(/([!?.,;:])\1+/gu, '$1');
+  return (bare === '' ? trimmed : bare).toLowerCase();
 }

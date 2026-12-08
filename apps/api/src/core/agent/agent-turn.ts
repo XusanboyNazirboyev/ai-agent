@@ -83,7 +83,12 @@ import {
   type Intent,
   type SlotState,
 } from './slots.js';
-import { AgentTools, type ToolOutcome, type ToolTraceEntry } from './tools.js';
+import {
+  AgentTools,
+  type KnowledgeSearchStats,
+  type ToolOutcome,
+  type ToolTraceEntry,
+} from './tools.js';
 import type { SchedulingPort } from '../scheduling/scheduling-port.js';
 import {
   renderSchedulingDeclined,
@@ -244,6 +249,16 @@ export interface AgentTurnResult {
   readonly action?: ActionDecision;
   /** Stage timings; absent for a turn cut off by the caller's deadline. */
   readonly timings?: TurnTimings;
+  /** Why this turn took its route, for logs (codes and counts, no text). */
+  readonly routing?: TurnRouting;
+}
+
+/** Routing decision of one turn (2026-12-08: "?" changed the route, unseen in logs). */
+export interface TurnRouting {
+  /** answer_first, detail_step, intent_handover; other routes log "reply". */
+  readonly decision: string;
+  readonly knowledgeEnabled: boolean;
+  readonly retrieval?: KnowledgeSearchStats;
 }
 
 /** Intents that show the customer is engaging (ADR 041, STUCK). */
@@ -286,11 +301,16 @@ const KNOWLEDGE_TURN_HANDOVER_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'booking_interest',
 ]);
 
-/** Intents of a general question a catalog pack may answer from knowledge. */
-const GENERAL_QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
+/**
+ * Intents that ask something the knowledge may answer, decided by the
+ * extractor's meaning, never by punctuation (owner screenshot 2026-12-08:
+ * the same question with and without "?" took different routes).
+ */
+const QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'details',
-  'other',
-  'search',
+  'availability',
+  'catalog_overview',
+  'capabilities',
 ]);
 
 /** Stored as the turn's asked slot so a second frustration in a row is seen. */
@@ -505,6 +525,13 @@ export async function runAgentTurn(
   // proposal: what the customer confirms is always what they were shown last.
   let supersede: ActionDecision | undefined;
   const fingerprint = textFingerprint(normalizeForMatching(input.customerText));
+  // Low-cardinality code of the route taken, set where code decides it.
+  let route = 'reply';
+  const routing = (): TurnRouting => ({
+    decision: route,
+    knowledgeEnabled: tools?.available().includes('knowledge_search') === true,
+    ...(tools?.lastKnowledge ? { retrieval: tools.lastKnowledge } : {}),
+  });
   const build = (
     reply: string,
     outcome: TurnOutcome,
@@ -529,6 +556,7 @@ export async function runAgentTurn(
     ...(supersede ? { action: supersede } : {}),
     ...extra,
     timings: stopwatch.snapshot(),
+    routing: routing(),
   });
   // ADR 060 amendment (2026-12-03): the collection step (detail ask, phone
   // ask, hand-over) a knowledge turn owes while the customer's question is
@@ -548,6 +576,7 @@ export async function runAgentTurn(
             ...step,
             reply: `${reply}\n\n${step.reply}`,
             facts: facts.list(),
+            routing: routing(),
             shownFactIds: extra.shownFactIds ?? [],
             regenerated: extra.regenerated ?? false,
             ...(extra.safety && !step.safety ? { safety: extra.safety } : {}),
@@ -982,7 +1011,21 @@ export async function runAgentTurn(
 
   // 3. Handover intents and missing search information.
   const reason = intent ? HANDOVER_INTENTS[intent] : undefined;
-  if (reason) return handover(reason);
+  if (reason) {
+    route = 'intent_handover';
+    // Owner screenshot 2026-12-08: "can I talk by phone, give me the number"
+    // got only "request saved", twice. The business's own phone (profile,
+    // rendered by code) lets the customer call while a person picks it up.
+    const phone =
+      reason === 'CUSTOMER_REQUEST'
+        ? input.businessProfile?.phone?.trim()
+        : undefined;
+    return handover(
+      reason,
+      {},
+      phone ? `${locale().templates.handover[reason]}\n☎️ ${phone}` : undefined,
+    );
+  }
   // A request to switch language is acknowledged in the new language by
   // code; its words ("ingliz tilida") are not what the customer asks about,
   // so nothing extracted from it is kept. The facts gate still applies: a
@@ -1563,9 +1606,7 @@ export async function runAgentTurn(
     !schedulingTurn &&
     tools !== undefined &&
     tools.available().includes('knowledge_search') &&
-    intent !== undefined &&
-    GENERAL_QUESTION_INTENTS.has(intent) &&
-    /[?？؟]/u.test(input.customerText) &&
+    intent === 'details' &&
     firstMissing(pack, slots, 'search') !== undefined;
   const knowledgeTurn = !regulated && (knowledgeOnly || generalQuestion);
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
@@ -1753,20 +1794,26 @@ export async function runAgentTurn(
     // The intent comes from the classifier, never from the customer's words.
     // A pack may opt in (slots with requiredFor 'handover') to be asked its
     // request details, then once for a phone number, before the hand-over.
-    // shortcut: a "?" is the only question signal (no model call); upgrade to
-    // a classifier flag if questions without one are missed.
-    // Prices never come from knowledge text (D1); other "handover" intents
-    // with a question ("do you work on Sunday?" read as availability) are
-    // answered from the knowledge first (sim soft-11).
-    const asksQuestion =
-      /[?？؟]/u.test(input.customerText) && intent !== 'price';
+    // Answer first (owner screenshot 2026-12-08): the extractor's intent, not
+    // a "?", says whether the message asks something. A question ("do you
+    // work on Sunday?" read as availability, sim soft-11) is answered from
+    // the knowledge and the step follows; a wish to buy or enrol, or a message
+    // that only gives a detail, gets the step (owner 2026-12-07: "I want to
+    // buy it" hears a detail ask). Prices never come from knowledge (D1).
+    // A bare phone or detail is a step: its text is never sent to a search.
+    const answerFirst =
+      intent !== 'price' &&
+      intent !== 'booking_interest' &&
+      ((intent !== undefined && QUESTION_INTENTS.has(intent)) ||
+        (!gaveSlot && input.contact?.givenNow !== true));
+    route = answerFirst ? 'answer_first' : 'detail_step';
     const details = await collectDetailsThenHandover(
       intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
       true,
       '',
-      !asksQuestion,
+      !answerFirst,
     );
-    if (details && !asksQuestion) return details;
+    if (details && !answerFirst) return details;
     // D4 bent lightly: code still decides the step; the model words the answer before it.
     if (details) pendingStep = details;
     try {

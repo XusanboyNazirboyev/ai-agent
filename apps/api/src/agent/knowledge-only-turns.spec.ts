@@ -68,7 +68,8 @@ describe('knowledge turn (ADR 060)', () => {
       [extraction({}, 'other'), { kind: 'tools', text: '{{F1}}' }],
       knowledge,
     );
-    expect(knowledge.queries).toEqual(['When are you open?']);
+    // Normalized: the "?" never changes the search (owner 2026-12-08).
+    expect(knowledge.queries).toEqual(['when are you open']);
     const fact = result.facts.find((f) => f.value.kind === 'knowledge');
     expect(fact).toBeDefined();
     expect(result.outcome).toBe('ANSWERED');
@@ -111,16 +112,36 @@ describe('knowledge turn (ADR 060)', () => {
 
   // sim soft-11: "do you work on Sunday?" was read as availability and never
   // looked up; the knowledge answers first, the hand-over still follows.
-  it.each(['availability', 'booking_interest'])(
-    'searches the knowledge first for a %s question, then hands over NO_DATA',
-    async (intent) => {
+  // Owner 2026-12-08: the same with "?", "!", "." or none.
+  it.each([
+    'Do you work on Sunday?',
+    'Do you work on Sunday',
+    'DO YOU WORK ON SUNDAY!!',
+  ])(
+    'searches the knowledge first for an availability question (%j), then hands over NO_DATA',
+    async (text) => {
       const knowledge = found();
       const { result } = await ask(
-        'Do you work on Sunday?',
-        [extraction({}, intent)],
+        text,
+        [extraction({}, 'availability')],
         knowledge,
       );
-      expect(knowledge.queries).not.toEqual([]);
+      expect(knowledge.queries).toEqual(['do you work on sunday']);
+      expect(result.handover).toBe('NO_DATA');
+    },
+  );
+
+  // A wish to book is a step, not a question, with or without a "?".
+  it.each(['Can I book?', 'Can I book'])(
+    'a booking wish (%j) hands over without a search',
+    async (text) => {
+      const knowledge = found();
+      const { result } = await ask(
+        text,
+        [extraction({}, 'booking_interest')],
+        knowledge,
+      );
+      expect(knowledge.queries).toEqual([]);
       expect(result.handover).toBe('NO_DATA');
     },
   );
@@ -453,9 +474,11 @@ describe('knowledge turn: answer first, then the pending step', () => {
     input: Record<string, unknown>,
     slots: Record<string, string | null> = { subject: 'Antalya' },
   ): ReturnType<typeof ask> =>
+    // Each message here asks something: the extractor labels it details
+    // (the intent, not the "?", decides answer-first since 2026-12-08).
     ask(
       text,
-      [extraction(slots, 'other', 'en', 'Latn', pack), ...steps],
+      [extraction(slots, 'details', 'en', 'Latn', pack), ...steps],
       found(),
       { pack, input },
     );
@@ -558,7 +581,7 @@ describe('knowledge turn: answer first, then the pending step', () => {
       slots: Record<string, string | null>,
     ): Promise<string[]> => {
       const provider = new ScriptedLlmProvider([
-        extraction(slots, 'other', 'en', 'Latn', pack),
+        extraction(slots, 'details', 'en', 'Latn', pack),
         { kind: 'tools', text: '{{F1}}' },
       ]);
       await runTurn({

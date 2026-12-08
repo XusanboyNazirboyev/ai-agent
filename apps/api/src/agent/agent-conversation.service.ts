@@ -741,6 +741,10 @@ export class AgentConversationService implements OnModuleInit {
         locale: result.locale,
         handover: result.handover,
         intent: result.intent,
+        // Codes and counts only: no customer text, passage or phone.
+        routing: result.routing,
+        askedSlot: result.askedSlot,
+        contactRequested: result.phoneRequested === true,
         costNano: result.budget.spentNano,
         calls: result.budget.calls,
         toolCalls: result.budget.toolCalls,

@@ -554,9 +554,11 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     const next = await run(
       'hech qaysi',
       [
+        // An answer to the asked detail asks nothing (2026-12-08: a question
+        // intent, not a "?", now means answer-first).
         extraction(
           { currentSystem: 'hech qaysi' },
-          'details',
+          'other',
           'uz',
           'Latn',
           pack,

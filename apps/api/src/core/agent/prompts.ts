@@ -41,12 +41,15 @@ function historyBlock(history: readonly HistoryEntry[]): string {
 const INTENT_HELP: Readonly<Record<Intent, string>> = {
   greeting: 'only greets, nothing else',
   search: 'wants to find or choose an item',
-  details: 'asks about details of an item',
+  details:
+    "asks about details of an item, or about the business's own terms, process, phone, address or hours",
   price: 'asks about price or cost',
-  availability: 'asks about free places, dates or schedule',
+  availability:
+    'asks about free places, dates or schedule (not which items exist)',
   booking_interest:
-    'wants to enrol, book, reserve or sign up, or to change or cancel such a booking or appointment',
-  human_request: 'asks for a human, operator or manager',
+    'wants to enrol, book, reserve or sign up, or to change or cancel such a booking or appointment (asking how that works is details)',
+  human_request:
+    "asks to talk to a human, operator or manager (asking for the business's phone number is details)",
   complaint:
     'complains about the business itself (service, money, quality, a broken promise) or wants to file a complaint',
   negotiation: 'asks for a discount, installments, special terms or a contract',

@@ -211,7 +211,9 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
       extraction({}, 'price', 'uz', 'Latn', soft),
       // The price question's detail ask is worded by the model (2026-12-07).
       { kind: 'tools', text: WORDED_PRICE_ASK },
-      extraction({ currentSystem: 'Excel' }, 'details', 'uz', 'Latn', soft),
+      // An answer to the asked detail asks nothing: 'other', not 'details'
+      // (a question intent means answer-first since 2026-12-08).
+      extraction({ currentSystem: 'Excel' }, 'other', 'uz', 'Latn', soft),
       { kind: 'tools', text: WORDED_STAFF_ASK },
       extraction({ teamSize: '5' }, 'price', 'uz', 'Latn', soft),
       extraction({}, 'other', 'uz', 'Latn', soft),

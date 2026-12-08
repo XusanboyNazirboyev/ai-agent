@@ -189,6 +189,26 @@ describe('education@1: screenshot dialog (owner task 2026-12-07)', () => {
     expect(last.reply).not.toContain(CONTACT);
   });
 
+  it('a bare phone is never sent to the knowledge search (PII)', async () => {
+    const queries: string[] = [];
+    await dialog(
+      [
+        ...SCREENSHOT,
+        { text: '+998901234567', intent: 'other', contact: { givenNow: true } },
+      ],
+      {
+        mode: 'knowledge',
+        knowledge: {
+          search: (query: string): Promise<KnowledgeSearchResult> => {
+            queries.push(query);
+            return Promise.resolve({ ok: true, passages: [] });
+          },
+        },
+      },
+    );
+    expect(queries.some((q) => q.includes('998901234567'))).toBe(false);
+  });
+
   it('a declined contact is not asked again and nothing is forced to a person', async () => {
     const turns = await dialog(
       [
@@ -282,4 +302,203 @@ describe('education@1: every locale', () => {
       expect(turns.every((turn) => turn.outcome !== 'HANDOVER')).toBe(true);
     },
   );
+});
+
+// Master task 2026-12-08: understand -> answer from the knowledge -> one next
+// detail -> contact only when needed. Synthetic catalog text only.
+const COURSES =
+  'Sintetik demo: kurslar — General English, IELTS tayyorgarligi, matematika.';
+const IELTS =
+  'Sintetik demo: IELTS kursida listening, reading, writing va speaking bo‘limlari o‘tiladi.';
+const passage = (text: string): KnowledgeSearch =>
+  port({
+    ok: true,
+    passages: [
+      {
+        documentId: `doc-${text.length}`,
+        text,
+        title: 'Kurslar',
+        source: 'Kurslar',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        regulated: false,
+        topic: null,
+        score: 0.9,
+      },
+    ],
+  });
+const ANSWER = [{ kind: 'tools' as const, text: '{{F1}}' }];
+const one = async (step: Step, options: Options): Promise<Turn> =>
+  (await dialog([step], options))[0]!;
+
+describe('education@1: twelve owner scenarios (2026-12-08)', () => {
+  it.each(['Qanaqa kurslar bor', 'Qanaqa kurslar bor?'])(
+    '1-2. %j lists the courses from the knowledge, not the generic capabilities text',
+    async (text) => {
+      const turn = await one(
+        { text, intent: 'catalog_overview' },
+        { mode: 'knowledge', knowledge: passage(COURSES), steps: ANSWER },
+      );
+      expect(turn.reply).toContain(COURSES);
+      expect(turn.reply).not.toContain(UZ_LATN.templates.capabilities);
+      expect(turn.outcome).not.toBe('HANDOVER');
+      expect(turn.phoneRequested).toBeFalsy();
+    },
+  );
+
+  it('3. choosing IELTS asks the next detail (format), not a phone', async () => {
+    const turn = await one(
+      { text: 'IELTS kursini tanlayman', slots: { subject: 'IELTS' } },
+      { mode: 'knowledge' },
+    );
+    expect(turn.askedSlot).toBe('format');
+    expect(turn.reply).not.toContain(CONTACT);
+    expect(turn.phoneRequested).toBeFalsy();
+  });
+
+  it.each([
+    'IELTS kursida nimalar o‘tiladi',
+    'IELTS kursida nimalar o‘tiladi?',
+  ])(
+    '4. %j: the content from the knowledge first, then the format',
+    async (text) => {
+      const turn = await one(
+        { text, slots: { subject: 'IELTS' }, intent: 'details' },
+        { mode: 'knowledge', knowledge: passage(IELTS), steps: ANSWER },
+      );
+      expect(turn.reply.indexOf(IELTS)).toBe(0);
+      expect(turn.reply).toContain(question('format'));
+      expect(turn.reply).not.toContain(CONTACT);
+    },
+  );
+
+  it('5. "online bormi" is answered from the knowledge', async () => {
+    const ONLINE = 'Sintetik demo: darslar online va markazda o‘tadi.';
+    const turn = await one(
+      { text: 'online bormi', intent: 'details' },
+      { mode: 'knowledge', knowledge: passage(ONLINE), steps: ANSWER },
+    );
+    expect(turn.reply).toContain(ONLINE);
+    expect(turn.outcome).not.toBe('HANDOVER');
+  });
+
+  it('6. a beginner level is kept and the subject is asked, no phone', async () => {
+    const turn = await one(
+      { text: 'men boshlang‘ich darajadaman', slots: { level: 'beginner' } },
+      { mode: 'knowledge' },
+    );
+    expect(turn.slots.level?.value).toBe('beginner');
+    expect(turn.askedSlot).toBe('subject');
+    expect(turn.phoneRequested).toBeFalsy();
+  });
+
+  it('7. a price with no price in the knowledge: no number, the next detail', async () => {
+    const turn = await one(
+      { text: 'narxi qancha', slots: { subject: 'IELTS' }, intent: 'price' },
+      { mode: 'knowledge' },
+    );
+    expect(turn.reply).not.toMatch(/\d/u);
+    expect(turn.askedSlot).toBe('format');
+    expect(turn.outcome).not.toBe('HANDOVER');
+  });
+
+  it('8. enrolling with the details known asks the phone once, with the reason', async () => {
+    const turns = await dialog(
+      [
+        { text: 'IELTS', slots: { subject: 'IELTS' } },
+        { text: 'online', slots: { format: 'online' } },
+        { text: 'yozilmoqchiman', intent: 'booking_interest' },
+      ],
+      { mode: 'knowledge' },
+    );
+    expect(turns[1]!.reply).toBe(CONTACT);
+    // The reason is in the ask itself; the next message is not asked again.
+    expect(CONTACT).toMatch(/uchun/u);
+    expect(turns[2]!.reply).not.toContain(CONTACT);
+  });
+
+  it('9. a declined phone is respected and never asked again', async () => {
+    const turns = await dialog(
+      [
+        { text: 'IELTS', slots: { subject: 'IELTS' } },
+        { text: 'online', slots: { format: 'online' } },
+        { text: 'raqam bermayman', intent: 'other' },
+        { text: 'darslar qachon boshlanadi', intent: 'details' },
+      ],
+      { mode: 'knowledge' },
+    );
+    for (const turn of turns.slice(2)) {
+      expect(turn.reply).not.toContain(CONTACT);
+      expect(turn.outcome).not.toBe('HANDOVER');
+    }
+  });
+
+  it('10. an unknown course (SAT) is never invented: one neutral clarification', async () => {
+    const turn = await one(
+      { text: 'SAT kursi bormi', intent: 'details' },
+      { mode: 'knowledge' },
+    );
+    expect(turn.reply).not.toContain('SAT');
+    expect(turn.outcome).not.toBe('HANDOVER');
+    expect(turn.phoneRequested).toBeFalsy();
+  });
+
+  it('11. a second unknown in a row does not repeat the same clarification', async () => {
+    const turns = await dialog(
+      [
+        { text: 'SAT kursi bormi', intent: 'details' },
+        { text: 'GMAT chi', intent: 'details' },
+      ],
+      { mode: 'knowledge' },
+    );
+    expect(turns[1]!.reply).not.toBe(turns[0]!.reply);
+  });
+
+  it('12. "Rahmat" is small talk: no question, no phone, no hand-over', async () => {
+    const turn = await one(
+      { text: 'Rahmat', intent: 'small_talk' },
+      { mode: 'knowledge' },
+    );
+    expect(turn.reply).toBe(UZ_LATN.templates.smallTalk);
+    expect(turn.outcome).not.toBe('HANDOVER');
+    expect(turn.phoneRequested).toBeFalsy();
+  });
+});
+
+describe('education@1: the business phone (owner screenshot 2026-12-08)', () => {
+  const PHONE = '+998 71 000 00 00';
+  const ask = async (intent: string, phone?: string): Promise<Turn> =>
+    (
+      await runTurn({
+        provider: new ScriptedLlmProvider([
+          extraction({}, intent, 'uz', 'Latn', pack),
+          { kind: 'tools', text: 'Markaz telefoni: {{F903}}' },
+        ]),
+        text: 'telefon orqali gaplashsam bo‘ladimi. raqam bera olasanmi',
+        pack,
+        connector: null,
+        knowledge: empty,
+        input: {
+          conversationLocale: 'uz-Latn',
+          ...(phone ? { businessProfile: { phone } } : {}),
+        },
+      })
+    ).result;
+
+  it('a request for a person also gets the business phone, rendered by code', async () => {
+    const turn = await ask('human_request', PHONE);
+    expect(turn.handover).toBe('CUSTOMER_REQUEST');
+    expect(turn.reply).toContain(PHONE);
+    expect(turn.reply).toContain(UZ_LATN.templates.handover.CUSTOMER_REQUEST);
+  });
+
+  it('without a profile phone the hand-over text is unchanged', async () => {
+    const turn = await ask('human_request');
+    expect(turn.reply).toBe(UZ_LATN.templates.handover.CUSTOMER_REQUEST);
+  });
+
+  it('asking for the phone as a detail answers it from the profile, no hand-over', async () => {
+    const turn = await ask('details', PHONE);
+    expect(turn.outcome).not.toBe('HANDOVER');
+    expect(turn.reply).toContain(PHONE);
+  });
 });

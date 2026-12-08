@@ -23,6 +23,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 16. **Forced prefetch treated every visible menu item as user intent.** Six or seven desktop destinations could warm while the current page was still loading, making the app heavier to open. Caught after the owner still reported slow pages. **Rule:** eager prefetch is for the next likely route; a broad menu warms its route and data only on pointer, focus or touch intent.
 
 ## Standing practices
+
 - Port, don't rewrite: another agent's work is reviewed, reconciled with newer decisions (ADRs), tested, then committed with a note of what changed.
 - Never print or commit secret values; check presence and length only.
 - Every claim of "works" names the check that was run; skipped checks are listed.
@@ -75,3 +76,4 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-12-08
 
 - **A software-only fix leaked into every pack.** The 2026-12-07 clarification template asked "which system or process", wording made for software@1. It sat in the shared locale pack, so an education customer asking for a course got it. When it was due a second time, `unrepeated()` replaced it with the operator offer the owner had complained about. **Rule:** a template in a locale pack or a core prompt is domain-neutral. Domain wording goes in the pack. A behaviour fix for one pack is tested on at least one other pack (education, travel) before release.
+- **A "?" regex decided the route.** `asksQuestion = /[?？؟]/` in the knowledge turn, and the PR #50 general-question gate, sent "bilimlar bazasida qanaqa kurslar bor" (labelled availability) to a bare detail ask, but the same text with "?" to the knowledge list. Tests had always scripted the "?" form. **Rule:** routing never reads punctuation, case or emoji. Use the extractor's intent and the slots. Every routing test runs the same words as `x`, `x?`, `x!`, `x.`, `x???` and upper case, and expects an identical result (`agent/punctuation-invariance.spec.ts`).

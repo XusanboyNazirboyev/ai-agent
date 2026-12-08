@@ -2,6 +2,44 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-08 (fix/semantic-routing): punctuation-independent routing, answer-first, business phone
+
+- **Root cause (owner screenshot).** "bilimlar bazasida qanaqa kurslar bor" got only "Qaysi fan yoki kurs bo‘yicha o‘qimoqchisiz?". The same text with "?" got the course list from the knowledge.
+  - In the `runAgentTurn` knowledge turn, `asksQuestion = /[?？؟]/u.test(customerText)` chose between returning the detail step before any search (no "?") and answering from the knowledge first (with "?").
+  - This applied to intents in `KNOWLEDGE_TURN_HANDOVER_INTENTS` (availability, booking_interest) and to any message that gave a detail.
+  - The extractor labelled the list question `availability`.
+  - Reproduced deterministically: 6 intents × 2 forms with the scripted model. Only availability and booking_interest split.
+  - The PR #50 `generalQuestion` gate (catalog packs) used the same regex.
+  - **Secondary:** the Gemini embedding score moved 0.02-0.06 with "?" or case (0.749 vs 0.767 here). Both were still above `minScore` 0.5, so this was not the cause, but the search is now normalised anyway.
+- **Fix (core, no new model call or enum).**
+  - `answerFirst` comes from the intent: a question intent (`details`, `availability`, `catalog_overview`, `capabilities`), or any intent except `booking_interest` in a message that gave no detail. Such a message is answered from the knowledge, and the step follows.
+  - `price` (D1) and `booking_interest` (owner 2026-12-07: "I want to buy it" hears a worded detail ask) keep the step first.
+  - `generalQuestion` is now `intent === 'details'` with a search detail missing.
+  - `knowledgeQuery` → `normalizeQuery`: drops sentence marks and emoji at the edges (not `#`, `%`, `)` or `@`), collapses repeated marks, lower-cases. Words are never changed.
+  - A message that gave only a detail or a phone (no question intent) keeps the step first, so its text is never sent to the embedding search.
+  - `INTENT_HELP` (a few words): `details` covers the business's own terms, process, phone, address and hours; asking for its phone number is not `human_request`; `availability` is not "which items exist"; asking how enrolment works is `details`.
+- **Phone screenshot.** "telefon orqali gaplashsam bo‘ladimi. raqam bera olasanmi?" got "so‘rovingiz saqlandi" twice.
+  - The extractor now labels it `details`, so the profile phone `{{F903}}` is answered.
+  - If it is still read as `human_request`, the CUSTOMER_REQUEST hand-over text now ends with `☎️ <profile phone>`, rendered by code.
+- **Observability.** `agent.turn_computed` logs `routing` (`decision`: answer_first, detail_step, intent_handover or reply; `knowledgeEnabled`; `retrieval`: outcome, retrieved and relevant counts, `topScore` to 2 decimals), plus `askedSlot` and `contactRequested`. No customer text, passage or phone.
+- **Tests.**
+  - `agent/punctuation-invariance.spec.ts` (61): 6 pack setups (education knowledge-only and catalog, travel, software, general, auto-sales) × 9 intents × 7 forms, plus 4 locales; every form gives an identical outcome, reply, search query, call count and routing.
+  - `education-flow.spec.ts`: +17 (the 12 owner scenarios, the business phone, and a bare phone never searched).
+  - `knowledge-query.spec.ts`: +13.
+  - Four existing tests scripted `details` or `other` for a message by its "?". Their labels now match the message: a question is `details`, an answer to the asked detail is `other`. The assertions are unchanged.
+- **Checks run.**
+  - typecheck, lint, format:check and build: pass.
+  - Unit: 5452 passed.
+  - Integration: 1249 passed, 1 failed: `catalog-sync` BullMQ, which fails identically with the change stashed (local queue).
+  - Eval: 206 passed.
+- **Live simulation** (Gemini, `agentcore_slice1`, uz-Latn, synthetic data): travel 19/25 (was 16/25), software 10/12; 0 invented facts, 0 repeated replies.
+  - tour-11 was answered from the catalog this run: the extractor named the item, so no knowledge search ran. This is run variance, not this change.
+  - Report `eval/reports/sim-2026-12-08T05-59-41-495Z` (gitignored).
+- **Not done.**
+  - No live education simulation: no education knowledge fixture exists.
+  - No uz-Cyrl, ru or en live runs.
+  - **Residual risk:** an answer to the asked detail that the live extractor labels `details` gets a knowledge answer before the step (no invented facts: answers come only from knowledge facts).
+
 ## 2026-12-08 (fix/education-travel-faq): education screenshot flow; travel FAQ scenarios
 
 - **Root cause (education, knowledge-only tenant).** The flow is "kurs kerak", then "ona tili", then "online o‘qiyman".

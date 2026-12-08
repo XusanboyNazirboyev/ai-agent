@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { knowledgeQuery } from './knowledge-query.js';
+import { knowledgeQuery, normalizeQuery } from './knowledge-query.js';
 
 describe('knowledgeQuery', () => {
   const history = [
@@ -18,5 +18,47 @@ describe('knowledgeQuery', () => {
   });
   it('works without history', () => {
     expect(knowledgeQuery('nega', [])).toBe('nega');
+  });
+});
+
+describe('normalizeQuery: punctuation and case never change the search', () => {
+  const base = 'bilimlar bazasida qanaqa xizmatlar bor';
+  it.each([
+    base,
+    `${base}?`,
+    `${base}!`,
+    `${base}.`,
+    `${base}???`,
+    `  ${base} ?! `,
+    `${base} 🙂`,
+    'BILIMLAR BAZASIDA QANAQA XIZMATLAR BOR???',
+  ])('%j -> the same query', (text) => {
+    expect(normalizeQuery(text)).toBe(base);
+  });
+  it.each([
+    ['Какие услуги есть?', 'какие услуги есть'],
+    ['What services do you have??', 'what services do you have'],
+    ['Қандай хизматлар бор?', 'қандай хизматлар бор'],
+  ])('%s keeps its words', (text, expected) => {
+    expect(normalizeQuery(text)).toBe(expected);
+  });
+  it('keeps inner marks', () => {
+    expect(normalizeQuery('VIP paket bormi? Narxi?')).toBe(
+      'vip paket bormi? narxi',
+    );
+  });
+  it('a message of marks only stays as written', () => {
+    expect(normalizeQuery(' ??? ')).toBe('???');
+  });
+  it.each([
+    ['C#', 'c#'],
+    ['chegirma 50%?', 'chegirma 50%'],
+    ['VIP (online)?', 'vip (online)'],
+    ['@admin kim?', '@admin kim'],
+  ])('%j keeps signs that belong to the words', (text, expected) => {
+    expect(normalizeQuery(text)).toBe(expected);
+  });
+  it('folds case only', () => {
+    expect(normalizeQuery('Narxi QANCHA')).toBe('narxi qancha');
   });
 });

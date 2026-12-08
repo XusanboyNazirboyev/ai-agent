@@ -369,7 +369,18 @@ function supported(
   }
 }
 
+/** Counts and the best score of the last knowledge search, for routing logs (no text). */
+export interface KnowledgeSearchStats {
+  readonly retrieved: number;
+  readonly relevant: number;
+  readonly topScore?: number;
+  readonly outcome: ToolOutcomeType;
+}
+
 export class AgentTools {
+  /** The last knowledge search of this turn; undefined when none ran. */
+  lastKnowledge: KnowledgeSearchStats | undefined;
+
   private readonly knownItems = new Set<string>();
   private readonly knownOffers = new Set<string>();
   private readonly seenCalls = new Set<string>();
@@ -1091,6 +1102,8 @@ export class AgentTools {
   ): Promise<ToolOutcome> {
     const knowledge = this.context.knowledge!;
     this.context.budget.countToolCall();
+    // Overwritten below when the search answers; stays for a failure.
+    this.lastKnowledge = { outcome: 'UNAVAILABLE', retrieved: 0, relevant: 0 };
     let result: KnowledgeSearchResult;
     try {
       result = await this.withTimeout(knowledge.search(query));
@@ -1119,6 +1132,15 @@ export class AgentTools {
     );
     const outcome: ToolOutcomeType =
       relevant.length > 0 ? 'FOUND' : 'NOT_FOUND';
+    const top = Math.max(...result.passages.map((p) => p.score));
+    this.lastKnowledge = {
+      outcome,
+      retrieved: result.passages.length,
+      relevant: relevant.length,
+      ...(Number.isFinite(top)
+        ? { topScore: Math.round(top * 100) / 100 }
+        : {}),
+    };
     this.trace.push({
       name: 'knowledge_search',
       origin: 'model',
