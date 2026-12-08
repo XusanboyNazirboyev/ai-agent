@@ -138,6 +138,65 @@ export function uzbekOrthography(input: string): UzbekOrthography {
   return 'latin-neutral';
 }
 
+const PROTECTED_SPANS = [
+  'https?:\\/\\/\\S+',
+  'www\\.\\S+',
+  '[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+',
+  '@\\w+',
+  '\\S*\\d\\S*',
+];
+
+/**
+ * Legacy Uzbek Latin (oʻ gʻ sh ch) -> the updated alphabet (ö ğ ş ç; Law
+ * O'RQ-1184, ADR 107). Leaves URLs, e-mails, @handles, tokens with digits and
+ * the caller's `protect` strings (catalog names, brands) byte-identical.
+ * Idempotent. Only call it on text already known to be Uzbek Latin.
+ */
+export function legacyToUpdatedLatn(
+  input: string,
+  protect: readonly string[] = [],
+): string {
+  const own = protect
+    .filter((value) => value.length > 0)
+    .sort((a, b) => b.length - a.length)
+    .map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
+  const spans = new RegExp(`(${[...own, ...PROTECTED_SPANS].join('|')})`, 'gu');
+  return input
+    .normalize('NFC')
+    .split(spans)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part
+            .replace(
+              /([oOgG])[ʻʼ‘’'`´ʹ′]/gu,
+              (_m, letter: string) =>
+                ({ o: 'ö', O: 'Ö', g: 'ğ', G: 'Ğ' })[letter] ?? letter,
+            )
+            .replace(/sh/giu, (m) => (m[0] === 'S' ? 'Ş' : 'ş'))
+            .replace(/ch/giu, (m) => (m[0] === 'C' ? 'Ç' : 'ç')),
+    )
+    .join('');
+}
+
+/**
+ * True when the customer writes the updated alphabet: among their latest
+ * `window` Uzbek Latin messages that carry a style-specific letter (neutral
+ * and Cyrillic ones are skipped), the newest one is updated or mixed.
+ * `messages` is oldest first.
+ */
+export function usesUpdatedAlphabet(
+  messages: readonly string[],
+  window = 5,
+): boolean {
+  for (const text of messages.slice(-window).reverse()) {
+    const style = uzbekOrthography(text);
+    if (style === 'latin-updated' || style === 'latin-mixed') return true;
+    if (style === 'latin-legacy') return false;
+  }
+  return false;
+}
+
 function matchCase(source: string, target: string): string {
   if (target.length === 0) return target;
   if (source === source.toUpperCase() && source !== source.toLowerCase()) {

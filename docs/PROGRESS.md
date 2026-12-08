@@ -2,6 +2,12 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-08 (feat/uz-updated-alphabet): replies in the updated Uzbek Latin alphabet (ADR 107)
+
+- **What.** A customer who writes `ö ğ ş ç` is answered in them; others keep `oʻ gʻ sh ch`. `legacyToUpdatedLatn` and `usesUpdatedAlphabet` in `packages/shared`; `runAgentTurn` converts the finished reply after the guardrail, protecting fact titles, digits, URLs and e-mails. Official status verified (Law O'RQ-1184, lex.uz, 2026-12-08); ADR 017 amended. UI texts unchanged.
+- **Tests.** Converter and detection cases plus two turn-level tests in `apps/api/src/agent/uzbek-orthography.spec.ts`.
+- **Not done.** Native-speaker review; `interruptedTurnResult` fallback stays legacy.
+
 ## 2026-12-08 (feat/commercial-policy): per-business price and discount policy (ADR 105)
 
 - **Why.** `hidePrices` was one flag per pack, shared by every tenant on it. Owner rules are prompt text: they cannot decide routing, tool access or which facts are shown.

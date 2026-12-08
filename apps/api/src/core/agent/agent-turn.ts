@@ -1,7 +1,9 @@
 import { knowledgeQuery } from './knowledge-query.js';
 import {
+  legacyToUpdatedLatn,
   normalizeForMatching,
   packCommercialPolicy,
+  usesUpdatedAlphabet,
   type DomainPack,
 } from '@agentcore/shared';
 import type { CatalogItem } from '../../connectors/contracts/canonical.js';
@@ -460,7 +462,7 @@ function replyLocale(
   });
 }
 
-export async function runAgentTurn(
+async function runAgentTurnLegacyAlphabet(
   input: AgentTurnInput,
   deps: AgentDependencies,
 ): Promise<AgentTurnResult> {
@@ -2632,4 +2634,28 @@ export function interruptedTurnResult(
     shownFactIds: [],
     llmFailure,
   };
+}
+
+/**
+ * ADR 107: a customer who writes the updated Uzbek Latin alphabet is answered
+ * in it. Conversion runs on the finished reply, after the guardrail and the
+ * display gate have passed the legacy-alphabet draft, so hard facts are
+ * checked as sourced; every fact title is protected and stays byte-identical
+ * (digits, links and e-mails are protected inside the converter).
+ */
+export async function runAgentTurn(
+  input: AgentTurnInput,
+  deps: AgentDependencies,
+): Promise<AgentTurnResult> {
+  const result = await runAgentTurnLegacyAlphabet(input, deps);
+  if (result.locale !== 'uz-Latn') return result;
+  const customerTexts = [
+    ...input.history.filter((h) => h.role === 'customer').map((h) => h.text),
+    input.customerText,
+  ];
+  if (!usesUpdatedAlphabet(customerTexts)) return result;
+  const protect = result.facts.flatMap((fact) =>
+    fact.value.kind === 'title' ? [fact.value.text] : [],
+  );
+  return { ...result, reply: legacyToUpdatedLatn(result.reply, protect) };
 }

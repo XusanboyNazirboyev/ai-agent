@@ -1,5 +1,7 @@
 import {
+  legacyToUpdatedLatn,
   normalizeForMatching,
+  usesUpdatedAlphabet,
   updatedLatnToLegacy,
   uzbekOrthography,
   uzCyrlToLatn,
@@ -230,5 +232,78 @@ describe('search across orthographic variants', () => {
     expect(titles[0]).toBe('Özbek tili');
     expect(titles).toContain("O'zbek tili");
     expect(result.outcome).toBe('NO_RESULTS');
+  });
+});
+
+describe('replies in the updated Uzbek Latin alphabet (ADR 107)', () => {
+  const protect = ['Chevrolet Cobalt'];
+  it.each([
+    ["Shahar o'zbek choy", 'Şahar özbek çoy'],
+    ["SHAHAR O'ZBEK GʻOYA", 'ŞAHAR ÖZBEK ĞOYA'],
+    ['to‘g’ri, bo`lsa, Gʼisht', 'töğri, bölsa, Ğişt'],
+    ['Chevrolet Cobalt narxi 150 so‘m', 'Chevrolet Cobalt narxi 150 söm'],
+    [
+      'yozing: info@shop.uz https://choy.uz/sh a1sh @chay',
+      'yozing: info@shop.uz https://choy.uz/sh a1sh @chay',
+    ],
+    ['Привет, шахар choy', 'Привет, шахар çoy'],
+  ])('converts %s', (input, expected) => {
+    expect(legacyToUpdatedLatn(input, protect)).toBe(expected);
+    expect(legacyToUpdatedLatn(expected, protect)).toBe(expected);
+  });
+
+  it('decides from the newest style-specific customer message', () => {
+    expect(usesUpdatedAlphabet(['Narxi qança?'])).toBe(true);
+    expect(usesUpdatedAlphabet(["o'zbekcha", 'Narxi qança?'])).toBe(true);
+    expect(usesUpdatedAlphabet(['özbekça', "o'zbekcha", 'salom'])).toBe(false);
+    expect(usesUpdatedAlphabet(['salom', 'narxi qancha'])).toBe(false);
+  });
+
+  const run = (
+    text: string,
+    history: Array<{ role: 'customer' | 'agent'; text: string }> = [],
+  ) =>
+    runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([
+        extraction({ subject: 'IELTS' }, 'price'),
+        {
+          kind: 'tools',
+          toolCalls: [
+            {
+              name: 'list_offers',
+              input: { itemId: 'mock-education:edu-ielts-001' },
+            },
+          ],
+        },
+        {
+          kind: 'tools',
+          toolCalls: [
+            {
+              name: 'get_quote',
+              input: { offerId: 'mock-education:offer:ielts-group-weekday' },
+            },
+          ],
+        },
+        {
+          kind: 'tools',
+          text: "{{F1}} kursi narxi: {{F10}}. Shahar markazida choy ichamiz, o'qish uchun keling.",
+        },
+      ]),
+      text,
+      input: { history },
+    });
+
+  it('answers in the updated alphabet and keeps the item title byte-identical', async () => {
+    const { result } = await run('IELTS kursi narxi qança?');
+    const title = result.facts.find((f) => f.value.kind === 'title');
+    expect(title).toBeDefined();
+    expect(result.reply).toContain((title!.value as { text: string }).text);
+    expect(result.reply).toContain('Şahar markazida çoy içamiz, öqiş uçun');
+  });
+
+  it('keeps the legacy alphabet for a legacy-writing customer', async () => {
+    const { result } = await run("IELTS kursi narxi qancha, o'qish?");
+    expect(result.reply).toContain("Shahar markazida choy ichamiz, o'qish");
   });
 });
