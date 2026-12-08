@@ -15,6 +15,7 @@ export type SettingsSection =
   | 'team'
   | 'security'
   | 'history'
+  | 'health'
   | 'general';
 
 interface SectionDef {
@@ -87,6 +88,11 @@ export const SETTINGS_GROUPS: GroupDef[] = [
         href: '/settings/history',
         label: 'settings.section.history',
         managers: true,
+      },
+      {
+        key: 'health',
+        href: '/settings/health',
+        label: 'settings.section.health',
       },
       { key: 'general', href: '/settings', label: 'settings.section.general' },
     ],
