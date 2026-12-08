@@ -2556,14 +2556,19 @@
   "health.fact.conversations": "O‘qilgan suhbatlar",
   "health.fact.pairs": "Xodim javob bergan savollar",
   "health.fact.suggestions": "Topilgan takliflar",
-  "console.health.nav": "Tizim holati",
   "console.health.title": "Mijozlar tizim holati",
   "console.health.intro": "Har bir kompaniya uchun har bir tekshiruvning eng yomon holati.",
   "console.health.company": "Kompaniya",
   "console.health.error": "Tekshirib bo‘lmadi",
   "console.health.empty": "Faol kompaniya yo‘q.",
-  "console.health.open": "Kompaniya sahifasi",
   "console.health.none": "—",
   "settings.section.health": "Tizim holati",
-  "whatsNew.systemHealth": "Yangi sahifa “Sozlamalar → Tizim holati”: yordamchi, kanallar va bilimlar bazasi ishlayotganini va muammo bo‘lsa nima qilishni ko‘rasiz"
+  "whatsNew.systemHealth": "Yangi sahifa “Sozlamalar → Tizim holati”: yordamchi, kanallar va bilimlar bazasi ishlayotganini va muammo bo‘lsa nima qilishni ko‘rasiz",
+  "console.nav.health": "Tizim holati",
+  "console.health.family.channel": "Kanal",
+  "console.health.family.ai": "Yordamchi",
+  "console.health.family.knowledge": "Bilimlar",
+  "console.health.family.handover": "Odamga o‘tish",
+  "console.health.family.cost": "Xarajat",
+  "console.health.family.learning": "O‘rganish"
 }

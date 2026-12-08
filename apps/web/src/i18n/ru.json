@@ -2556,14 +2556,19 @@
   "health.fact.conversations": "Прочитано переписок",
   "health.fact.pairs": "Вопросов с ответом сотрудника",
   "health.fact.suggestions": "Найдено предложений",
-  "console.health.nav": "Состояние системы",
   "console.health.title": "Состояние систем клиентов",
   "console.health.intro": "Худшее состояние каждой проверки по каждой компании.",
   "console.health.company": "Компания",
   "console.health.error": "Не удалось проверить",
   "console.health.empty": "Нет активных компаний.",
-  "console.health.open": "Страница компании",
   "console.health.none": "—",
   "settings.section.health": "Состояние системы",
-  "whatsNew.systemHealth": "Новая страница «Настройки → Состояние системы»: видно, работают ли помощник, каналы и база знаний, и что делать при проблеме"
+  "whatsNew.systemHealth": "Новая страница «Настройки → Состояние системы»: видно, работают ли помощник, каналы и база знаний, и что делать при проблеме",
+  "console.nav.health": "Состояние системы",
+  "console.health.family.channel": "Канал",
+  "console.health.family.ai": "Помощник",
+  "console.health.family.knowledge": "Знания",
+  "console.health.family.handover": "Передача людям",
+  "console.health.family.cost": "Расходы",
+  "console.health.family.learning": "Обучение"
 }

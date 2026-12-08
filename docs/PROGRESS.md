@@ -11,9 +11,12 @@ History, audit and per-phase verification records: [progress-archive.md](progres
   - Tests: unit 10, integration 4 (tenant isolation; channel FAIL and ai FAIL; a seeded phone never appears in the result).
 - **B2 done (not released).** `GET /api/v1/platform/health` (platform admins; route follows the other platform controllers; optional `?tenantId=`) lists active tenants (cap 200, sequential, each under its own tenant context) with the worst status and codes per family. `AlertsService.scanDue` queues `HEALTH_FAIL` for channel, ai, knowledge and learning FAIL, once per tenant, check and UTC day, rendered in uz/ru/en, and logs `alert.health_fail` at most hourly per tenant and check. One tenant's failure does not stop the scan.
   - The alerts integration spec now sets a 240 s test timeout: each scan computes health for every tenant of the shared test database.
+- **B3 done (not released).** Web: Settings → "Tizim holati" (`/settings/health`, every role), console `/console/health` (table of tenants with worst status and codes per family, error rows, link to the tenant), What's new `systemHealth`.
+  - Every code has title, text and next step in uz/ru/en (`health.c.<family>.<CODE>.*`); a unit test reads the API source and fails if a code has no text.
+  - The API returns no account name in the facts; the page shows the channel's display name from `/api/v1/channels` (fallback: the channel type).
+  - Tests: web unit 627 pass (new: system-health lib, both pages).
 - **Next.**
-  - B3: "Tizim holati" page, console page, i18n and What's new.
-  - Then review, PR and release.
+  - Review, PR and release.
   - Owner step: set `ALERTS_ENABLED=true` on staging.
 - **Do not touch.** The local `feat/production-pilot` has diverged from origin (e7ccb850, 131 commits not on origin). Work branches start from `origin/feat/production-pilot`.
 

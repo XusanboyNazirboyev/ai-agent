@@ -2556,14 +2556,19 @@
   "health.fact.conversations": "Chats read",
   "health.fact.pairs": "Questions answered by staff",
   "health.fact.suggestions": "Suggestions found",
-  "console.health.nav": "System health",
   "console.health.title": "Customers’ system health",
   "console.health.intro": "The worst state of each check for every company.",
   "console.health.company": "Company",
   "console.health.error": "Could not be checked",
   "console.health.empty": "No active companies.",
-  "console.health.open": "Company page",
   "console.health.none": "—",
   "settings.section.health": "System health",
-  "whatsNew.systemHealth": "New page Settings → System health: see whether the assistant, channels and knowledge work, and what to do if something is wrong"
+  "whatsNew.systemHealth": "New page Settings → System health: see whether the assistant, channels and knowledge work, and what to do if something is wrong",
+  "console.nav.health": "System health",
+  "console.health.family.channel": "Channel",
+  "console.health.family.ai": "Assistant",
+  "console.health.family.knowledge": "Knowledge",
+  "console.health.family.handover": "Handover",
+  "console.health.family.cost": "Spending",
+  "console.health.family.learning": "Learning"
 }
