@@ -115,12 +115,12 @@ async function world() {
         correlationId: 'c',
       },
     });
-  const as = () =>
+  const as = (role: 'OWNER' | 'VIEWER' = 'VIEWER') =>
     ({
       principal: {
         tenantId: t.id,
         operatorId: operator.id,
-        role: 'VIEWER',
+        role,
         sessionId: 's',
       },
     }) as never;
@@ -144,6 +144,15 @@ describe('system health (ADR 106)', () => {
     expect(keys(rb)).not.toContain(`channel:${a.accountId}`);
     expect(ra.checks.find((c) => c.key === 'ai')?.facts.turns24h).toBe(2);
     expect(rb.checks.find((c) => c.key === 'ai')?.status).toBe('IDLE');
+  });
+
+  it('spend is shown to managers only, as in analytics', async () => {
+    const w = await world();
+    const keys = async (role: 'OWNER' | 'VIEWER') =>
+      (await controller.get(w.as(role))).checks.map((c) => c.key);
+    expect(await keys('OWNER')).toContain('cost');
+    expect(await keys('VIEWER')).not.toContain('cost');
+    expect(await keys('VIEWER')).toContain('ai');
   });
 
   it('three failed deliveries with nothing sent make the channel FAIL', async () => {

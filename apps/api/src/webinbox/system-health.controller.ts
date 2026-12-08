@@ -7,7 +7,11 @@ import { PrismaService } from '../persistence/prisma.service.js';
 import { policyFrom } from './channel-summary.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
-/** ADR 106: the tenant's own health checks; every role may read, nothing changes. */
+/**
+ * ADR 106: the tenant's own health checks; every role may read, nothing
+ * changes. Spend is analytics-grade (AnalyticsController is OWNER/ADMIN):
+ * other roles get the checks without the cost check.
+ */
 @Controller('api/v1/system-health')
 @UseGuards(SessionGuard)
 export class SystemHealthController {
@@ -18,9 +22,10 @@ export class SystemHealthController {
 
   @Get()
   async get(@Req() request: InboxRequest): Promise<SystemHealth> {
+    const principal = request.principal!;
     const result = await systemHealth(
       this.prisma,
-      request.principal!.tenantId,
+      principal.tenantId,
       new Date(),
       {
         policy: policyFrom(this.config),
@@ -29,6 +34,11 @@ export class SystemHealthController {
         }),
       },
     );
-    return SystemHealthSchema.parse(result);
+    const manager = principal.role === 'OWNER' || principal.role === 'ADMIN';
+    return SystemHealthSchema.parse(
+      manager
+        ? result
+        : { ...result, checks: result.checks.filter((c) => c.key !== 'cost') },
+    );
   }
 }
