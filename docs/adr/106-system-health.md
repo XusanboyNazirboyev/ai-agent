@@ -34,7 +34,7 @@ One pure computation, `systemHealth(tenantId, now)`, in `apps/api/src/health/`. 
 
 Where the checks are seen and used:
 - **Tenant:** `GET /api/v1/system-health`. Every role may read; no setting changes. The cost check (spend) is returned only to OWNER and ADMIN, as analytics is. The web page "Tizim holati" shows each check in plain language with what to do next.
-- **Platform:** `GET /api/platform/health`, for platform admins. It lists every active tenant with its worst status per check, using the privileged cross-tenant client as the platform overview does, and links to the tenant. This is how we see a problem before the owner does.
+- **Platform:** `GET /api/v1/platform/health`, for platform admins. It lists every active tenant with its worst status per check, using the privileged cross-tenant client as the platform overview does, and links to the tenant. This is how we see a problem before the owner does.
 - **Alerts:** `AlertsService.scanDue` adds per-tenant alerts for `channel` FAIL, `ai` FAIL, `knowledge` FAIL and `learning` FAIL.
   - Each goes once per tenant, check and UTC day (outbox idempotency key) to the operator group, as existing alerts do.
   - A platform log line `alert.health_fail` goes out at most once per tenant and check per hour.

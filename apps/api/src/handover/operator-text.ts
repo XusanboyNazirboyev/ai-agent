@@ -48,6 +48,85 @@ interface Strings {
   alertLeadLimit: (percent: number, count: number, limit: number) => string;
 }
 
+/** ADR 106: plain-language health alerts; an unknown code falls back to its family, then to `other`. */
+interface HealthTexts {
+  codes: Record<string, string>;
+  family: Record<string, string>;
+  other: string;
+  more: string;
+}
+const healthAlert = (t: HealthTexts, family: string, code: string): string =>
+  `${t.codes[code] ?? t.family[family] ?? t.other} ${t.more}`;
+
+const HEALTH_EN: HealthTexts = {
+  codes: {
+    BOT_HELD:
+      '⚠️ The assistant is stopped on one of your channels, so customers get no replies. Check the channel settings.',
+    SEND_FAILING:
+      '⚠️ Replies on one of your channels are not reaching customers: several messages failed to send. Reconnect the channel in Channels.',
+    AI_FAILING:
+      '⚠️ The assistant cannot answer customers right now. Until this is fixed, operators should answer waiting chats themselves.',
+    NO_DOCUMENTS:
+      '⚠️ The assistant has no ready knowledge documents, so it cannot answer questions about your business. Add documents in Knowledge.',
+    SEARCH_UNAVAILABLE:
+      '⚠️ The assistant cannot search your knowledge documents right now and may not answer questions about your business.',
+    STALLED:
+      '⚠️ Learning from your chat history got stuck and did not finish. Start it again.',
+  },
+  family: {
+    learning:
+      '⚠️ Learning from your chat history failed. Try again later; if it keeps failing, reconnect the channel.',
+  },
+  other: '⚠️ A system check found a problem.',
+  more: 'Details: Settings → System health.',
+};
+
+const HEALTH_RU: HealthTexts = {
+  codes: {
+    BOT_HELD:
+      '⚠️ На одном из ваших каналов ассистент остановлен, клиенты не получают ответов. Проверьте настройки канала.',
+    SEND_FAILING:
+      '⚠️ На одном из ваших каналов ответы не доходят до клиентов: несколько сообщений не отправлено. Переподключите канал в разделе «Каналы».',
+    AI_FAILING:
+      '⚠️ Ассистент сейчас не может отвечать клиентам. Пока это не исправлено, операторы должны сами отвечать в ожидающих чатах.',
+    NO_DOCUMENTS:
+      '⚠️ В базе знаний ассистента нет готовых документов, поэтому он не может отвечать на вопросы о вашем бизнесе. Добавьте документы в разделе «Знания».',
+    SEARCH_UNAVAILABLE:
+      '⚠️ Ассистент сейчас не может искать в базе знаний и может не ответить на вопросы о вашем бизнесе.',
+    STALLED:
+      '⚠️ Обучение на истории чатов зависло и не завершилось. Запустите его заново.',
+  },
+  family: {
+    learning:
+      '⚠️ Обучение на истории чатов завершилось с ошибкой. Попробуйте позже; если повторится, переподключите канал.',
+  },
+  other: '⚠️ Проверка системы обнаружила проблему.',
+  more: 'Подробнее: Настройки → Состояние системы.',
+};
+
+const HEALTH_UZ: HealthTexts = {
+  codes: {
+    BOT_HELD:
+      '⚠️ Kanallaringizdan birida yordamchi to‘xtab qolgan, mijozlar javob olmayapti. Kanal sozlamalarini tekshiring.',
+    SEND_FAILING:
+      '⚠️ Kanallaringizdan birida javoblar mijozlarga yetib bormayapti: bir nechta xabar yuborilmadi. Kanallar bo‘limida kanalni qayta ulang.',
+    AI_FAILING:
+      '⚠️ Yordamchi hozir mijozlarga javob bera olmayapti. Muammo hal bo‘lguncha kutayotgan chatlarga operatorlar o‘zlari javob bersin.',
+    NO_DOCUMENTS:
+      '⚠️ Yordamchining bilimlar bazasida tayyor hujjat yo‘q, shuning uchun biznesingiz haqidagi savollarga javob bera olmaydi. Bilimlar bo‘limiga hujjat qo‘shing.',
+    SEARCH_UNAVAILABLE:
+      '⚠️ Yordamchi hozir bilimlar bazasidan qidira olmayapti, shuning uchun biznesingiz haqidagi savollarga javob bermasligi mumkin.',
+    STALLED:
+      '⚠️ Chatlar tarixidan o‘rganish to‘xtab qoldi va tugamadi. Uni qaytadan ishga tushiring.',
+  },
+  family: {
+    learning:
+      '⚠️ Chatlar tarixidan o‘rganish xato bilan tugadi. Keyinroq qayta urinib ko‘ring; takrorlansa, kanalni qayta ulang.',
+  },
+  other: '⚠️ Tizim tekshiruvi muammo topdi.',
+  more: 'Batafsil: Sozlamalar → Tizim holati.',
+};
+
 const EN: Strings = {
   handover: 'Handover',
   contact: 'Contact',
@@ -82,8 +161,7 @@ const EN: Strings = {
     `Alert: ${percent}% of the monthly AI budget is used (${month})`,
   alertCrmFailures: (count) =>
     `Alert: ${count} leads could not be sent to the CRM in the last hour`,
-  alertHealthFail: (family, code) =>
-    `Alert: a system check failed (${family}: ${code}). Open the System health page for what to do.`,
+  alertHealthFail: (family, code) => healthAlert(HEALTH_EN, family, code),
   alertSubscriptionEnding: (date, daysLeft) =>
     `Reminder: the subscription ends on ${date} (${daysLeft === 1 ? 'in 1 day' : `in ${daysLeft} days`}). The owner or an admin should renew it so the assistant keeps answering.`,
   taskDue: ({ title, lead, assignee, due }) =>
@@ -128,8 +206,7 @@ const RU: Strings = {
     `Внимание: использовано ${percent}% месячного бюджета ИИ (${month})`,
   alertCrmFailures: (count) =>
     `Внимание: ${count} лидов не удалось передать в CRM за последний час`,
-  alertHealthFail: (family, code) =>
-    `Внимание: проверка системы не пройдена (${family}: ${code}). Откройте страницу «Состояние системы», там указано, что делать.`,
+  alertHealthFail: (family, code) => healthAlert(HEALTH_RU, family, code),
   alertSubscriptionEnding: (date, daysLeft) =>
     `Напоминание: подписка заканчивается ${date} (осталось дней: ${daysLeft}). Владельцу или администратору нужно её продлить, чтобы ассистент продолжал отвечать.`,
   taskDue: ({ title, lead, assignee, due }) =>
@@ -174,8 +251,7 @@ const UZ: Strings = {
     `Diqqat: oylik AI byudjetining ${percent}% ishlatildi (${month})`,
   alertCrmFailures: (count) =>
     `Diqqat: oxirgi bir soatda ${count} ta lid CRMga yuborilmadi`,
-  alertHealthFail: (family, code) =>
-    `Diqqat: tizim tekshiruvi muvaffaqiyatsiz (${family}: ${code}). Nima qilish kerakligi \u201cTizim holati\u201d sahifasida.`,
+  alertHealthFail: (family, code) => healthAlert(HEALTH_UZ, family, code),
   alertSubscriptionEnding: (date, daysLeft) =>
     `Eslatma: obuna ${date} kuni tugaydi (${daysLeft} kun qoldi). Yordamchi javob berishda davom etishi uchun egasi yoki administrator uni uzaytirsin.`,
   taskDue: ({ title, lead, assignee, due }) =>

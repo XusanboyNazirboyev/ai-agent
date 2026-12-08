@@ -92,7 +92,6 @@ export class AlertsService implements ScheduledScan {
     if (this.config.get('ALERTS_ENABLED', { infer: true }) !== true) return 0;
     let queued = 0;
     const healthDue = now.getTime() - this.lastHealthScan >= HEALTH_SCAN_MS;
-    if (healthDue) this.lastHealthScan = now.getTime();
     const tenants = await this.crossTenant.channelAccount.findMany({
       where: {
         operatorChatId: { not: null },
@@ -111,6 +110,7 @@ export class AlertsService implements ScheduledScan {
         );
       });
     }
+    if (healthDue) this.lastHealthScan = now.getTime(); // only after a scan that ran
     await this.platform(now);
     return queued;
   }
