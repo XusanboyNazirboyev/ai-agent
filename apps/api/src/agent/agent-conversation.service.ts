@@ -44,6 +44,7 @@ import {
 } from '../llm/pricing-catalog.js';
 import { INITIAL_LOCALE_PACKS } from '../locales/locale-packs.js';
 import { DOMAIN_PACKS } from '../packs/registry.js';
+import { packForTenant, resolveCommercialPolicy } from './commercial-policy.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { budgetLimits, llmEnvironment } from './llm.factory.js';
 import { monthlyLlmBudgetNano, openPlanLimits } from '../access/plan-limits.js';
@@ -341,11 +342,15 @@ export class AgentConversationService implements OnModuleInit {
     });
     if (!tenant) throw new AgentConfigurationError('Unknown tenant');
     const packRef = `${tenant.packKey}@${tenant.packVersion}`;
-    const pack = DOMAIN_PACKS.get(packRef);
-    if (!pack)
+    const registered = DOMAIN_PACKS.get(packRef);
+    if (!registered)
       throw new AgentConfigurationError(
         `Domain pack ${packRef} is not registered`,
       );
+    // ADR 105: read on every turn, so a saved change applies to the next
+    // message; the turn gets a copy, the registry's pack is never changed.
+    const commercial = resolveCommercialPolicy(registered, tenant.config);
+    const pack = packForTenant(registered, commercial);
     const sandbox = request.sandbox;
     const conversation = sandbox
       ? {
@@ -510,6 +515,7 @@ export class AgentConversationService implements OnModuleInit {
               askedSlot: entry.askedSlot ?? null,
               slotsFilled: null,
               textFingerprint: null,
+              intent: null,
               completedAt: new Date(),
             })),
           null,
@@ -531,6 +537,7 @@ export class AgentConversationService implements OnModuleInit {
               askedSlot: true,
               slotsFilled: true,
               textFingerprint: true,
+              intent: true,
               completedAt: true,
             },
           }),
@@ -743,6 +750,11 @@ export class AgentConversationService implements OnModuleInit {
         intent: result.intent,
         // Codes and counts only: no customer text, passage or phone.
         routing: result.routing,
+        commercial: {
+          price: commercial.priceHandling,
+          discount: commercial.discountHandling,
+          source: `${commercial.source.price}/${commercial.source.discount}`,
+        },
         askedSlot: result.askedSlot,
         contactRequested: result.phoneRequested === true,
         costNano: result.budget.spentNano,

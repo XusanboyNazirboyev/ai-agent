@@ -109,6 +109,13 @@ export interface LocaleTemplates {
   readonly knowledgeClarification: string;
   /** A pack that hides prices: why no number is given (no amount, no promise). */
   readonly priceOnRequest: string;
+  /** ADR 105 CUSTOM_QUOTE: a person prepares an individual offer (no number). */
+  readonly customQuote: string;
+  /**
+   * ADR 105 DISALLOW: the assistant cannot offer or confirm a discount. Never
+   * claims the business has no discounts at all.
+   */
+  readonly discountUnavailable: string;
   /**
    * One gentle message to a customer who went silent after the bot spoke.
    * No commercial facts, no promises, and it tells how to stop messages.

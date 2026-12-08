@@ -24,6 +24,19 @@ import {
   type BotSchedule,
 } from '../agent/bot-schedule.js';
 import { goLiveGaps, type GoLiveGap } from '../agent/go-live.js';
+import {
+  DISCOUNT_SOURCE_AVAILABLE,
+  resolveCommercialPolicy,
+  storedCommercialOverride,
+} from '../agent/commercial-policy.js';
+import { DOMAIN_PACKS } from '../packs/registry.js';
+import {
+  DiscountHandlingSchema,
+  packCommercialPolicy,
+  PriceHandlingSchema,
+  type CommercialOverride,
+  type CommercialPolicyView,
+} from '@agentcore/shared';
 import { ConnectorSelector } from '../connectors/connector-selector.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
@@ -49,6 +62,34 @@ export type ProfileForm = z.infer<typeof ProfileBody>;
 const RulesBody = z.object({
   rules: z.array(Text(MAX_OWNER_RULE_LENGTH)).max(MAX_OWNER_RULES),
 });
+
+/** null = use the pack default (the override is removed). */
+const CommercialBody = z
+  .object({
+    priceHandling: PriceHandlingSchema.nullable(),
+    discountHandling: DiscountHandlingSchema.nullable(),
+  })
+  .strict();
+
+function commercialView(tenant: {
+  readonly packKey: string;
+  readonly packVersion: string;
+  readonly config: unknown;
+}): CommercialPolicyView {
+  const pack = DOMAIN_PACKS.get(`${tenant.packKey}@${tenant.packVersion}`);
+  const { priceHandling, discountHandling } = resolveCommercialPolicy(
+    pack,
+    tenant.config,
+  );
+  return {
+    effective: { priceHandling, discountHandling },
+    packDefault: pack
+      ? packCommercialPolicy(pack)
+      : { priceHandling: 'HANDOVER', discountHandling: 'HANDOVER' },
+    override: storedCommercialOverride(tenant.config),
+    discountSourceAvailable: DISCOUNT_SOURCE_AVAILABLE,
+  };
+}
 
 function form(profile: BusinessProfile): ProfileForm {
   return {
@@ -151,6 +192,105 @@ export class BusinessProfileController {
         },
       });
       return { rules: ownerRulesOf(saved) };
+    });
+  }
+
+  /** ADR 105: how this business's bot handles price and discount requests. */
+  @Get('commercial-policy')
+  async commercialPolicy(
+    @Req() request: InboxRequest,
+  ): Promise<CommercialPolicyView> {
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({
+      where: { id: request.principal!.tenantId },
+      select: { packKey: true, packVersion: true, config: true },
+    });
+    return commercialView(tenant);
+  }
+
+  /**
+   * OWNER/ADMIN only; audited with the previous and new codes. A choice equal
+   * to the pack default is stored as no override, so a later pack default
+   * change still reaches this business.
+   */
+  @Put('commercial-policy')
+  async putCommercialPolicy(
+    @Req() request: InboxRequest,
+    @Body() body: unknown,
+  ): Promise<CommercialPolicyView> {
+    const principal = request.principal!;
+    if (principal.role !== 'OWNER' && principal.role !== 'ADMIN')
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Not allowed',
+        i18nKey: 'errors.forbidden',
+      });
+    const parsed = CommercialBody.safeParse(body);
+    if (!parsed.success)
+      throw new BadRequestException({
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        i18nKey: 'errors.invalidBody',
+      });
+    // Never claim a verified discount the platform cannot check.
+    if (
+      parsed.data.discountHandling === 'SHOW_VERIFIED_DISCOUNT' &&
+      !DISCOUNT_SOURCE_AVAILABLE
+    )
+      throw new BadRequestException({
+        code: 'DISCOUNT_SOURCE_UNAVAILABLE',
+        message: 'No verified discount source',
+        i18nKey: 'errors.invalidBody',
+      });
+    return this.prisma.$transaction(async (tx) => {
+      const tenant = await tx.tenant.findUniqueOrThrow({
+        where: { id: principal.tenantId },
+        select: { packKey: true, packVersion: true, config: true },
+      });
+      const pack = DOMAIN_PACKS.get(`${tenant.packKey}@${tenant.packVersion}`);
+      const defaults = pack ? packCommercialPolicy(pack) : undefined;
+      const previous = resolveCommercialPolicy(pack, tenant.config);
+      const { priceHandling, discountHandling } = parsed.data;
+      const override: CommercialOverride = {
+        ...(priceHandling && priceHandling !== defaults?.priceHandling
+          ? { priceHandling }
+          : {}),
+        ...(discountHandling && discountHandling !== defaults?.discountHandling
+          ? { discountHandling }
+          : {}),
+      };
+      const rest = {
+        ...((tenant.config as Record<string, unknown> | null) ?? {}),
+      };
+      delete rest.commercialPolicy;
+      const saved = await tx.tenant.update({
+        where: { id: principal.tenantId },
+        data: {
+          config: (Object.keys(override).length > 0
+            ? { ...rest, commercialPolicy: override }
+            : rest) as Prisma.InputJsonValue,
+        },
+        select: { packKey: true, packVersion: true, config: true },
+      });
+      const view = commercialView(saved);
+      await tx.auditEvent.create({
+        data: {
+          tenantId: principal.tenantId,
+          actorType: 'OPERATOR',
+          actorId: principal.operatorId,
+          action: 'tenant.commercial_policy.updated',
+          entityType: 'tenant',
+          entityId: principal.tenantId,
+          safeInputSummary: {
+            previousPrice: previous.priceHandling,
+            newPrice: view.effective.priceHandling,
+            previousDiscount: previous.discountHandling,
+            newDiscount: view.effective.discountHandling,
+            priceOverride: override.priceHandling ?? 'default',
+            discountOverride: override.discountHandling ?? 'default',
+          },
+        },
+      });
+      return view;
     });
   }
 

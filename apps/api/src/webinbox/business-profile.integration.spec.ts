@@ -11,6 +11,8 @@ import {
 } from '../persistence/testing/test-clients.js';
 import { businessProfileOf } from '../agent/business-profile.js';
 import { BusinessProfileController } from './business-profile.controller.js';
+import { resolveCommercialPolicy } from '../agent/commercial-policy.js';
+import { DOMAIN_PACKS } from '../packs/registry.js';
 
 loadEnv({ path: resolve(process.cwd(), '../../.env'), quiet: true });
 if (process.env.TEST_POSTGRES_DATABASE !== 'agentcore_test')
@@ -183,5 +185,107 @@ describe('business profile (owner 2026-11-23)', () => {
       mode: 'off_hours',
       days: '1,2,5',
     });
+  });
+
+  it('commercial policy (ADR 105): per tenant, managers only, default stored as nothing, audited', async () => {
+    const a = await world();
+    const b = await world();
+    const travel = DOMAIN_PACKS.get('travel@1')!;
+    const packBefore = JSON.stringify(travel);
+    expect(await controller.commercialPolicy(a.as('VIEWER'))).toEqual({
+      effective: {
+        priceHandling: 'SHOW_VERIFIED_PRICE',
+        discountHandling: 'HANDOVER',
+      },
+      packDefault: {
+        priceHandling: 'SHOW_VERIFIED_PRICE',
+        discountHandling: 'HANDOVER',
+      },
+      override: {},
+      discountSourceAvailable: false,
+    });
+    const choice = { priceHandling: 'HANDOVER', discountHandling: 'HANDOVER' };
+    for (const role of ['OPERATOR', 'VIEWER'] as const)
+      expect(
+        await status(() => controller.putCommercialPolicy(a.as(role), choice)),
+      ).toBe(403);
+    for (const bad of [
+      { priceHandling: 'FREE', discountHandling: null },
+      { priceHandling: null },
+      { ...choice, extra: 1 },
+      // No connector verifies discounts yet: never offered as possible.
+      { priceHandling: null, discountHandling: 'SHOW_VERIFIED_DISCOUNT' },
+    ])
+      expect(
+        await status(() => controller.putCommercialPolicy(a.as('OWNER'), bad)),
+      ).toBe(400);
+    await controller.putRules(a.as('OWNER'), { rules: ['Qoida'] });
+    const saved = await controller.putCommercialPolicy(a.as('OWNER'), choice);
+    expect(saved.effective).toEqual(choice);
+    // HANDOVER for discounts is the pack default: not stored as an override.
+    expect(saved.override).toEqual({ priceHandling: 'HANDOVER' });
+    await controller.putCommercialPolicy(b.as('ADMIN'), {
+      priceHandling: 'SHOW_VERIFIED_PRICE',
+      discountHandling: 'DISALLOW',
+    });
+    // Each tenant sees only its own choice; the shared pack is untouched.
+    expect(
+      (await controller.commercialPolicy(a.as('VIEWER'))).effective,
+    ).toEqual(choice);
+    expect(
+      (await controller.commercialPolicy(b.as('VIEWER'))).effective,
+    ).toEqual({
+      priceHandling: 'SHOW_VERIFIED_PRICE',
+      discountHandling: 'DISALLOW',
+    });
+    expect(JSON.stringify(travel)).toBe(packBefore);
+    const rowA = await db.tenant.findUniqueOrThrow({
+      where: { id: a.tenantId },
+    });
+    expect(resolveCommercialPolicy(travel, rowA.config).source).toEqual({
+      price: 'tenant',
+      discount: 'pack',
+    });
+    // Other settings survive; resetting returns to the pack default.
+    expect((await controller.rules(a.as('VIEWER'))).rules).toEqual(['Qoida']);
+    const reset = await controller.putCommercialPolicy(a.as('OWNER'), {
+      priceHandling: null,
+      discountHandling: null,
+    });
+    expect(reset.override).toEqual({});
+    expect(reset.effective.priceHandling).toBe('SHOW_VERIFIED_PRICE');
+    const after = await db.tenant.findUniqueOrThrow({
+      where: { id: a.tenantId },
+    });
+    expect(after.config).not.toHaveProperty('commercialPolicy');
+    expect(after.config).toHaveProperty('billing');
+    expect(
+      (await controller.commercialPolicy(b.as('VIEWER'))).effective
+        .discountHandling,
+    ).toBe('DISALLOW');
+    const audit = await db.auditEvent.findFirstOrThrow({
+      where: {
+        tenantId: a.tenantId,
+        action: 'tenant.commercial_policy.updated',
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(audit.actorId).not.toBeNull();
+    expect(audit.safeInputSummary).toEqual({
+      previousPrice: 'SHOW_VERIFIED_PRICE',
+      newPrice: 'HANDOVER',
+      previousDiscount: 'HANDOVER',
+      newDiscount: 'HANDOVER',
+      priceOverride: 'HANDOVER',
+      discountOverride: 'default',
+    });
+    expect(
+      await db.auditEvent.count({
+        where: {
+          tenantId: b.tenantId,
+          action: 'tenant.commercial_policy.updated',
+        },
+      }),
+    ).toBe(1);
   });
 });

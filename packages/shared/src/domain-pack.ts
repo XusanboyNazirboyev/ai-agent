@@ -241,6 +241,66 @@ export const CrmTemplateSchema = z
   });
 export type CrmTemplate = z.infer<typeof CrmTemplateSchema>;
 
+/**
+ * ADR 105: how the bot handles a price question. SHOW_VERIFIED_PRICE shows
+ * only tool-verified prices; HANDOVER and CUSTOM_QUOTE never show one and a
+ * person answers (CUSTOM_QUOTE: an individual offer from collected details).
+ */
+export const PRICE_HANDLING = [
+  'SHOW_VERIFIED_PRICE',
+  'HANDOVER',
+  'CUSTOM_QUOTE',
+] as const;
+/**
+ * ADR 105: how the bot handles a discount request. The bot itself never
+ * offers or negotiates a discount in any mode. SHOW_VERIFIED_DISCOUNT needs a
+ * trusted discount source, which no connector has yet: it acts as HANDOVER.
+ */
+export const DISCOUNT_HANDLING = [
+  'SHOW_VERIFIED_DISCOUNT',
+  'HANDOVER',
+  'DISALLOW',
+] as const;
+export const PriceHandlingSchema = z.enum(PRICE_HANDLING);
+export const DiscountHandlingSchema = z.enum(DISCOUNT_HANDLING);
+export type PriceHandling = z.infer<typeof PriceHandlingSchema>;
+export type DiscountHandling = z.infer<typeof DiscountHandlingSchema>;
+export const CommercialPolicySchema = z
+  .object({
+    priceHandling: PriceHandlingSchema,
+    discountHandling: DiscountHandlingSchema,
+  })
+  .strict();
+export type CommercialPolicy = z.infer<typeof CommercialPolicySchema>;
+/** A pack default or a tenant override: each field may be left out. */
+export const CommercialOverrideSchema = CommercialPolicySchema.partial();
+export type CommercialOverride = z.infer<typeof CommercialOverrideSchema>;
+
+/** The pack's own default policy; `hidePrices` decides an unset price mode. */
+export function packCommercialPolicy(pack: {
+  readonly hidePrices?: boolean;
+  readonly commercialPolicy?: CommercialOverride;
+}): CommercialPolicy {
+  return {
+    priceHandling:
+      pack.commercialPolicy?.priceHandling ??
+      (pack.hidePrices === true ? 'HANDOVER' : 'SHOW_VERIFIED_PRICE'),
+    discountHandling: pack.commercialPolicy?.discountHandling ?? 'HANDOVER',
+  };
+}
+
+/** ADR 105: what the settings page reads (GET/PUT commercial-policy). */
+export const CommercialPolicyViewSchema = z
+  .object({
+    effective: CommercialPolicySchema,
+    packDefault: CommercialPolicySchema,
+    override: CommercialOverrideSchema,
+    /** False while no connector supplies verified discounts. */
+    discountSourceAvailable: z.boolean(),
+  })
+  .strict();
+export type CommercialPolicyView = z.infer<typeof CommercialPolicyViewSchema>;
+
 export const DomainPackSchema = z
   .object({
     key: DomainPackKeySchema,
@@ -252,8 +312,14 @@ export const DomainPackSchema = z
     slots: z.array(SlotDefinitionSchema).min(1),
     tools: z.array(z.enum(AGENT_TOOL_NAMES)).min(1),
     maxOptionsShown: z.number().int().min(1).max(5).default(3),
-    /** The bot never tells a price; a person quotes it. */
+    /**
+     * The bot never tells a price; a person quotes it. Deprecated in favour of
+     * `commercialPolicy.priceHandling` (ADR 105); kept until every pack and
+     * stored tenant setting uses the new field. Both set must agree.
+     */
     hidePrices: z.boolean().default(false),
+    /** ADR 105: the pack's default price/discount handling; tenants may override it. */
+    commercialPolicy: CommercialOverrideSchema.optional(),
     /** Opening reply to a greeting before any qualification questions. */
     greeting: z
       .partialRecord(LocaleIdSchema, z.string().min(1).max(300))
@@ -409,6 +475,13 @@ export const DomainPackSchema = z
             message: `missing title for ${locale}`,
           });
     });
+    const price = pack.commercialPolicy?.priceHandling;
+    if (price && (price !== 'SHOW_VERIFIED_PRICE') !== pack.hidePrices)
+      context.addIssue({
+        code: 'custom',
+        path: ['commercialPolicy', 'priceHandling'],
+        message: 'priceHandling disagrees with hidePrices',
+      });
     if (
       !pack.tools.includes('search_catalog') &&
       !pack.tools.includes('knowledge_search')

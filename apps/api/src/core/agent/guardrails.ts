@@ -116,6 +116,15 @@ export function statesPrice(text: string): boolean {
   return CURRENCY.test(lower) || PRICE_LIKE.test(lower);
 }
 
+/** Discount and promotion words in every supported locale (ADR 105). */
+const DISCOUNT_LIKE =
+  /(?<!\p{L})(?:chegirm|чегирм|скидк|skidk|discount|aksiya|акци[яюие]|promokod|промокод|promo code)/iu;
+
+/** Whether free text speaks of a discount, a promotion or a promo code. */
+export function statesDiscount(text: string): boolean {
+  return DISCOUNT_LIKE.test(unifyApostrophes(text));
+}
+
 /** Whether free text states a money amount, a date/time or a bare price. */
 export function statesPriceOrDate(text: string): boolean {
   return (

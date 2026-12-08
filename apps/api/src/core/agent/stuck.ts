@@ -10,6 +10,8 @@ export interface PriorTurnSignal {
   readonly askedSlot?: string | null;
   readonly slotsFilled?: number | null;
   readonly textFingerprint?: string | null;
+  /** The turn's intent (ADR 105: a price ask earlier in the dialogue). */
+  readonly intent?: string | null;
 }
 
 export interface StuckPolicy {

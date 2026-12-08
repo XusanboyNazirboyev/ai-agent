@@ -1,5 +1,9 @@
 import { knowledgeQuery } from './knowledge-query.js';
-import { normalizeForMatching, type DomainPack } from '@agentcore/shared';
+import {
+  normalizeForMatching,
+  packCommercialPolicy,
+  type DomainPack,
+} from '@agentcore/shared';
 import type { CatalogItem } from '../../connectors/contracts/canonical.js';
 import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
 import {
@@ -251,7 +255,16 @@ export interface AgentTurnResult {
   readonly timings?: TurnTimings;
   /** Why this turn took its route, for logs (codes and counts, no text). */
   readonly routing?: TurnRouting;
+  /**
+   * ADR 105: the commercial request a handover carries for the operator (the
+   * latest price or discount ask of this dialogue under a hidden-price or
+   * discount policy).
+   */
+  readonly commercialRequest?: CommercialRequest;
 }
+
+export type CommercialRequest =
+  'PRICE_REQUEST' | 'CUSTOM_QUOTE' | 'DISCOUNT_REQUEST';
 
 /** Routing decision of one turn (2026-12-08: "?" changed the route, unseen in logs). */
 export interface TurnRouting {
@@ -259,6 +272,11 @@ export interface TurnRouting {
   readonly decision: string;
   readonly knowledgeEnabled: boolean;
   readonly retrieval?: KnowledgeSearchStats;
+  /** ADR 105: the effective policy codes and whether a quote tool was offered. */
+  readonly pricePolicy: string;
+  readonly discountPolicy: string;
+  readonly quoteToolAvailable: boolean;
+  readonly commercialRequest?: CommercialRequest;
 }
 
 /** Intents that show the customer is engaging (ADR 041, STUCK). */
@@ -527,10 +545,31 @@ export async function runAgentTurn(
   const fingerprint = textFingerprint(normalizeForMatching(input.customerText));
   // Low-cardinality code of the route taken, set where code decides it.
   let route = 'reply';
+  // ADR 105: the turn's pack already carries the tenant's effective policy.
+  const commercial = packCommercialPolicy(pack);
+  // The latest price or discount ask of this dialogue (oldest turn first).
+  const commercialRequest = (): CommercialRequest | undefined => {
+    const asked = [
+      ...(input.progress?.priorTurns ?? []).map((turn) => turn.intent),
+      intent,
+    ]
+      .reverse()
+      .find((i) => i === 'price' || i === 'discount');
+    if (asked === 'discount') return 'DISCOUNT_REQUEST';
+    if (asked !== 'price') return undefined;
+    if (commercial.priceHandling === 'CUSTOM_QUOTE') return 'CUSTOM_QUOTE';
+    return commercial.priceHandling === 'HANDOVER'
+      ? 'PRICE_REQUEST'
+      : undefined;
+  };
   const routing = (): TurnRouting => ({
     decision: route,
     knowledgeEnabled: tools?.available().includes('knowledge_search') === true,
     ...(tools?.lastKnowledge ? { retrieval: tools.lastKnowledge } : {}),
+    pricePolicy: commercial.priceHandling,
+    discountPolicy: commercial.discountHandling,
+    quoteToolAvailable: tools?.available().includes('get_quote') === true,
+    ...(commercialRequest() ? { commercialRequest: commercialRequest() } : {}),
   });
   const build = (
     reply: string,
@@ -554,6 +593,9 @@ export async function runAgentTurn(
     textFingerprint: fingerprint,
     shownFactIds: [],
     ...(supersede ? { action: supersede } : {}),
+    ...(outcome === 'HANDOVER' && commercialRequest()
+      ? { commercialRequest: commercialRequest() }
+      : {}),
     ...extra,
     timings: stopwatch.snapshot(),
     routing: routing(),
@@ -1008,6 +1050,21 @@ export async function runAgentTurn(
     tools?.available().includes('find_slots') === true &&
     (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
+
+  // ADR 105: the bot never offers, negotiates or promises a discount itself
+  // (owner 2026-12-08: "chegirma bermaslik joyida qolsin"). DISALLOW says so
+  // without claiming the business has none; every other mode hands it to a
+  // person. shortcut: SHOW_VERIFIED_DISCOUNT acts as HANDOVER because no
+  // connector supplies verified discounts yet; add a discount fact kind first.
+  if (intent === 'discount') {
+    route = 'discount_policy';
+    if (commercial.discountHandling === 'DISALLOW')
+      return finish(
+        unrepeated(locale().templates.discountUnavailable),
+        'ANSWERED',
+      );
+    return handover('NEGOTIATION');
+  }
 
   // 3. Handover intents and missing search information.
   const reason = intent ? HANDOVER_INTENTS[intent] : undefined;
@@ -1473,7 +1530,12 @@ export async function runAgentTurn(
     // is given (owner 2026-12-07: a bare detail question read as ignoring it).
     const priceAsked = pack.hidePrices && intent === 'price';
     const opener =
-      lead || (priceAsked ? locale().templates.priceOnRequest : '');
+      lead ||
+      (priceAsked
+        ? commercial.priceHandling === 'CUSTOM_QUOTE'
+          ? locale().templates.customQuote
+          : locale().templates.priceOnRequest
+        : '');
     const say = (text: string): string => (opener ? `${opener} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
@@ -1487,7 +1549,9 @@ export async function runAgentTurn(
     // A pack that collects no details hands a wanted question over at once,
     // exactly as before ADR 102.
     if (!pack.slots.some((slot) => slot.requiredFor.includes('handover')))
-      return wanted ? handover('NO_DATA') : undefined;
+      return wanted
+        ? handover('NO_DATA', {}, say(locale().templates.handover.NO_DATA))
+        : undefined;
     const complete = firstMissing(pack, slots, 'handover') === undefined;
     // Every detail known and this message gave a detail or a contact: on to
     // the phone step or the hand-over. Any other message (owner 2026-12-02:

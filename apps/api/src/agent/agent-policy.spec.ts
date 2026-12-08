@@ -503,5 +503,29 @@ describe('turn record mapping', () => {
     const summary = handoverSummary(computed);
     expect(summary.customerClaims).toEqual(['subject=IELTS']);
     expect(summary.unknowns).toContain('reason=NEGOTIATION');
+    // Installments or a contract are not a discount request (ADR 105).
+    expect(summary.inferences.join(' ')).not.toContain('commercial=');
+  });
+
+  it('a discount request tells the operator what was asked (ADR 105)', async () => {
+    const run = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ subject: 'IELTS' }, 'discount'),
+      ]),
+      text: 'IELTS uchun chegirma bormi',
+    });
+    const summary = handoverSummary({
+      result: run.result,
+      slotsBefore: {},
+      usage: run.usage,
+      latencyMs: 1,
+      providerId: 'mock',
+      pricingVersion: 'anthropic-2026-10-23',
+      promptVersion: 'p',
+      packRef: 'education@1',
+      timedOut: false,
+    });
+    expect(summary.unknowns).toContain('reason=NEGOTIATION');
+    expect(summary.inferences).toContain('commercial=DISCOUNT_REQUEST');
   });
 });

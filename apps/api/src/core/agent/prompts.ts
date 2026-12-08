@@ -52,7 +52,10 @@ const INTENT_HELP: Readonly<Record<Intent, string>> = {
     "asks to talk to a human, operator or manager (asking for the business's phone number is details)",
   complaint:
     'complains about the business itself (service, money, quality, a broken promise) or wants to file a complaint',
-  negotiation: 'asks for a discount, installments, special terms or a contract',
+  negotiation:
+    'asks about installments, special payment terms or a contract (not a lower price)',
+  discount:
+    'asks for a discount, a lower or special price, or to pay less (for several items, a group, students and the like)',
   account_question:
     'asks about their own existing account, payments or personal records',
   ai_question: 'asks whether they are talking to a bot, an AI or a person',

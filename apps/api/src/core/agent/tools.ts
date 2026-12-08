@@ -1,4 +1,4 @@
-import { statesPrice } from './guardrails.js';
+import { statesDiscount, statesPrice } from './guardrails.js';
 import {
   unifyApostrophes,
   updatedLatnToLegacy,
@@ -1127,8 +1127,13 @@ export class AgentTools {
     // A pack that hides prices never shows one from a text either (any
     // document or FAQ, owner-written or learned): such a passage is skipped.
     const hidePrices = this.context.pack.hidePrices === true;
+    // ADR 105: no source verifies a discount yet, so a passage that speaks of
+    // one (an old promotion, a learned FAQ) never reaches the customer.
     const relevant = result.passages.filter(
-      (p) => p.score >= minScore && !(hidePrices && statesPrice(p.text)),
+      (p) =>
+        p.score >= minScore &&
+        !(hidePrices && statesPrice(p.text)) &&
+        !statesDiscount(p.text),
     );
     const outcome: ToolOutcomeType =
       relevant.length > 0 ? 'FOUND' : 'NOT_FOUND';

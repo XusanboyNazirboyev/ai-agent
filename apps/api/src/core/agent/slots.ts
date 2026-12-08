@@ -31,6 +31,7 @@ export const INTENTS = [
   'human_request',
   'complaint',
   'negotiation',
+  'discount',
   'account_question',
   'ai_question',
   'regulated_info',

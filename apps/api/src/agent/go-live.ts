@@ -1,6 +1,7 @@
 import type { PrismaService } from '../persistence/prisma.service.js';
 import type { ConnectorSelector } from '../connectors/connector-selector.js';
 import { MOCK_CONNECTOR_KEY } from '../connectors/registry/registrations.js';
+import { resolveCommercialPolicy } from './commercial-policy.js';
 import { DOMAIN_PACKS } from '../packs/registry.js';
 import { businessProfileOf } from './business-profile.js';
 
@@ -24,7 +25,11 @@ export async function goLiveGaps(
   });
   const gaps: GoLiveGap[] = [];
   const pack = DOMAIN_PACKS.get(`${tenant.packKey}@${tenant.packVersion}`);
-  if (pack?.tools.includes('search_catalog') && !pack.hidePrices) {
+  // A catalog is needed only when this tenant's bot shows prices (ADR 105).
+  const showsPrices =
+    resolveCommercialPolicy(pack, tenant.config).priceHandling ===
+    'SHOW_VERIFIED_PRICE';
+  if (pack?.tools.includes('search_catalog') && showsPrices) {
     const resolution = await selector.resolve(tenantId, 'CATALOG', 'search');
     const row =
       resolution.kind === 'BOUND'

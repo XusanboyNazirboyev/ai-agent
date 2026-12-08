@@ -122,6 +122,10 @@ export const UZ_LATN: LocalePack = {
       'Bu haqida hozircha tasdiqlangan ma’lumot topmadim. Aynan nimani nazarda tutganingizni biroz batafsilroq yozib bera olasizmi?',
     priceOnRequest:
       'Aniq narx so‘rovingizga qarab hisoblanadi, uni menejerimiz tayyorlab beradi.',
+    customQuote:
+      'Narx sizning talablaringizga qarab alohida tayyorlanadi: buning uchun bir-ikki ma’lumot so‘rayman.',
+    discountUnavailable:
+      'Men chegirma taklif qila olmayman va uni tasdiqlay olmayman. Boshqa savollaringizga bajonidil javob beraman.',
     followUp:
       'Assalomu alaykum! Savolingiz bo‘yicha yordam kerak bo‘lsa, yozing. Eslatmalarni to‘xtatish uchun /stop deb yozing.',
     optOutConfirmation: 'Xo‘p, endi eslatma yubormaymiz.',
@@ -437,6 +441,10 @@ export const UZ_CYRL: LocalePack = {
       'Бу ҳақида ҳозирча тасдиқланган маълумот топмадим. Айнан нимани назарда тутганингизни бироз батафсилроқ ёзиб бера оласизми?',
     priceOnRequest:
       'Аниқ нарх сўровингизга қараб ҳисобланади, уни менежеримиз тайёрлаб беради.',
+    customQuote:
+      'Нарх сизнинг талабларингизга қараб алоҳида тайёрланади: бунинг учун бир-икки маълумот сўрайман.',
+    discountUnavailable:
+      'Мен чегирма таклиф қила олмайман ва уни тасдиқлай олмайман. Бошқа саволларингизга бажонидил жавоб бераман.',
     followUp:
       'Ассалому алайкум! Саволингиз бўйича ёрдам керак бўлса, ёзинг. Эслатмаларни тўхтатиш учун /stop деб ёзинг.',
     optOutConfirmation: 'Хўп, энди эслатма юбормаймиз.',
@@ -715,6 +723,10 @@ export const RU: LocalePack = {
       'У меня пока нет подтверждённой информации об этом. Подскажите чуть подробнее, что именно вас интересует?',
     priceOnRequest:
       'Точная цена зависит от вашего запроса, её подготовит наш менеджер.',
+    customQuote:
+      'Цену подготовят индивидуально под ваши требования: для этого я уточню пару деталей.',
+    discountUnavailable:
+      'Я не могу предложить или подтвердить скидку. С удовольствием отвечу на другие вопросы.',
     followUp:
       'Здравствуйте! Если нужна помощь с вашим вопросом, напишите. Чтобы остановить напоминания, отправьте /stop.',
     optOutConfirmation: 'Хорошо, больше не будем напоминать.',
@@ -995,6 +1007,10 @@ export const EN: LocalePack = {
       "I don't have verified information about that yet. Could you tell me a bit more about what exactly you need?",
     priceOnRequest:
       'The exact price depends on your request; our manager will prepare it for you.',
+    customQuote:
+      'The price is prepared individually for your requirements, so I will ask for a couple of details.',
+    discountUnavailable:
+      'I cannot offer or confirm a discount. I am happy to help with any other question.',
     followUp:
       'Hello! If you still need help with your question, just write. To stop reminders, send /stop.',
     optOutConfirmation: 'Okay, we will not send reminders any more.',

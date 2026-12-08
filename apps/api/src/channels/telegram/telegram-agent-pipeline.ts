@@ -1063,6 +1063,10 @@ export function handoverSummary(computed: ComputedTurn): HandoverSummary {
     ),
     inferences: [
       ...(result.intent ? [`intent=${result.intent}`] : []),
+      // ADR 105: what the customer asked a person for (price, custom quote, discount).
+      ...(result.commercialRequest
+        ? [`commercial=${result.commercialRequest}`]
+        : []),
       `locale=${result.locale}`,
     ],
     unknowns: [
