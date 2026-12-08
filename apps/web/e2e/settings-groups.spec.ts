@@ -64,6 +64,7 @@ test('an admin finds the AI agent first, with its five tabs, and settings in thr
       'Team',
       'Security',
       'History',
+      'System health',
       'General',
     ]);
     // ADR 074: the workspace audit log opens for an admin.
@@ -135,7 +136,11 @@ test('an operator sees only what they may open', async ({ browser }) => {
       'Tags and fields',
     ]);
     await page.getByTestId('settings-group-account').click();
-    await expect(tabs.getByRole('link')).toHaveText(['Security', 'General']);
+    await expect(tabs.getByRole('link')).toHaveText([
+      'Security',
+      'System health',
+      'General',
+    ]);
     // No telephony tab (owners and admins only), so no sub-tab row.
     await page.getByTestId('settings-group-integrations').click();
     await page.waitForURL(/\/settings\/crm$/u);
