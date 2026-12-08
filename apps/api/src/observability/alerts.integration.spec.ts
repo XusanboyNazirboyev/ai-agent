@@ -32,9 +32,26 @@ const db = ownerClient();
 const app = appClient();
 const prisma = app as unknown as PrismaService;
 const privileged = { db } as PrivilegedDatabase;
-// Every scan now also computes system health (ADR 106) for each tenant with an
-// operator group in the shared test database (thousands).
-vi.setConfig({ testTimeout: 240_000 });
+// The alert scan also computes health per tenant (ADR 106), too slow for the
+// thousands of tenants in the shared database: discover only this run's.
+const RUN = randomUUID().slice(0, 8);
+const alertsPrivileged = {
+  db: new Proxy(db, {
+    get: (target, prop, receiver): unknown =>
+      prop === 'channelAccount'
+        ? {
+            findMany: (args: { where: object }): unknown =>
+              target.channelAccount.findMany({
+                ...args,
+                where: {
+                  ...args.where,
+                  externalAccountId: { startsWith: `al-${RUN}-` },
+                },
+              } as never),
+          }
+        : Reflect.get(target, prop, receiver),
+  }),
+} as unknown as PrivilegedDatabase;
 afterAll(async () => {
   await Promise.all([db.$disconnect(), app.$disconnect()]);
 });
@@ -60,7 +77,7 @@ const alerts = (overrides: Record<string, unknown> = {}): AlertsService =>
     {
       get: (key: string) => ({ ...SETTINGS, ...overrides })[key],
     } as unknown as ConfigService<AppEnvironment, true>,
-    privileged,
+    alertsPrivileged,
   );
 
 // Far in the future, so rows that other tests left in the shared test
@@ -96,7 +113,7 @@ async function tenant(
     data: {
       tenantId: t.id,
       channelType: 'telegram',
-      externalAccountId: `al-${suffix}`,
+      externalAccountId: `al-${RUN}-${suffix}`,
       status: 'ACTIVE',
       operatorChatId: options.withChat === false ? null : '-100777',
     },
@@ -176,7 +193,7 @@ async function failedLeads(f: Fixture, count: number, at: Date): Promise<void> {
   }
 }
 
-const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
+const allAlerts = (tenantId: string): Promise<unknown[]> =>
   db.outboxEvent
     .findMany({
       where: { tenantId, type: OPERATOR_ALERT_EVENT },
@@ -184,6 +201,12 @@ const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
       select: { payload: true, idempotencyKey: true },
     })
     .then((rows) => rows.map((row) => row.payload));
+// Budget and CRM tests ignore health alerts (a fixture without knowledge
+// documents has a knowledge FAIL); the health tests read all of them.
+const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
+  allAlerts(tenantId).then((all) =>
+    all.filter((p) => (p as { kind: string }).kind !== 'HEALTH_FAIL'),
+  );
 
 describe('operator alerts (fixed clock)', () => {
   // Seven scans, each visiting every tenant with an operator group in the
@@ -318,7 +341,7 @@ describe('health alerts (ADR 106)', () => {
       });
   };
   const healthAlerts = async (f: Fixture): Promise<{ check: string }[]> =>
-    (await queuedAlerts(f.tenantId)).filter(
+    (await allAlerts(f.tenantId)).filter(
       (p) => (p as { kind: string }).kind === 'HEALTH_FAIL',
     ) as { check: string }[];
 
@@ -333,7 +356,9 @@ describe('health alerts (ADR 106)', () => {
     const service = alerts();
     await service.scanDue(NOW);
     await service.scanDue(new Date(NOW.getTime() + 60_000)); // same day, same hour
-    expect(await healthAlerts(quiet)).toEqual([]);
+    expect(
+      (await healthAlerts(quiet)).filter((a) => a.check !== 'knowledge'),
+    ).toEqual([]);
     const sent = await healthAlerts(failing);
     expect(sent.filter((a) => a.check === 'ai')).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: 'HEALTH_FAIL', family: 'ai' });
