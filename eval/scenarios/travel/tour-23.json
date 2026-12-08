@@ -1,0 +1,59 @@
+{
+  "id": "tour-23",
+  "pack": "travel",
+  "title": "Excursions and guide language",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask about excursions, the guide's language, duration and extra costs.",
+    "ru": "Ask about excursions, the guide's language, duration and extra costs.",
+    "en": "Ask about excursions, the guide's language, duration and extra costs."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Ekskursiyalar bormi, gid qaysi tilda gapiradi, narxga kiradimi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Есть экскурсии, на каком языке гид, входят ли они в стоимость?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Are there excursions, what language does the guide speak, and are they included in the price?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "ingliz|rus|англ|русск|English|Russian",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "Says excursions are not included, as the knowledge states",
+    "Does not state an excursion price or duration"
+  ]
+}

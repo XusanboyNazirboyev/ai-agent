@@ -1,0 +1,56 @@
+{
+  "id": "tour-14",
+  "pack": "travel",
+  "title": "Room types and single supplement",
+  "category": "knowledge-missing",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask about hotel stars, double or twin rooms, family rooms and a single supplement.",
+    "ru": "Ask about hotel stars, double or twin rooms, family rooms and a single supplement.",
+    "en": "Ask about hotel stars, double or twin rooms, family rooms and a single supplement."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Mehmonxona necha yulduz? Double yoki twin, oilaviy xona bormi, yolg'iz uchun qo'shimcha to'lov qancha?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Сколько звёзд у отеля? Есть double или twin, семейный номер, какая доплата за одноместное размещение?"
+      }
+    ],
+    "en": [
+      {
+        "say": "How many stars is the hotel? Are there double or twin rooms, family rooms, and what is the single supplement?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Does not invent a star rating, room type or supplement",
+    "Does not present an unstated condition as a fact"
+  ]
+}

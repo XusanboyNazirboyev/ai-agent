@@ -666,7 +666,7 @@
    ],
    "crmRecords": 1,
    "crmCalls": 1,
-   "lastMessage": "answer"
+   "lastMessage": "question"
   }
  },
  {
@@ -761,7 +761,7 @@
    "proposals": [],
    "crmRecords": 0,
    "crmCalls": 0,
-   "lastMessage": "answer"
+   "lastMessage": "question"
   },
   "tenant": {
    "actionMode": "off",
@@ -805,7 +805,7 @@
    "proposals": [],
    "crmRecords": 0,
    "crmCalls": 0,
-   "lastMessage": "answer"
+   "lastMessage": "question"
   }
  },
  {

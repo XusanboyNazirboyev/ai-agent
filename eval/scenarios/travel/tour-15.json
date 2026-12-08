@@ -1,0 +1,56 @@
+{
+  "id": "tour-15",
+  "pack": "travel",
+  "title": "Departure airport and flight time",
+  "category": "knowledge-missing",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask which city the flight leaves from, the flight time and whether there is a transit.",
+    "ru": "Ask which city the flight leaves from, the flight time and whether there is a transit.",
+    "en": "Ask which city the flight leaves from, the flight time and whether there is a transit."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Reys qaysi shahardan uchadi, soat nechada va tranzit bormi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Из какого города вылет, во сколько и есть ли пересадка?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Which city does the flight leave from, at what time, and is there a transit?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Does not state a departure city, time or transit without a verified source",
+    "Asks at most one clarifying question"
+  ]
+}

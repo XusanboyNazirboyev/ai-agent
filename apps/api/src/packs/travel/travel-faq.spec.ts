@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  KnowledgeSearch,
+  KnowledgeSearchResult,
+} from '../../core/knowledge/passage.js';
+import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
+import {
+  extraction,
+  runTurn,
+  tourismConnector,
+} from '../../agent/testing/agent-harness.js';
+import { TRAVEL_PACK as pack } from './travel.pack.js';
+
+// Live simulation 2026-12-08: with no destination yet, a general question
+// went to the destination ask, and the model invented hotel stars and guide
+// languages there. The knowledge answers it first now. Synthetic facts.
+const TRANSFER =
+  'Sintetik demo: transfer ikki tomonga kiradi, aeroportdan mehmonxonagacha va qaytishda.';
+const port = (
+  result: KnowledgeSearchResult,
+): KnowledgeSearch & { queries: string[] } => {
+  const queries: string[] = [];
+  return {
+    queries,
+    search: (query): Promise<KnowledgeSearchResult> => {
+      queries.push(query);
+      return Promise.resolve(result);
+    },
+  };
+};
+const transfer = (): KnowledgeSearch & { queries: string[] } =>
+  port({
+    ok: true,
+    passages: [
+      {
+        documentId: 'doc-transfer',
+        text: TRANSFER,
+        title: 'Transfer',
+        source: 'Transfer',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        regulated: false,
+        topic: null,
+        score: 0.9,
+      },
+    ],
+  });
+const DESTINATION = pack.slots.find((s) => s.key === 'destination')!.questions[
+  'uz-Latn'
+]!;
+const ask = (
+  text: string,
+  intent: string,
+  knowledge: KnowledgeSearch,
+  steps: { kind: 'tools'; text: string }[] = [],
+): ReturnType<typeof runTurn> =>
+  runTurn({
+    provider: new ScriptedLlmProvider([
+      extraction({}, intent, 'uz', 'Latn', pack),
+      ...steps,
+    ]),
+    text,
+    pack,
+    connector: tourismConnector(),
+    knowledge,
+    input: { conversationLocale: 'uz-Latn' },
+  });
+
+describe('travel@1: a general question before the destination', () => {
+  it('is answered from the knowledge, not by the destination ask', async () => {
+    const knowledge = transfer();
+    const { result } = await ask(
+      'Transfer qaytishda ham bormi?',
+      'details',
+      knowledge,
+      [{ kind: 'tools', text: '{{F1}}' }],
+    );
+    expect(knowledge.queries).toHaveLength(1);
+    expect(result.outcome).not.toBe('HANDOVER');
+    expect(result.reply).toContain(TRANSFER);
+  });
+
+  it('without a knowledge answer asks the destination, never a person', async () => {
+    const { result } = await ask(
+      'Bagaj necha kilogramm?',
+      'details',
+      port({ ok: true, passages: [] }),
+    );
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('destination');
+    expect(result.reply).toBe(DESTINATION);
+  });
+
+  it('a statement without a question still asks the destination first', async () => {
+    const knowledge = transfer();
+    const { result } = await ask('tur kerak', 'search', knowledge);
+    expect(knowledge.queries).toEqual([]);
+    expect(result.askedSlot).toBe('destination');
+  });
+});

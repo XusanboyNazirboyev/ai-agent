@@ -14,7 +14,7 @@
  * - SIM_CUSTOMER: scripted (default) | llm;  SIM_K (default 1)
  * - SIM_CUSTOMER_PROVIDER=deepseek (with SIM_CUSTOMER=llm): the customer runs on DeepSeek
  *   (DEEPSEEK_API_KEY, SIM_CUSTOMER_MODEL default deepseek-flash); synthetic data only
- * - Knowledge-only packs (software) embed with Gemini as the app does (KNOWLEDGE_EMBEDDING_MODEL or
+ * - Packs with seeded knowledge (software, travel) embed with Gemini as the app does (KNOWLEDGE_EMBEDDING_MODEL or
  *   gemini-embedding-2; key from GEMINI_API_KEY, never printed). The hashing test embedder is for
  *   scripted tests only: it finds nothing on paraphrases and would price the whole run as free.
  * - SIM_FILTER (id substring), SIM_LANGUAGES, SIM_PACKS (comma lists), SIM_MAX_UNITS
@@ -372,7 +372,10 @@ async function main(): Promise<void> {
     )
     .slice(0, int('SIM_MAX_UNITS', 10_000));
   // Same embedder as the app; never the hashing one here (see header).
-  const embedder = units.some((unit) => unit.scenario.pack === 'software')
+  const embedder = units.some(
+    (unit) =>
+      unit.scenario.pack === 'software' || unit.scenario.pack === 'travel',
+  )
     ? createEmbeddingProvider({
         KNOWLEDGE_EMBEDDINGS: 'gemini',
         KNOWLEDGE_EMBEDDING_MODEL:

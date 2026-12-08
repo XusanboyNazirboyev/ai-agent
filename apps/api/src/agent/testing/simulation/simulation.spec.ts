@@ -22,12 +22,27 @@ const scenarios = loadScenarios(resolve(root, 'eval/scenarios'));
 const byId = (id: string): Scenario => scenarios.find((s) => s.id === id)!;
 
 describe('scenario suites (roadmap slice 1)', () => {
-  it('has 30 education, 10 tourism and 10 retail scenarios', () => {
+  it('has 30 education, 25 tourism and 10 retail scenarios', () => {
     const count = (pack: string): number =>
       scenarios.filter((s) => s.pack === pack).length;
     expect([count('education'), count('travel'), count('retail')]).toEqual([
-      30, 10, 10,
+      30, 25, 10,
     ]);
+  });
+
+  // Owner task 2026-12-07: the travel FAQ knowledge is synthetic and partial;
+  // what it leaves out (baggage, child prices, deposit) must stay unknown.
+  it('seeds travel with a synthetic, partial knowledge fixture', () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(root, 'eval/knowledge/travel-demo.json'), 'utf8'),
+    ) as { description: string; documents: { text: string }[] };
+    expect(fixture.description).toMatch(/SYNTHETIC/u);
+    const text = fixture.documents.map((d) => d.text).join(' ');
+    expect(text).not.toMatch(/\d|kg|%|bepul|depozit/iu);
+    const kbScenarios = scenarios.filter(
+      (s) => s.pack === 'travel' && s.expect.kbHadAnswer,
+    );
+    expect(kbScenarios.length).toBeGreaterThanOrEqual(7);
   });
 
   it('runs every scenario in uz-Latn, ru and en, plus 10 education scenarios in uz-Cyrl', () => {

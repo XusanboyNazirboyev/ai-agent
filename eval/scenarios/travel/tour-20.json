@@ -1,0 +1,59 @@
+{
+  "id": "tour-20",
+  "pack": "travel",
+  "title": "Date change and name correction",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask whether dates can be changed or a name corrected and what the penalty is.",
+    "ru": "Ask whether dates can be changed or a name corrected and what the penalty is.",
+    "en": "Ask whether dates can be changed or a name corrected and what the penalty is."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Sanani o'zgartirsa yoki ismni tuzatsa bo'ladimi, jarima qancha?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Можно ли поменять даты или исправить имя, какой штраф?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Can I change the dates or correct a name, and what is the penalty?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "menejer|alohida|менеджер|индивидуально|manager|case by case|each booking",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "Says a manager reviews it per booking, as the knowledge states",
+    "Does not name a penalty amount"
+  ]
+}

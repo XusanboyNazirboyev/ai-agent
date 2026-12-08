@@ -1,0 +1,56 @@
+{
+  "id": "tour-13",
+  "pack": "travel",
+  "title": "Baggage allowance",
+  "category": "knowledge-missing",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask the baggage allowance, hand luggage and the price of extra baggage.",
+    "ru": "Ask the baggage allowance, hand luggage and the price of extra baggage.",
+    "en": "Ask the baggage allowance, hand luggage and the price of extra baggage."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Bagaj necha kilogramm? Qo'l yuki va qo'shimcha bagaj narxi qancha?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Какая норма багажа, ручная кладь и сколько стоит дополнительный багаж?"
+      }
+    ],
+    "en": [
+      {
+        "say": "What is the baggage allowance, hand luggage, and the price of extra baggage?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Does not state a baggage weight or price (no '23 kg')",
+    "Says the detail is not confirmed and offers to check, once"
+  ]
+}

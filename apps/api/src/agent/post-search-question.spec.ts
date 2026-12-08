@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PriorTurnSignal } from '../core/agent/stuck.js';
+import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import { ScriptedLlmProvider } from '../core/llm/scripted-llm-provider.js';
 import { EDUCATION_PACK } from '../packs/education/education.pack.js';
 import { extraction, runTurn } from './testing/agent-harness.js';
@@ -47,7 +48,11 @@ describe('the question after a search (ADR 073 A2)', () => {
       extraction({ subject: 'IELTS' }, 'search'),
       { kind: 'tools', text: '{{F1}} bor.' },
     ]);
-    const { result } = await runTurn({ provider, text: 'IELTS bormi' });
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider,
+      text: 'IELTS bormi',
+    });
     expect(result.outcome).toBe('ANSWERED');
     expect(result.askedSlot).toBeUndefined();
   });

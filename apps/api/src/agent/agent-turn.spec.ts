@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CrmConnector } from '../connectors/interfaces/crm-connector.js';
+import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import { LlmError } from '../core/llm/llm-provider.js';
 import { usdToNano } from '../core/llm/pricing.js';
 import { EN, RU, UZ_CYRL, UZ_LATN } from '../locales/locale-packs.js';
@@ -150,6 +151,7 @@ describe('agent turn: grounded answers', () => {
       },
     );
     const { result, usage } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'IELTS kursi narxi qancha?',
     });
@@ -252,6 +254,7 @@ describe('agent turn: grounded answers', () => {
       { kind: 'tools', text: 'Сизга {{F1}} курси мос келади.' },
     );
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'IELTS курси керак',
       input: { conversationLocale: 'uz-Cyrl' },
@@ -445,6 +448,7 @@ describe('agent turn: tool control', () => {
   it('separates an unreachable CRM from a missing data source', async () => {
     const down = educationConnector({ failureMode: 'transient' });
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider: script(extraction({ subject: 'IELTS' })),
       text: 'IELTS',
       connector: down,
@@ -454,6 +458,7 @@ describe('agent turn: tool control', () => {
       handover: 'CONNECTOR_UNAVAILABLE',
     });
     const none = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider: script(extraction({ subject: 'IELTS' })),
       text: 'IELTS',
       connector: null,
@@ -581,6 +586,7 @@ describe('agent turn: a listed price is not shown, the retry may ask for a live 
       { kind: 'tools', text: '{{F1}} kursi narxi: {{F10}}.' },
     );
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'IELTS kursi narxi qancha?',
     });
@@ -676,6 +682,7 @@ describe('agent turn: a verified quote answers when the model cannot word it', (
       { kind: 'tools', text: '{{F1}} kursi 150 dollar turadi.' },
     );
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'IELTS kursi narxi qancha?',
     });
@@ -922,6 +929,7 @@ describe('agent turn: phone request etiquette', () => {
       { kind: 'tools', text: '{{F1}} narxi {{F10}}.' },
     );
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'Oflayn IELTS narxi qancha?',
       input: {
@@ -955,6 +963,7 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
     runTurn({
       provider: script(...quoteScript(draft)),
       text,
+      pack: PLAIN_EDUCATION_PACK,
       input: {
         conversationLocale: 'uz-Latn',
         contact: { hasPhone: false, phoneRequested: true },

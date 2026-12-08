@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MockConnector } from '../connectors/mock/mock-connector.js';
+import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import {
   modelRequestedLocale,
   NO_RESULTS_MARK,
@@ -116,6 +117,7 @@ describe('"what do you have?" (ADR 073)', () => {
 describe('nothing found (ADR 073)', () => {
   it('the first time lists what there is, asks again and offers a person, without handing over', async () => {
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider: new ScriptedLlmProvider([
         extraction({ subject: 'matem' }, 'search'),
       ]),
@@ -134,6 +136,7 @@ describe('nothing found (ADR 073)', () => {
 
   it('a second empty search in a row goes to a person', async () => {
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider: new ScriptedLlmProvider([
         extraction({ subject: 'astronomiya' }, 'search'),
       ]),

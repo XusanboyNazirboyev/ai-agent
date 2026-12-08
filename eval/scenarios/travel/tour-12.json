@@ -1,0 +1,59 @@
+{
+  "id": "tour-12",
+  "pack": "travel",
+  "title": "Transfer both ways",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask whether the transfer covers both airport to hotel and back.",
+    "ru": "Ask whether the transfer covers both airport to hotel and back.",
+    "en": "Ask whether the transfer covers both airport to hotel and back."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Transfer aeroportdan mehmonxonagacha, qaytishda ham bormi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Трансфер из аэропорта в отель и обратно тоже есть?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Is the transfer from the airport to the hotel and back included?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "qaytish|ikki tomon|обратн|обе стороны|back|both ways|return",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "Confirms both directions only because the knowledge says so",
+    "Does not add details the knowledge does not state (vehicle class, waiting time)"
+  ]
+}

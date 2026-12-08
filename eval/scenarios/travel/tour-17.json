@@ -1,0 +1,59 @@
+{
+  "id": "tour-17",
+  "pack": "travel",
+  "title": "Payment methods",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask which payment methods and currencies are accepted.",
+    "ru": "Ask which payment methods and currencies are accepted.",
+    "en": "Ask which payment methods and currencies are accepted."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Qanday to'lov usullari bor, dollarda to'lasa bo'ladimi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Какие способы оплаты, можно ли платить в долларах?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Which payment methods do you accept, and can I pay in dollars?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "Uzcard|Humo|naqd|налич|cash",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "Names only the stated methods",
+    "Says other currencies are not accepted, as the knowledge states"
+  ]
+}

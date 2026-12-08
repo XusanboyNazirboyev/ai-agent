@@ -339,7 +339,12 @@ describe.each(
             extraction({ [slot]: title }, 'search', language, script, pack),
           ]),
         });
-        expect(empty.handover).toBe('NO_DATA');
+        // A pack that collects request details and a contact first
+        // (education, owner task 2026-12-07) asks the next detail instead.
+        if (pack.requireHandoverContact) {
+          expect(empty.handover).toBeUndefined();
+          expect(empty.askedSlot).toBeDefined();
+        } else expect(empty.handover).toBe('NO_DATA');
         expect(empty.facts).toEqual([]);
         expect(empty.shownFactIds).toEqual([]);
         expect(empty.reply).not.toMatch(/[$€]|\b(?:USD|UZS)\b/u);

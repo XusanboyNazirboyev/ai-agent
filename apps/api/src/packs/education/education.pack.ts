@@ -13,6 +13,19 @@ export const EDUCATION_PACK: DomainPack = DomainPackSchema.parse({
   catalogItemType: 'course',
   locales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
   maxOptionsShown: 3,
+  // Owner task 2026-12-07 (screenshot "kurs kerak" -> "ona tili" -> "online"
+  // -> operator offer): the subject and the format are the minimum a manager
+  // needs; then the contact is asked once, with its reason, before a person
+  // takes over. Level, time, age, budget and goal stay optional.
+  requireHandoverContact: true,
+  contactQuestion: {
+    'uz-Latn':
+      'Mos guruh, dars jadvali va narx bo‘yicha aniq ma’lumotni menejerimiz yuborishi uchun telefon raqamingizni qoldira olasizmi? Xohlamasangiz, shu chatda davom etaveramiz.',
+    'uz-Cyrl':
+      'Мос гуруҳ, дарс жадвали ва нарх бўйича аниқ маълумотни менежеримиз юбориши учун телефон рақамингизни қолдира оласизми? Хоҳламасангиз, шу чатда давом этаверамиз.',
+    ru: 'Чтобы менеджер прислал точную информацию о подходящей группе, расписании и цене, оставите номер телефона? Если не хотите, продолжим в этом чате.',
+    en: 'Could you leave your phone number so our manager can send exact details on a suitable group, schedule and price? If you prefer, we can keep going here in the chat.',
+  },
   tools: [
     'search_catalog',
     'get_item_details',
@@ -84,7 +97,7 @@ export const EDUCATION_PACK: DomainPack = DomainPackSchema.parse({
       description:
         'What the student wants to learn, as the course or subject name (e.g. "IELTS", "English", "Mathematics"). Translate a described subject to its common English name ("ingliz tili" -> "English").',
       maxLength: 60,
-      requiredFor: ['search', 'quote'],
+      requiredFor: ['search', 'quote', 'handover'],
       searchFilter: { kind: 'title' },
       questions: {
         'uz-Latn': "Qaysi fan yoki kurs bo'yicha o'qimoqchisiz?",
@@ -131,7 +144,7 @@ export const EDUCATION_PACK: DomainPack = DomainPackSchema.parse({
           ],
         },
       ],
-      requiredFor: ['quote'],
+      requiredFor: ['quote', 'handover'],
       searchFilter: { kind: 'attribute', attribute: 'format' },
       questions: {
         'uz-Latn':

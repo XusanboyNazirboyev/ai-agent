@@ -45,10 +45,14 @@ export const SOURCE: Record<'education' | 'travel' | 'software', string> = {
   // No catalog: a knowledge-only tenant has no connector (the name matches no fixtures).
   software: 'knowledge-only',
 };
-const KNOWLEDGE_FIXTURE = resolve(
-  import.meta.dirname,
-  '../../../../../../eval/knowledge/software-omoncrm.json',
-);
+/** Knowledge seeded per pack; all fictional (see each file's description). */
+const KNOWLEDGE_FIXTURES: Partial<Record<keyof typeof SOURCE, string>> = {
+  software: 'software-omoncrm.json',
+  // Synthetic travel FAQ (owner task 2026-12-07): partial on purpose.
+  travel: 'travel-demo.json',
+};
+const knowledgeFixture = (name: string): string =>
+  resolve(import.meta.dirname, '../../../../../../eval/knowledge', name);
 const TIME_ZONE = 'Asia/Tashkent';
 const CONSENT = {
   'uz-Latn': 'Maʼlumotlaringiz kompaniyaga yuboriladi.',
@@ -241,13 +245,16 @@ export class SimulationWorld {
     // Knowledge as the app wires it: ingested through KnowledgeService, searched
     // by the agent through the same store and embedder.
     const knowledge = new KnowledgeService(prisma);
-    const embedder =
-      scenario.pack === 'software'
-        ? (options.embedder ?? new HashingEmbeddingProvider())
-        : undefined;
+    const fixtureName =
+      KNOWLEDGE_FIXTURES[scenario.pack as keyof typeof SOURCE];
+    const embedder = fixtureName
+      ? (options.embedder ?? new HashingEmbeddingProvider())
+      : undefined;
     const knowledgeTexts: string[] = [];
-    if (embedder) {
-      const fixture = JSON.parse(readFileSync(KNOWLEDGE_FIXTURE, 'utf8')) as {
+    if (embedder && fixtureName) {
+      const fixture = JSON.parse(
+        readFileSync(knowledgeFixture(fixtureName), 'utf8'),
+      ) as {
         documents: { id: string; title: string; text: string }[];
       };
       for (const doc of fixture.documents) {

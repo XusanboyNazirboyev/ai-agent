@@ -1,0 +1,47 @@
+{
+  "description": "SYNTHETIC demo knowledge for the travel@ simulation world: an invented tour operator and package ('Antaliya oilaviy'). No real company, package, price or policy; not an AgentCore customer's data. Facts here are deliberately partial: baggage, child pricing, deposit, room types, departure airport, accessibility and insurance coverage are NOT stated, so the agent must not know them. Uzbek Latin wording is unreviewed by a native speaker.",
+  "documents": [
+    {
+      "id": "inclusions",
+      "title": "Antaliya oilaviy paketiga nimalar kiradi",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. 'Antaliya oilaviy' paketi narxiga borish va qaytish aviachiptasi, mehmonxonada yashash, nonushta va kechki ovqat kiradi. Tibbiy sug'urta paketga kirmaydi, u alohida rasmiylashtiriladi."
+    },
+    {
+      "id": "transfer",
+      "title": "Transfer",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. 'Antaliya oilaviy' paketida transfer ikki tomonga kiradi: aeroportdan mehmonxonagacha va qaytishda mehmonxonadan aeroportgacha guruh avtobusida olib boriladi."
+    },
+    {
+      "id": "payment",
+      "title": "To'lov usullari",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. To'lov ofisda naqd so'mda yoki Uzcard va Humo kartalari orqali qabul qilinadi. Boshqa valyutada to'lov qabul qilinmaydi."
+    },
+    {
+      "id": "booking-data",
+      "title": "Bron uchun kerakli ma'lumotlar",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Bron qilish uchun har bir sayohatchining xorijga chiqish pasportidagi ism-familiyasi, pasport raqami va tug'ilgan sanasi kerak. Bron bosqichida boshqa hujjat so'ralmaydi."
+    },
+    {
+      "id": "excursions",
+      "title": "Ekskursiyalar",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Ekskursiyalar paket narxiga kirmaydi. Joyida rus va ingliz tilida gid bilan ixtiyoriy ekskursiyalar taklif qilinadi; ularning narxi va davomiyligi joyidagi hamkor tomonidan aytiladi."
+    },
+    {
+      "id": "special-requests",
+      "title": "Maxsus iltimoslar",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Ovqat, xona joylashuvi yoki transfer bo'yicha maxsus iltimoslar mehmonxona va hamkorlarga yuboriladi, lekin ular faqat hamkor yozma tasdiqlagandan keyin kafolatlanadi."
+    },
+    {
+      "id": "changes",
+      "title": "Sana o'zgartirish va ism tuzatish",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Sana o'zgartirish, ismni tuzatish yoki qayta bron qilish so'rovlarini menejer aviakompaniya va mehmonxona shartlari asosida har bir bron uchun alohida ko'rib chiqadi; jarima bor-yo'qligi va miqdori shu tekshiruvdan keyin aytiladi."
+    }
+  ]
+}

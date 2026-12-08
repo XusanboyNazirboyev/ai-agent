@@ -119,7 +119,7 @@ export const UZ_LATN: LocalePack = {
     contactPurpose:
       'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
     knowledgeClarification:
-      'Bu haqida hozircha tasdiqlangan ma’lumot topmadim. Aynan qaysi tizim yoki jarayon uchun kerakligini yozib bera olasizmi?',
+      'Bu haqida hozircha tasdiqlangan ma’lumot topmadim. Aynan nimani nazarda tutganingizni biroz batafsilroq yozib bera olasizmi?',
     priceOnRequest:
       'Aniq narx so‘rovingizga qarab hisoblanadi, uni menejerimiz tayyorlab beradi.',
     followUp:
@@ -434,7 +434,7 @@ export const UZ_CYRL: LocalePack = {
     contactPurpose:
       'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
     knowledgeClarification:
-      'Бу ҳақида ҳозирча тасдиқланган маълумот топмадим. Айнан қайси тизим ёки жараён учун кераклигини ёзиб бера оласизми?',
+      'Бу ҳақида ҳозирча тасдиқланган маълумот топмадим. Айнан нимани назарда тутганингизни бироз батафсилроқ ёзиб бера оласизми?',
     priceOnRequest:
       'Аниқ нарх сўровингизга қараб ҳисобланади, уни менежеримиз тайёрлаб беради.',
     followUp:
@@ -712,7 +712,7 @@ export const RU: LocalePack = {
     contactPurpose:
       'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
     knowledgeClarification:
-      'У меня пока нет подтверждённой информации об этом. Подскажите, для какой системы или какого процесса это нужно?',
+      'У меня пока нет подтверждённой информации об этом. Подскажите чуть подробнее, что именно вас интересует?',
     priceOnRequest:
       'Точная цена зависит от вашего запроса, её подготовит наш менеджер.',
     followUp:
@@ -992,7 +992,7 @@ export const EN: LocalePack = {
     contactPurpose:
       'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
     knowledgeClarification:
-      "I don't have verified information about that yet. Which system or process do you need it for?",
+      "I don't have verified information about that yet. Could you tell me a bit more about what exactly you need?",
     priceOnRequest:
       'The exact price depends on your request; our manager will prepare it for you.',
     followUp:

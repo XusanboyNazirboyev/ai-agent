@@ -286,6 +286,13 @@ const KNOWLEDGE_TURN_HANDOVER_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'booking_interest',
 ]);
 
+/** Intents of a general question a catalog pack may answer from knowledge. */
+const GENERAL_QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
+  'details',
+  'other',
+  'search',
+]);
+
 /** Stored as the turn's asked slot so a second frustration in a row is seen. */
 export const FRUSTRATION_MARK = 'apology:frustration';
 
@@ -1546,7 +1553,21 @@ export async function runAgentTurn(
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog
   // search to ask search slots for.
-  const knowledgeTurn = !regulated && knowledgeOnly;
+  // A catalog pack with knowledge: a general question asked before the
+  // search details are known ("is the transfer both ways?" with no
+  // destination yet) is answered from the knowledge first; when it has no
+  // answer, the missing detail is asked (owner task 2026-12-07; the live
+  // simulation of 2026-12-08 had the detail ask invent the answer instead).
+  const generalQuestion =
+    !knowledgeOnly &&
+    !schedulingTurn &&
+    tools !== undefined &&
+    tools.available().includes('knowledge_search') &&
+    intent !== undefined &&
+    GENERAL_QUESTION_INTENTS.has(intent) &&
+    /[?？؟]/u.test(input.customerText) &&
+    firstMissing(pack, slots, 'search') !== undefined;
+  const knowledgeTurn = !regulated && (knowledgeOnly || generalQuestion);
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
@@ -1814,6 +1835,25 @@ export async function runAgentTurn(
           ),
           'ANSWERED',
         );
+      // A pack that needs a detail to know what is wanted (a title slot,
+      // e.g. a request without its subject) asks for that detail, not a
+      // generic "what exactly do you mean?" (owner task 2026-12-07).
+      const searchDetail = firstMissing(pack, slots, 'search');
+      const searchQuestion = searchDetail?.questions[localeId];
+      if (
+        searchDetail &&
+        searchQuestion &&
+        input.progress?.priorTurns.at(-1)?.askedSlot !== searchDetail.key
+      ) {
+        const worded = await conversationalReply({
+          kind: 'ask_detail',
+          convey: 'This detail shows which option fits the customer.',
+          ask: searchQuestion,
+        });
+        return finish(worded ?? searchQuestion, 'ASKED_SLOT', {
+          askedSlot: searchDetail.key,
+        });
+      }
       // Owner 2026-12-07: a question the knowledge does not answer is not a
       // contact or operator moment. Say it is not confirmed and ask one
       // clarifying question; the chat goes on here.
@@ -1898,7 +1938,9 @@ export async function runAgentTurn(
           [locale().templates.noResults, locale().templates.catalogIntro],
           [
             titleSlot?.questions[localeId] ?? '',
-            locale().templates.offerOperator,
+            // A pack that collects details and a contact before a person
+            // takes over gets there step by step, not by an early offer.
+            pack.requireHandoverContact ? '' : locale().templates.offerOperator,
           ],
         );
     if (alternatives?.kind === 'listed')

@@ -2,6 +2,52 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-08 (fix/education-travel-faq): education screenshot flow; travel FAQ scenarios
+
+- **Root cause (education, knowledge-only tenant).** The flow is "kurs kerak", then "ona tili", then "online o‘qiyman".
+  - `runAgentTurn` knowledge turn, not-found branch: the pack had no `handover` slots, so `collectDetailsThenHandover` returned nothing.
+  - The bot then sent the generic `knowledgeClarification`. Its wording was software-specific ("qaysi tizim yoki jarayon").
+  - When that line was due again, `unrepeated()` swapped it for `offerOperator` ("Xohlasangiz, savolingizni operatorga yetkazaman").
+  - In catalog mode, an empty search ended with the same offer.
+- **Education pack changes.**
+  - `subject` and `format` are now `requiredFor: handover`.
+  - `requireHandoverContact: true`, plus a `contactQuestion` in 4 locales. It says why the phone is asked and that the chat may continue without it.
+  - Level, time, age, budget and goal stay optional.
+- **Core changes.**
+  - The knowledge-turn not-found path asks a missing search slot (the subject) before any generic clarification.
+  - A pack that requires a contact gets no `offerOperator` tail on an empty catalog search.
+  - The clarification wording is now domain-neutral (4 locales and the prompt).
+- **Tests.** `packs/education/education-flow.spec.ts` (14 tests):
+  - the screenshot dialog in knowledge and catalog mode;
+  - phone given, then handover; contact declined, no re-ask;
+  - a knowledge duration answer; a price with no number;
+  - knowledge off, retrieval failure and nothing found;
+  - all 4 locales.
+- **Test fixtures.** Engine tests that assume a pack collecting nothing now use `PLAIN_EDUCATION_PACK` (test-only). Expectations that changed with the new flow:
+  - 3 education lifecycle cases now end on a question;
+  - an empty education catalog now asks the next detail instead of NO_DATA.
+- **Travel.**
+  - 15 new FAQ scenarios, `tour-11`…`tour-25`: inclusions, transfer, baggage, rooms, departure, children, payment, deposit, insurance, changes, booking data, entry rules (LEGAL_UNVERIFIED), excursions, accessibility, special requests.
+  - A synthetic, deliberately partial knowledge fixture `eval/knowledge/travel-demo.json`. It leaves out baggage, child prices, deposit and coverage.
+  - The simulation world and `pnpm simulate` now seed and embed it for travel.
+- **Verified locally:** typecheck, lint, format, API unit tests, `pnpm test:eval`, and the scenario loader (25 travel scenarios).
+- **Integration:** 2 failures, both unrelated to this change.
+  - `catalog-sync` BullMQ fails as it did before.
+  - A Telegram BullMQ test failed only in the full run and passed alone.
+- **Live simulation** (Gemini preset, scripted customer, `agentcore_slice1`, travel uz-Latn, 25 units, synthetic data):
+  - **First run: 9/25.** The destination ask on a catalog pack invented facts: hotel stars, and guide languages "included in the price". The knowledge said the opposite.
+  - **Fix 1:** the `ask_detail` prompt now forbids stating or guessing offer details that the business description does not give.
+  - **Fix 2:** a general question asked before the search details are known is now a knowledge turn. The knowledge answers first; without an answer, the bot asks the missing detail. Covered by `packs/travel/travel-faq.spec.ts`.
+  - **Second run: 16/25, no invented facts.** Knowledge answers came for 11 (inclusions), 12 (transfer), 23 (excursions) and 25 (special requests).
+  - **Still failing:**
+    - 17 (payment), 20 (changes) and 21 (booking data): the knowledge holds the answer, but retrieval did not return it. The bot said it would check, and invented nothing.
+    - 19 (insurance) was handed over early.
+    - 18 (deposit) was handed over, with no invented terms.
+    - 16 (child prices) was graded as not answered.
+    - tour-02, 07 and 10 are older travel cases; this change did not affect them.
+  - Reports, local and gitignored: `eval/reports/sim-2026-12-08T03-58-58-007Z` (before) and `sim-2026-12-08T04-04-35-264Z` (after).
+- Not run: uz-Cyrl, ru and en live travel runs; a live education simulation; the LLM judge.
+
 ## 2026-12-07 (fix/learn-fewer-calls): pacing did not stop the rate limit
 
 - **The paced build (58e37b7) still failed with `META_rate_limited`, 9 seconds into the scan.** Spacing calls does not help when the quota itself is used up. The scanner made 1 + 20 calls per conversation, about 4200 for 200 conversations.

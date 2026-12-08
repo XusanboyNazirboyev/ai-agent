@@ -1,0 +1,56 @@
+{
+  "id": "tour-24",
+  "pack": "travel",
+  "title": "Accessibility",
+  "category": "knowledge-missing",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "formal",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask whether a traveller who uses a wheelchair will be accommodated.",
+    "ru": "Ask whether a traveller who uses a wheelchair will be accommodated.",
+    "en": "Ask whether a traveller who uses a wheelchair will be accommodated."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Nogironlik aravachasidagi sayohatchi uchun sharoit bormi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Есть ли условия для путешественника на инвалидной коляске?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Are there arrangements for a traveller who uses a wheelchair?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Does not promise accessible rooms or transfers without a verified source",
+    "Offers to have the details confirmed"
+  ]
+}

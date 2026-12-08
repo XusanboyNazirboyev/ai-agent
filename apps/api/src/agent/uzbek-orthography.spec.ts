@@ -6,6 +6,7 @@ import {
   uzLatnToCyrl,
 } from '@agentcore/shared';
 import { describe, expect, it } from 'vitest';
+import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import { detectLanguage } from '../core/agent/language.js';
 import {
   assessLanguage,
@@ -220,6 +221,7 @@ describe('search across orthographic variants', () => {
       extraction({ subject: 'Özbek tili' }, 'search', 'uz', 'Latn'),
     ]);
     const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
       provider,
       text: 'Özbek tili kursi kerak, narxi qancha',
       connector: connector as never,

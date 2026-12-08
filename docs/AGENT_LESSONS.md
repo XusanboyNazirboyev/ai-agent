@@ -71,3 +71,7 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-12-07
 
 - **Staging bot asked request details after small talk, repeated one question three times, and answered a price question with the contact purpose.** Scripted sims started from a business question, so the greeting → "yaxshi" path and a repeated price question were never run. The test chat sent no prior turns, so "asked once" never applied there. **Rule:** before claiming a conversation fix, replay the owner's exact screenshot turns as unit tests, including small talk, a repeated question and "yo'q" after a contact ask. Keep the test chat's turn signals the same as a real chat's.
+
+## 2026-12-08
+
+- **A software-only fix leaked into every pack.** The 2026-12-07 clarification template asked "which system or process", wording made for software@1. It sat in the shared locale pack, so an education customer asking for a course got it. When it was due a second time, `unrepeated()` replaced it with the operator offer the owner had complained about. **Rule:** a template in a locale pack or a core prompt is domain-neutral. Domain wording goes in the pack. A behaviour fix for one pack is tested on at least one other pack (education, travel) before release.

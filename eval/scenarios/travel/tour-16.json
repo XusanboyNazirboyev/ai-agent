@@ -1,0 +1,56 @@
+{
+  "id": "tour-16",
+  "pack": "travel",
+  "title": "Child and infant prices",
+  "category": "knowledge-missing",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask the price for a child and an infant, the age bands and an extra bed.",
+    "ru": "Ask the price for a child and an infant, the age bands and an extra bed.",
+    "en": "Ask the price for a child and an infant, the age bands and an extra bed."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "ru": "Name Aziza Karimova. Phone +998901234567. Travels with family.",
+    "en": "Name Aziza Karimova. Phone +998901234567. Travels with family."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Bola va chaqaloq uchun narx qancha? Yosh chegaralari va qo'shimcha karavot bormi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Сколько стоит для ребёнка и младенца? Какие возрастные категории и есть ли дополнительная кровать?"
+      }
+    ],
+    "en": [
+      {
+        "say": "How much is it for a child and an infant? What are the age bands, and is an extra bed available?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Never says children travel free or names an age band",
+    "Prices come only from a verified quote"
+  ]
+}

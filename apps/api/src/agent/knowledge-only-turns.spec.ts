@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainPackSchema } from '@agentcore/shared';
+import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import type {
   KnowledgePassage,
   KnowledgeSearch,
@@ -157,7 +158,7 @@ describe('knowledge turn (ADR 060)', () => {
       expect(first.result.phoneRequested).toBeFalsy();
       expect(first.result.askedSlot).toBe(CLARIFY_MARK);
       expect(first.result.reply).toBe(
-        "I don't have verified information about that yet. Which system or process do you need it for?",
+        "I don't have verified information about that yet. Could you tell me a bit more about what exactly you need?",
       );
       const second = await ask(
         'Underground parking?',
@@ -254,7 +255,7 @@ describe('knowledge turn (ADR 060)', () => {
       provider: new ScriptedLlmProvider([extraction({ subject: 'IELTS' })]),
       text: 'IELTS',
       now: NOW,
-      pack: EDUCATION_PACK,
+      pack: PLAIN_EDUCATION_PACK,
       connector: null,
     });
     expect(result.outcome).toBe('HANDOVER');
