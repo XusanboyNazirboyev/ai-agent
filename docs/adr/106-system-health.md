@@ -33,7 +33,7 @@ One pure computation, `systemHealth(tenantId, now)`, in `apps/api/src/health/`. 
 | `learning:<accountId>` | `config.learning.scans` | FAIL: `FAILED` (with the stored code, e.g. `META_rate_limited`). FAIL `STALLED`: RUNNING or QUEUED for more than 30 minutes. OK with a reason when 0 suggestions: `NO_CONVERSATIONS`, `NO_STAFF_ANSWERS` (the scan stores a new `pairs` count) or `NO_REPEATED_QUESTIONS`. |
 
 Where the checks are seen and used:
-- **Tenant:** `GET /api/v1/system-health`. Every role may read; no setting changes. The web page "Tizim holati" shows each check in plain language with what to do next.
+- **Tenant:** `GET /api/v1/system-health`. Every role may read; no setting changes. The cost check (spend) is returned only to OWNER and ADMIN, as analytics is. The web page "Tizim holati" shows each check in plain language with what to do next.
 - **Platform:** `GET /api/platform/health`, for platform admins. It lists every active tenant with its worst status per check, using the privileged cross-tenant client as the platform overview does, and links to the tenant. This is how we see a problem before the owner does.
 - **Alerts:** `AlertsService.scanDue` adds per-tenant alerts for `channel` FAIL, `ai` FAIL, `knowledge` FAIL and `learning` FAIL.
   - Each goes once per tenant, check and UTC day (outbox idempotency key) to the operator group, as existing alerts do.
