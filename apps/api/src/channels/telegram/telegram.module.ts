@@ -17,6 +17,10 @@ import { VoiceMediaController, VoiceMediaStore } from '../voice/voice-media.js';
 import { InboundProcessor } from '../inbound/inbound-processor.js';
 import { TelegramQueueRuntime } from './telegram-queue.runtime.js';
 import { TelegramSender } from './telegram-sender.js';
+import { KnowledgeModule } from '../../knowledge/knowledge.module.js';
+import { FaqWriter } from '../../webinbox/faq-writer.service.js';
+import { SuggestionDecisions } from '../../webinbox/suggestion-decisions.service.js';
+import { TelegramKnowledgeRouter } from './knowledge-router.js';
 import { TelegramWebhookController } from './telegram-webhook.controller.js';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
 import { TelegramBusinessService } from './telegram-business.service.js';
@@ -31,6 +35,7 @@ import { TelegramBusinessService } from './telegram-business.service.js';
     ActionsModule,
     TelegramCredentialsModule,
     InstagramModule,
+    KnowledgeModule,
   ],
   controllers: [TelegramWebhookController, VoiceMediaController],
   providers: [
@@ -46,6 +51,9 @@ import { TelegramBusinessService } from './telegram-business.service.js';
     InstagramVideoContext,
     TelegramPhotoContext,
     TelegramBusinessService,
+    FaqWriter,
+    SuggestionDecisions,
+    TelegramKnowledgeRouter,
   ],
   exports: [TelegramBusinessService],
 })

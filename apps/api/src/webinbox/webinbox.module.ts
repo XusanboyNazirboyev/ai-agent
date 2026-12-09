@@ -66,6 +66,7 @@ import { KnowledgeDocumentsController } from './knowledge-documents.controller.j
 import { KnowledgeFaqController } from './knowledge-faq.controller.js';
 import { KnowledgeSuggestionsController } from './knowledge-suggestions.controller.js';
 import { FaqWriter } from './faq-writer.service.js';
+import { SuggestionDecisions } from './suggestion-decisions.service.js';
 import { InboxController } from './inbox.controller.js';
 import { InboxEventBus } from './inbox-event-bus.js';
 import { InboxEventsService } from './inbox-events.service.js';
@@ -136,6 +137,7 @@ import { MetaSentLedger } from '../channels/meta/meta-sent-ledger.js';
   ],
   providers: [
     FaqWriter,
+    SuggestionDecisions,
     ManualLeadService,
     LeadArchiveService,
     PeopleService,

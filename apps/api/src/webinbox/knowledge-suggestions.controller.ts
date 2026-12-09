@@ -17,19 +17,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
-import type { FaqSuggestion } from '../generated/prisma/client.js';
-import { questionKey } from '../core/knowledge/question-key.js';
 import {
   ChatLearningService,
   LearningConsentRequiredError,
 } from '../learning/chat-learning.service.js';
 import type { ScanRecord } from '../learning/learning-state.js';
 import { PrismaService } from '../persistence/prisma.service.js';
+import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX } from './faq-writer.service.js';
 import {
-  FAQ_ANSWER_MAX,
-  FAQ_QUESTION_MAX,
-  FaqWriter,
-} from './faq-writer.service.js';
+  SuggestionDecisions,
+  type DecisionResult,
+} from './suggestion-decisions.service.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
 const MAX_LIST = 200;
@@ -72,6 +70,23 @@ const err = (
   i18nKey: string,
 ): HttpException => new Ctor({ code, message: code, i18nKey });
 
+const REFUSALS: Record<
+  Exclude<DecisionResult, 'OK'>,
+  [typeof BadRequestException, string, string]
+> = {
+  NOT_FOUND: [NotFoundException, 'NOT_FOUND', 'errors.notFound'],
+  NOT_PENDING: [ConflictException, 'NOT_PENDING', 'errors.conflict'],
+  DUPLICATE: [ConflictException, 'DUPLICATE', 'errors.conflict'],
+  ANSWER_REQUIRED: [
+    BadRequestException,
+    'ANSWER_REQUIRED',
+    'errors.invalidBody',
+  ],
+};
+function expectOk(result: DecisionResult): void {
+  if (result !== 'OK') throw err(...REFUSALS[result]);
+}
+
 /**
  * ADR 104: FAQ suggestions learned from chats. Nothing reaches customers until
  * an owner or admin approves it, which creates an ordinary FAQ document.
@@ -81,7 +96,7 @@ const err = (
 export class KnowledgeSuggestionsController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly writer: FaqWriter,
+    private readonly decisions: SuggestionDecisions,
     private readonly learning: ChatLearningService,
   ) {}
 
@@ -96,32 +111,6 @@ export class KnowledgeSuggestionsController {
         i18nKey: 'errors.forbidden',
       });
     return principal;
-  }
-
-  private async load(tenantId: string, id: string): Promise<FaqSuggestion> {
-    const row = await this.prisma.faqSuggestion.findFirst({
-      where: { tenantId, id },
-    });
-    if (!row) throw err(NotFoundException, 'NOT_FOUND', 'errors.notFound');
-    return row;
-  }
-
-  private audit(
-    principal: NonNullable<InboxRequest['principal']>,
-    action: string,
-    entityId: string,
-  ): Promise<unknown> {
-    return this.prisma.auditEvent.create({
-      data: {
-        tenantId: principal.tenantId,
-        actorType: 'OPERATOR',
-        actorId: principal.operatorId,
-        action,
-        entityType: 'faq_suggestion',
-        entityId,
-        safeInputSummary: {},
-      },
-    });
   }
 
   @Get()
@@ -221,79 +210,8 @@ export class KnowledgeSuggestionsController {
     const parsed = Edit.safeParse(body);
     if (!parsed.success)
       throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
-    await this.load(principal.tenantId, id);
-    const { question, answer, language } = parsed.data;
-    let changed: number;
-    try {
-      ({ count: changed } = await this.prisma.faqSuggestion.updateMany({
-        where: { id, tenantId: principal.tenantId, status: 'PENDING' },
-        data: {
-          ...(question ? { question, questionKey: questionKey(question) } : {}),
-          ...(answer !== undefined
-            ? {
-                answer: answer || null,
-                ...(answer ? { hasHardFact: false } : {}),
-              }
-            : {}),
-          ...(language ? { language } : {}),
-        },
-      }));
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002')
-        throw err(ConflictException, 'DUPLICATE', 'errors.conflict');
-      throw error;
-    }
-    if (changed !== 1)
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
-    await this.audit(principal, 'knowledge.suggestion_edited', id);
+    expectOk(await this.decisions.edit(principal, id, parsed.data));
     return { id };
-  }
-
-  private async approveRow(
-    principal: NonNullable<InboxRequest['principal']>,
-    row: {
-      id: string;
-      question: string;
-      answer: string | null;
-      language: string;
-    },
-  ): Promise<void> {
-    if (!row.answer)
-      throw err(BadRequestException, 'ANSWER_REQUIRED', 'errors.invalidBody');
-    // Claim the row first, so a concurrent approve or dismiss gets NOT_PENDING;
-    // the FAQ id is the suggestion id, so writing it again replaces it.
-    const claimed = await this.prisma.faqSuggestion.updateMany({
-      where: { id: row.id, tenantId: principal.tenantId, status: 'PENDING' },
-      data: {
-        status: 'APPROVED',
-        faqDocumentId: row.id,
-        decidedAt: new Date(),
-      },
-    });
-    if (claimed.count !== 1)
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
-    try {
-      await this.writer.save(
-        principal,
-        row.id,
-        {
-          question: row.question,
-          answer: row.answer,
-          language: ['uz', 'ru', 'en'].includes(row.language)
-            ? row.language
-            : null,
-          regulated: false,
-        },
-        'knowledge.faq_created',
-      );
-    } catch (error) {
-      await this.prisma.faqSuggestion.updateMany({
-        where: { id: row.id, tenantId: principal.tenantId, status: 'APPROVED' },
-        data: { status: 'PENDING', faqDocumentId: null, decidedAt: null },
-      });
-      throw error;
-    }
-    await this.audit(principal, 'knowledge.suggestion_approved', row.id);
   }
 
   @Post('approve-all')
@@ -316,7 +234,7 @@ export class KnowledgeSuggestionsController {
         continue;
       }
       try {
-        await this.approveRow(principal, row);
+        expectOk(await this.decisions.approveRow(principal, row));
         approved += 1;
       } catch (error) {
         // Without an embedder (or with its key rejected) nothing can be
@@ -341,10 +259,7 @@ export class KnowledgeSuggestionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ id: string; faqDocumentId: string }> {
     const principal = this.principal(request);
-    const row = await this.load(principal.tenantId, id);
-    if (row.status !== 'PENDING')
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
-    await this.approveRow(principal, row);
+    expectOk(await this.decisions.approve(principal, id));
     return { id, faqDocumentId: id };
   }
 
@@ -355,14 +270,7 @@ export class KnowledgeSuggestionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ id: string }> {
     const principal = this.principal(request);
-    await this.load(principal.tenantId, id);
-    const { count } = await this.prisma.faqSuggestion.updateMany({
-      where: { id, tenantId: principal.tenantId, status: 'PENDING' },
-      data: { status: 'DISMISSED', decidedAt: new Date() },
-    });
-    if (count !== 1)
-      throw err(ConflictException, 'NOT_PENDING', 'errors.conflict');
-    await this.audit(principal, 'knowledge.suggestion_dismissed', id);
+    expectOk(await this.decisions.dismiss(principal, id));
     return { id };
   }
 }

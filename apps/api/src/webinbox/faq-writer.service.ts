@@ -65,7 +65,7 @@ export class FaqWriter {
   ) {}
 
   async save(
-    principal: InboxPrincipal,
+    principal: Pick<InboxPrincipal, 'tenantId' | 'operatorId'>,
     id: string,
     faq: FaqToSave,
     action: string,

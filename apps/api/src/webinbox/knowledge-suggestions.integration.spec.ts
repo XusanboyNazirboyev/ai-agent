@@ -12,6 +12,7 @@ import {
   tenantScoped,
 } from '../persistence/testing/test-clients.js';
 import { FaqWriter } from './faq-writer.service.js';
+import { SuggestionDecisions } from './suggestion-decisions.service.js';
 import { questionKey } from '../core/knowledge/question-key.js';
 import { KnowledgeSuggestionsController } from './knowledge-suggestions.controller.js';
 
@@ -26,7 +27,7 @@ const knowledge = new KnowledgeService(prisma);
 const controller = tenantScoped(
   new KnowledgeSuggestionsController(
     prisma,
-    new FaqWriter(prisma, knowledge, embedder),
+    new SuggestionDecisions(prisma, new FaqWriter(prisma, knowledge, embedder)),
     {} as never,
   ),
 );

@@ -1,3 +1,8 @@
+## 2026-12-10 (feat/knowledge-ops): step C1, Telegram review of suggestions (ADR 111)
+
+- **Done.** A linked OWNER/ADMIN uses `/pending` and `/help` and `k1:` callbacks in the private chat with the tenant's bot: cards (5 per page), Approve, Edit (ForceReply, 10-minute in-memory state), Dismiss. Approve/dismiss/edit extracted from `KnowledgeSuggestionsController` into `SuggestionDecisions` (shared with the web). Role and active flag re-checked at every action; all else stays customer intake. Not in C1: adding knowledge from text (C2), notifications (D), `/knowledge`.
+- **Checks.** API typecheck, lint, format:check, unit suite (196 files), new unit and integration specs (`knowledge-callbacks.spec.ts`, `knowledge-router.integration.spec.ts`, 8 cases); integration specs for telegram, suggestions, learning, handover, startup as listed in the step report. Real Telegram rendering unverified.
+
 ## 2026-12-10 (feat/knowledge-ops): step B, personal Telegram link (ADR 110)
 
 - **Done.** OWNER/ADMIN web session creates a 10-minute single-use challenge (hash only, table `operator_telegram_links`, migration `20261211090000_operator_telegram_links`, RLS); private-chat `/start <code>` on the tenant's own bot consumes it atomically and sets `Operator.telegramUserId`; duplicate id, expired, replayed, wrong-bot and cross-tenant codes refused; unrelated `/start` payloads stay customer intake. Unlink and every create/consume/refuse audited. Signup stores the verified id on the OWNER. Team page: Link Telegram, linked badge, unlink (uz-Latn, ru, en).
