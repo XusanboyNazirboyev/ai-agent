@@ -2680,6 +2680,9 @@ async function runAgentTurnLegacyAlphabet(
     collectsDetails &&
     !schedulingTurn &&
     nextQuestion !== undefined &&
+    // A quote-only detail (child ages) is not a request detail: an answer
+    // that shows the item stays a plain answer.
+    quoteMissing?.requiredFor.includes('handover') === true &&
     !/[?？؟]/u.test(checked.rendered)
       ? `${checked.rendered}\n\n${nextQuestion}`
       : checked.rendered;
