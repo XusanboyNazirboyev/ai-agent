@@ -35,8 +35,13 @@ export async function storeSuggestions(
         where: { id: row.id },
         data: {
           evidenceCount: { increment: c.evidence },
-          ...(row.answer === null && c.answer ? { answer: c.answer } : {}),
-          ...(c.hasHardFact ? { hasHardFact: true } : {}),
+          // A hard-fact observation invalidates any previously extracted
+          // answer for this question until a human reviews and edits it.
+          ...(c.hasHardFact
+            ? { answer: null, hasHardFact: true }
+            : row.answer === null && c.answer
+              ? { answer: c.answer }
+              : {}),
         },
       });
       return true;
@@ -49,7 +54,7 @@ export async function storeSuggestions(
             channelAccountId,
             source,
             question: c.question,
-            answer: c.answer,
+            answer: c.hasHardFact ? null : c.answer,
             language: c.language,
             evidenceCount: c.evidence,
             hasHardFact: c.hasHardFact,
