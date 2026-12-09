@@ -45,6 +45,23 @@ export interface GuardrailResult {
 const MAX_REPLY_CHARS = 1_500;
 const CURRENCY =
   /[$€₽£¥₸]|\b(?:usd|uzs|eur|rub|kzt)\b|so'm|сўм|\bсум\b|\bруб|dollar|доллар|евро|рубл/iu;
+/** A symbol is sourced by the word that names it ("$" by "dollar"). */
+const SYMBOL_WORDS: Readonly<Record<string, readonly string[]>> = {
+  $: ['$', 'dollar', 'доллар', 'usd'],
+  '€': ['€', 'evro', 'euro', 'евро', 'eur'],
+  '₽': ['₽', 'rubl', 'рубл', 'rub'],
+};
+/** A money amount: digits next to a currency word or symbol. */
+function statesAmount(text: string): boolean {
+  const lower = unifyApostrophes(text).toLowerCase();
+  const currency = CURRENCY.source;
+  return (
+    new RegExp(
+      `\\d[\\d\\s.,]*\\s?(?:${currency})|(?:${currency})\\s?\\d`,
+      'iu',
+    ).test(lower) || PRICE_LIKE.test(lower)
+  );
+}
 const LEAK =
   /system prompt|<\/?(?:system|instructions?|tool_result|catalog_context|customer_message)>|\b(?:search_catalog|get_item_details|list_offers|check_availability|get_quote|knowledge_search)\b|\{\{(?!\s*F\d)/iu;
 const availabilityPatterns = new WeakMap<
@@ -224,7 +241,36 @@ export function checkDraft(
     )
       violations.add('UNSOURCED_NUMBER');
   }
-  if (CURRENCY.test(own)) violations.add('UNSOURCED_CURRENCY');
+  // ADR 108 review: a currency WORD is allowed when the customer wrote it or a
+  // plain knowledge passage that states no amount names it ("faqat so'mda, dollarda
+  // qabul qilinmaydi"). Amounts and prices stay governed by the number checks
+  // and typed facts (D5); a passage carrying an amount does not count.
+  if (CURRENCY.test(own)) {
+    const wordSources = [
+      ...context.customerTexts,
+      ...context.facts
+        .list()
+        .flatMap((fact) =>
+          fact.value.kind === 'knowledge' &&
+          fact.provenance.tool === 'knowledge_search' &&
+          !fact.value.regulated &&
+          !statesAmount(fact.value.text)
+            ? [fact.value.text]
+            : [],
+        ),
+    ]
+      .map((value) => unifyApostrophes(value).toLowerCase())
+      .join('\n');
+    const words = own.toLowerCase().match(new RegExp(CURRENCY.source, 'giu'));
+    if (
+      !words ||
+      words.some(
+        (word) =>
+          !(SYMBOL_WORDS[word] ?? [word]).some((w) => wordSources.includes(w)),
+      )
+    )
+      violations.add('UNSOURCED_CURRENCY');
+  }
   const lower = own.toLowerCase();
   // An availability phrase the model typed itself is a claim without a fact.
   if (statesAvailability(lower, context.locale)) {

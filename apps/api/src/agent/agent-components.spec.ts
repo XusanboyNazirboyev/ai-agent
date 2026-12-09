@@ -394,7 +394,7 @@ describe('facts and guardrail', () => {
     const passageCheck = (
       draft: string,
       passageText: string,
-      opts: { regulated?: boolean; tool?: string } = {},
+      opts: { regulated?: boolean; tool?: string; customer?: string } = {},
     ): readonly string[] => {
       const facts = new FactStore();
       facts.add(
@@ -410,7 +410,7 @@ describe('facts and guardrail', () => {
       return checkDraft(draft, {
         facts,
         locale: UZ_LATN,
-        customerTexts: [],
+        customerTexts: opts.customer ? [opts.customer] : [],
         timeZone: 'Asia/Tashkent',
         now,
         evidence: {
@@ -461,6 +461,32 @@ describe('facts and guardrail', () => {
       expect(passageCheck('Narxi 30 so`m.', base)).toContain(
         'UNSOURCED_CURRENCY',
       );
+    });
+    describe('currency words from a payment passage (live sim tour-17)', () => {
+      const payment =
+        'To‘lov ofisda naqd so‘mda yoki Uzcard va Humo kartalari orqali qabul qilinadi. Boshqa valyutada to‘lov qabul qilinmaydi.';
+      const asked = 'Qanday to‘lov usullari bor, dollarda to‘lasa bo‘ladimi?';
+      it.each([
+        'To‘lov ofisda naqd so‘mda yoki Uzcard va Humo kartalari orqali qabul qilinadi, dollarda to‘lov qabul qilinmaydi.',
+        'Naqd so‘mda yoki karta orqali to‘lanadi; AQSh dollari qabul qilinmaydi.',
+        'So‘mda to‘lanadi, dollar qabul qilinmaydi.',
+      ])('accepts "%s"', (draft) => {
+        expect(passageCheck(draft, payment, { customer: asked })).not.toContain(
+          'UNSOURCED_CURRENCY',
+        );
+      });
+      it('still blocks a currency word no source names, and amounts', () => {
+        expect(passageCheck('Dollarda to‘lasa bo‘ladi.', payment)).toContain(
+          'UNSOURCED_CURRENCY',
+        );
+        expect(
+          passageCheck('Narxi 500 so‘m.', payment, { customer: asked }),
+        ).toContain('UNSOURCED_NUMBER');
+        // A passage that carries an amount never sources a currency word.
+        expect(
+          passageCheck('So‘mda to‘lanadi.', 'Narx 500 000 so‘m.'),
+        ).toContain('UNSOURCED_CURRENCY');
+      });
     });
     it('accepts a forbidden-claim stem only when a plain passage states it', () => {
       const trial = 'Dasturni 7 kun bepul sinab ko`rish mumkin.';

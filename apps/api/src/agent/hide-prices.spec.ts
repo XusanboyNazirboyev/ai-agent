@@ -458,3 +458,25 @@ describe('noResults: collect_request (ADR 109)', () => {
     expect(result.reply).toContain(en.templates.noResults);
   });
 });
+
+// ADR 109 review: collection starts only when a search finds nothing; a
+// destination that matches the catalog still searches and shows the item.
+describe('travel@1 searches before collecting (ADR 109)', () => {
+  it.each([
+    ['destination only', { destination: 'Antalya' }],
+    ['destination and month', { destination: 'Antalya', travelMonth: 'july' }],
+  ])('%s: the matching item is shown', async (_name, given) => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(given, 'search', 'uz', 'Latn', TRAVEL_PACK),
+        { kind: 'tools', text: '{{F1}} bor.' },
+      ]),
+      text: 'Antalyaga',
+      pack: TRAVEL_PACK,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'uz-Latn', contact: noPhone },
+    });
+    expect(result.reply).toContain('Antalya 7 nights');
+    expect(result.outcome).not.toBe('NO_RESULTS');
+  });
+});
