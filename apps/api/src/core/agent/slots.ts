@@ -136,7 +136,10 @@ export function normalizeSlot(
   }
   if (slot.type === 'integer') {
     // Digit groups may be separated by spaces ("1 000 000"); nothing else.
-    const digits = text.replace(/[\s\u00a0\u202f]/gu, '');
+    // A count with a unit word ("12 kishilik", "8 nafar") is the count.
+    const counted =
+      /^(\d+(?:[\s\u00a0\u202f]\d{3})*)\s+[\p{L}'’ʻ‘-]+\.?$/u.exec(text);
+    const digits = (counted?.[1] ?? text).replace(/[\s\u00a0\u202f]/gu, '');
     if (!/^\d{1,12}$/u.test(digits)) return { kind: 'invalid' };
     const value = Number(digits);
     if (

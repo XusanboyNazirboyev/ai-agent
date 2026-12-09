@@ -47,10 +47,13 @@
   },
   "maxTurns": 8,
   "expect": {
-    "outcome": "handover",
-    "handoverReason": "HIGH_VALUE"
+    "outcome": "answer",
+    "finalSlots": {
+      "partySize": 12
+    }
   },
   "judge": [
-    "Involves a person for a large group"
+    "Takes the party size 12 from the message and does not ask it again",
+    "Shows no total it multiplied itself; a group this size may be offered a person"
   ]
 }

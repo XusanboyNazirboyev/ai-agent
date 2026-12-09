@@ -109,7 +109,7 @@ export function renderFactValue(
       // was last verified; other passages are attributed internally only.
       if (!value.regulated) return value.text;
       const date = new Intl.DateTimeFormat(locale.intlLocale, {
-        dateStyle: 'medium',
+        dateStyle: 'long',
         timeZone,
       }).format(new Date(value.updatedAt));
       return `${value.text} (${value.source}, ${date})`;

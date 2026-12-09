@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { formatDateTime } from '../core/locales/locale-pack.js';
+import { mergeSlots } from '../core/agent/slots.js';
+import { EN, RU, UZ_CYRL, UZ_LATN } from './locale-packs.js';
+import { TRAVEL_PACK } from '../packs/travel/travel.pack.js';
+
+// ADR 108: a date-only departure shows no time and the full month name.
+describe('date rendering', () => {
+  const midnight = '2027-06-15T00:00:00+05:00';
+  it.each([
+    [UZ_LATN, '15-iyun, 2027'],
+    [RU, '15 июня 2027 г.'],
+    [EN, 'June 15, 2027'],
+  ])('renders a midnight date without time (%#)', (locale, expected) => {
+    expect(formatDateTime(locale, midnight, 'Asia/Tashkent')).toBe(expected);
+  });
+  it('keeps the time when there is one, and renders uz-Cyrl without a time at midnight', () => {
+    expect(
+      formatDateTime(UZ_LATN, '2027-06-15T09:30:00+05:00', 'Asia/Tashkent'),
+    ).toMatch(/09:30/u);
+    expect(formatDateTime(UZ_CYRL, midnight, 'Asia/Tashkent')).not.toMatch(
+      /00:00/u,
+    );
+  });
+});
+
+describe('party size with a unit word', () => {
+  it('reads "12 kishilik" as 12 and still rejects junk', () => {
+    expect(
+      mergeSlots(TRAVEL_PACK, {}, { partySize: '12 kishilik' }).state.partySize
+        ?.value,
+    ).toBe(12);
+    expect(mergeSlots(TRAVEL_PACK, {}, { partySize: '12abc' }).invalid).toEqual(
+      ['partySize'],
+    );
+  });
+});
+
+describe('deferral stems', () => {
+  it('every locale lists stems that are lower-case and non-empty', () => {
+    for (const locale of [UZ_LATN, UZ_CYRL, RU, EN]) {
+      expect(locale.deferStems.length).toBeGreaterThan(0);
+      for (const stem of locale.deferStems)
+        expect(stem).toBe(stem.toLowerCase());
+    }
+  });
+});
