@@ -41,12 +41,14 @@ export function parseKnowledgeAction(
   return UUID.test(id) ? { kind: KIND[letter], id } : undefined;
 }
 
-/** `/help` or `/pending`, optionally addressed (`/pending@bot`); nothing else. */
+/** `/help`, `/pending` or `/cancel`, optionally addressed (`/pending@bot`); nothing else. */
 export function parseKnowledgeCommand(
   text: string,
-): 'help' | 'pending' | undefined {
-  const match = /^\/(help|pending)(?:@[A-Za-z0-9_]{1,64})?$/iu.exec(
+): 'help' | 'pending' | 'cancel' | undefined {
+  const match = /^\/(help|pending|cancel)(?:@[A-Za-z0-9_]{1,64})?$/iu.exec(
     text.trim(),
   );
-  return match ? (match[1]!.toLowerCase() as 'help' | 'pending') : undefined;
+  return match
+    ? (match[1]!.toLowerCase() as 'help' | 'pending' | 'cancel')
+    : undefined;
 }

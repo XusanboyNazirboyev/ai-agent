@@ -14,6 +14,7 @@ import {
   SuggestionDecisions,
   type DecisionResult,
 } from '../../webinbox/suggestion-decisions.service.js';
+import { KnowledgeEditState, type EditState } from './knowledge-edit-state.js';
 import {
   encodeKnowledgeAction,
   isKnowledgeCallback,
@@ -27,8 +28,6 @@ import type {
 } from './telegram-normalizer.js';
 
 export const PAGE_SIZE = 5;
-export const EDIT_TTL_MS = 10 * 60 * 1000;
-const MAX_STATE = 500;
 
 type Msg =
   | 'help'
@@ -40,6 +39,8 @@ type Msg =
   | 'gone'
   | 'failed'
   | 'editAsk'
+  | 'empty_answer'
+  | 'cancelled'
   | 'edited'
   | 'tooLong'
   | 'duplicate'
@@ -66,6 +67,8 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     gone: 'Already handled or not found.',
     failed: 'Could not complete this now. Try again later.',
     editAsk: 'Reply with the new answer for:',
+    empty_answer: 'The answer is empty. Send the answer text, or /cancel.',
+    cancelled: 'Cancelled.',
     edited: 'Answer saved. Approve it?',
     tooLong:
       'Too long: the answer is at most 600 characters. Send a shorter one.',
@@ -92,6 +95,8 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     gone: 'Уже обработано или не найдено.',
     failed: 'Сейчас не получилось. Попробуйте позже.',
     editAsk: 'Ответьте новым ответом на вопрос:',
+    empty_answer: 'Ответ пустой. Пришлите текст ответа или /cancel.',
+    cancelled: 'Отменено.',
     edited: 'Ответ сохранён. Одобрить?',
     tooLong: 'Слишком длинно: ответ не больше 600 символов. Пришлите короче.',
     duplicate: 'Предложение с таким вопросом уже есть.',
@@ -117,6 +122,8 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     gone: 'Allaqachon ko‘rib chiqilgan yoki topilmadi.',
     failed: 'Hozir bajarib bo‘lmadi. Keyinroq urinib ko‘ring.',
     editAsk: 'Quyidagi savol uchun yangi javobni yozing:',
+    empty_answer: 'Javob bo‘sh. Javob matnini yuboring yoki /cancel.',
+    cancelled: 'Bekor qilindi.',
     edited: 'Javob saqlandi. Tasdiqlaysizmi?',
     tooLong: 'Juda uzun: javob 600 belgidan oshmasin. Qisqaroq yuboring.',
     duplicate: 'Bu savolga ega taklif allaqachon bor.',
@@ -133,12 +140,6 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     source: 'Manba',
   },
 };
-
-interface EditState {
-  readonly suggestionId: string;
-  readonly operatorId: string;
-  readonly expiresAt: number;
-}
 
 type Update = NormalizedTelegramText | NormalizedTelegramCallback;
 type Reply = (
@@ -157,39 +158,43 @@ type Reply = (
 @Injectable()
 export class TelegramKnowledgeRouter {
   private readonly logger = new Logger(TelegramKnowledgeRouter.name);
-  // shortcut: in-process state; a second API instance would not see it, so an
-  // edit reply must reach the instance that asked (single instance today).
-  private readonly edits = new Map<string, EditState>();
-  private readonly seen = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly decisions: SuggestionDecisions,
     private readonly bot: TelegramBotApi,
+    private readonly edits: KnowledgeEditState,
   ) {}
 
   /** True when the update was claimed (and answered); false leaves it to intake. */
   async handle(
     channel: { tenantId: string; channelAccountId: string },
     update: Update,
-    now: number = Date.now(),
   ): Promise<boolean> {
-    const stateKey = `${channel.tenantId}:${update.userId}`;
     const command =
       update.kind === 'text' ? parseKnowledgeCommand(update.text) : undefined;
     const callback =
       update.kind === 'callback' && isKnowledgeCallback(update.data);
-    const editing =
-      update.kind === 'text' &&
-      !command &&
-      this.liveEdit(stateKey, now) !== undefined;
-    // The text that answered an Edit prompt, delivered again: not customer text.
-    const redelivered =
-      update.kind === 'text' &&
-      this.seenAlready(`${stateKey}:${update.messageId}`, now);
-    if (redelivered) return true;
-    if (!command && !callback && !editing) return false;
     if (update.chatId !== update.userId) return false;
+    let state: EditState | undefined;
+    if (update.kind === 'text') {
+      const peeked = await this.edits.peek(
+        channel.tenantId,
+        update.userId,
+        update.messageId,
+      );
+      // The text that answered an Edit prompt, delivered again: not customer text.
+      if (peeked.seen) return true;
+      state = peeked.state;
+      // Any slash command ends an edit; /cancel is ours only while one is live.
+      if (state && update.text.startsWith('/')) {
+        await this.edits.clear(channel.tenantId, update.userId);
+        if (command !== 'cancel') state = undefined;
+      }
+      if (command === 'cancel' && !state) return false;
+    }
+    const editing = state !== undefined && !command;
+    if (!command && !callback && !editing) return false;
 
     const lang = linkLanguage(update.languageCode);
     const t = TEXT[lang];
@@ -222,7 +227,7 @@ export class TelegramKnowledgeRouter {
         !operator.isActive ||
         (operator.role !== 'OWNER' && operator.role !== 'ADMIN')
       ) {
-        this.edits.delete(stateKey);
+        await this.edits.clear(channel.tenantId, update.userId);
         await answer(t.refused);
         return true;
       }
@@ -239,14 +244,14 @@ export class TelegramKnowledgeRouter {
             t,
             reply,
             answer,
-            stateKey,
-            now,
           );
         return true;
       }
       if (command === 'help') await reply(t.help);
+      else if (command === 'cancel') await reply(t.cancelled);
       else if (command === 'pending') await this.page(by.tenantId, 0, t, reply);
-      else await this.consumeEdit(by, update, stateKey, t, reply, now);
+      else if (update.kind === 'text' && state)
+        await this.consumeEdit(by, update, state, t, reply);
     } catch (error) {
       // Code only: never answer text, ids or provider messages in logs.
       this.logger.warn(
@@ -261,20 +266,6 @@ export class TelegramKnowledgeRouter {
     return true;
   }
 
-  private liveEdit(key: string, now: number): EditState | undefined {
-    const state = this.edits.get(key);
-    if (state && state.expiresAt <= now) this.edits.delete(key);
-    return this.edits.get(key);
-  }
-
-  private setEdit(key: string, state: EditState, now: number): void {
-    for (const [k, v] of this.edits)
-      if (v.expiresAt <= now) this.edits.delete(k);
-    if (this.edits.size >= MAX_STATE)
-      this.edits.delete(this.edits.keys().next().value!);
-    this.edits.set(key, state);
-  }
-
   private async action(
     by: { tenantId: string; operatorId: string },
     channelAccountId: string,
@@ -283,8 +274,6 @@ export class TelegramKnowledgeRouter {
     t: Record<Msg, string>,
     reply: Reply,
     answer: (text: string) => Promise<void>,
-    stateKey: string,
-    now: number,
   ): Promise<void> {
     if (action.kind === 'page') {
       await answer(`${t.page} ${action.page + 1}`);
@@ -321,15 +310,11 @@ export class TelegramKnowledgeRouter {
       select: { id: true, question: true },
     });
     if (!row) return answer(t.gone);
-    this.setEdit(
-      stateKey,
-      {
-        suggestionId: row.id,
-        operatorId: by.operatorId,
-        expiresAt: now + EDIT_TTL_MS,
-      },
-      now,
-    );
+    await this.edits.set(by.tenantId, update.userId, {
+      tenantId: by.tenantId,
+      operatorId: by.operatorId,
+      suggestionId: row.id,
+    });
     await answer(t.edit);
     await reply(`${t.editAsk}\n${row.question}`, { forceReply: true });
   }
@@ -337,20 +322,22 @@ export class TelegramKnowledgeRouter {
   private async consumeEdit(
     by: { tenantId: string; operatorId: string },
     update: NormalizedTelegramText,
-    stateKey: string,
+    state: EditState,
     t: Record<Msg, string>,
     reply: Reply,
-    now: number,
   ): Promise<void> {
-    const state = this.liveEdit(stateKey, now);
-    if (!state || state.operatorId !== by.operatorId) return;
+    // The state names the person who asked; the sender must still be them.
+    if (state.operatorId !== by.operatorId) return;
     const text = update.text.replace(/\s+/gu, ' ').trim();
+    if (text.length === 0) {
+      await reply(t.empty_answer);
+      return;
+    }
     if (text.length > FAQ_ANSWER_MAX) {
       await reply(t.tooLong);
       return;
     }
-    this.edits.delete(stateKey);
-    this.seen.set(`${stateKey}:${update.messageId}`, now + EDIT_TTL_MS);
+    await this.edits.consume(by.tenantId, update.userId, update.messageId);
     const result = await this.decisions.edit(by, state.suggestionId, {
       answer: text,
     });
@@ -363,11 +350,6 @@ export class TelegramKnowledgeRouter {
       where: { tenantId: by.tenantId, id: state.suggestionId },
     });
     if (row) await reply(...this.cardArgs(row, t));
-  }
-
-  private seenAlready(key: string, now: number): boolean {
-    for (const [k, v] of this.seen) if (v <= now) this.seen.delete(k);
-    return this.seen.has(key);
   }
 
   private cardArgs(

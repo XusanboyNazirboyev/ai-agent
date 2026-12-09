@@ -20,6 +20,7 @@ import { TelegramSender } from './telegram-sender.js';
 import { KnowledgeModule } from '../../knowledge/knowledge.module.js';
 import { FaqWriter } from '../../webinbox/faq-writer.service.js';
 import { SuggestionDecisions } from '../../webinbox/suggestion-decisions.service.js';
+import { KnowledgeEditState } from './knowledge-edit-state.js';
 import { TelegramKnowledgeRouter } from './knowledge-router.js';
 import { TelegramWebhookController } from './telegram-webhook.controller.js';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
@@ -53,6 +54,7 @@ import { TelegramBusinessService } from './telegram-business.service.js';
     TelegramBusinessService,
     FaqWriter,
     SuggestionDecisions,
+    KnowledgeEditState,
     TelegramKnowledgeRouter,
   ],
   exports: [TelegramBusinessService],

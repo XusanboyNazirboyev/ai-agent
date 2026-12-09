@@ -44,6 +44,7 @@ describe('knowledge callback codec (ADR 111)', () => {
   it('parses /help and /pending, also addressed to the bot, and nothing else', () => {
     expect(parseKnowledgeCommand('/pending')).toBe('pending');
     expect(parseKnowledgeCommand(' /Help@my_bot ')).toBe('help');
+    expect(parseKnowledgeCommand('/cancel')).toBe('cancel');
     expect(parseKnowledgeCommand('/pending now')).toBeUndefined();
     expect(parseKnowledgeCommand('/start')).toBeUndefined();
     expect(parseKnowledgeCommand('pending')).toBeUndefined();

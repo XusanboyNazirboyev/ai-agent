@@ -17,6 +17,7 @@ import { PrismaChannelSecretStore } from '../../secrets/channel-secret-store.js'
 import { createKeyring, SecretCipher } from '../../secrets/secret-cipher.js';
 import { FaqWriter } from '../../webinbox/faq-writer.service.js';
 import { SuggestionDecisions } from '../../webinbox/suggestion-decisions.service.js';
+import { KnowledgeEditState, type EditRedis } from './knowledge-edit-state.js';
 import { TelegramKnowledgeRouter } from './knowledge-router.js';
 import { TelegramCredentials } from './telegram-credentials.js';
 import { TelegramWebhookController } from './telegram-webhook.controller.js';
@@ -51,7 +52,21 @@ interface Sent {
   forceReply?: boolean;
 }
 
-async function rig() {
+/** In-memory stand-in for the app's Redis; `expireAll` plays the 10 minutes. */
+class FakeRedis implements EditRedis {
+  readonly data = new Map<string, string>();
+  get = (key: string) => Promise.resolve(this.data.get(key) ?? null);
+  mget = (...keys: string[]) =>
+    Promise.resolve(keys.map((key) => this.data.get(key) ?? null));
+  set = (key: string, value: string) => {
+    this.data.set(key, value);
+    return Promise.resolve('OK');
+  };
+  del = (key: string) => Promise.resolve(this.data.delete(key));
+  quit = () => Promise.resolve('OK');
+}
+
+async function rig(options: { failSave?: boolean } = {}) {
   const suffix = randomUUID();
   const mkTenant = (name: string): Promise<{ id: string }> =>
     db.tenant.create({
@@ -134,13 +149,20 @@ async function rig() {
     editReplyMarkup: vi.fn(() => Promise.resolve()),
   };
   const knowledge = new KnowledgeService(prisma);
+  const redis = new FakeRedis();
+  class TestEditState extends KnowledgeEditState {
+    protected override connect(): EditRedis {
+      return redis;
+    }
+  }
+  const writer = options.failSave
+    ? ({ save: () => Promise.reject(new Error('embedding down')) } as never)
+    : new FaqWriter(prisma, knowledge, new HashingEmbeddingProvider());
   const router = new TelegramKnowledgeRouter(
     prisma,
-    new SuggestionDecisions(
-      prisma,
-      new FaqWriter(prisma, knowledge, new HashingEmbeddingProvider()),
-    ),
+    new SuggestionDecisions(prisma, writer),
     bot as never,
+    new TestEditState({ get: () => 'redis://fake' } as never),
   );
   const config = { get: () => undefined } as never;
   const controller = new TelegramWebhookController(
@@ -219,6 +241,7 @@ async function rig() {
     suggest,
     status,
     buttonData,
+    redis,
     messages: () => db.message.count({ where: { tenantId: tenant.id } }),
   };
 }
@@ -393,5 +416,87 @@ describe('Telegram knowledge review (ADR 111)', () => {
     });
     await r.press(r.people.admin, data);
     expect(await r.status(row.id)).toBe('PENDING');
+  });
+
+  it('keeps the edit when the reply is empty, and an empty answer is never saved', async () => {
+    const r = await rig();
+    const row = await r.suggest(r.tenantId, 'Is there a trial?', 'Yes.');
+    await r.say(r.people.owner, '/pending');
+    await r.press(r.people.owner, r.buttonData(0, 'Edit'));
+    await r.say(r.people.owner, '   ');
+    expect(r.sent.at(-1)!.text).toContain('empty');
+    expect(
+      (await db.faqSuggestion.findUniqueOrThrow({ where: { id: row.id } }))
+        .answer,
+    ).toBe('Yes.');
+    await r.say(r.people.owner, 'Yes, one week.');
+    expect(
+      (await db.faqSuggestion.findUniqueOrThrow({ where: { id: row.id } }))
+        .answer,
+    ).toBe('Yes, one week.');
+    expect(await r.messages()).toBe(0);
+  });
+
+  it('lets /cancel and any other slash command end an edit; they are not swallowed', async () => {
+    const r = await rig();
+    const row = await r.suggest(r.tenantId, 'Is there a trial?', 'Yes.');
+    await r.say(r.people.owner, '/pending');
+    await r.press(r.people.owner, r.buttonData(0, 'Edit'));
+    await r.say(r.people.owner, '/cancel');
+    expect(r.sent.at(-1)!.text).toBe('Cancelled.');
+    await r.say(r.people.owner, 'now an ordinary question');
+    expect(await r.messages()).toBe(1);
+
+    await r.press(r.people.owner, r.buttonData(0, 'Edit'));
+    await r.say(r.people.owner, '/start');
+    expect(await r.messages()).toBe(2);
+    await r.say(r.people.owner, 'another ordinary question');
+    expect(await r.messages()).toBe(3);
+    expect(
+      (await db.faqSuggestion.findUniqueOrThrow({ where: { id: row.id } }))
+        .answer,
+    ).toBe('Yes.');
+    // /cancel with no edit in progress is ordinary customer text.
+    await r.say(r.people.owner, '/cancel');
+    expect(await r.messages()).toBe(4);
+  });
+
+  it('after the edit expires the text is customer intake', async () => {
+    const r = await rig();
+    const row = await r.suggest(r.tenantId, 'Is there a trial?', 'Yes.');
+    await r.say(r.people.owner, '/pending');
+    await r.press(r.people.owner, r.buttonData(0, 'Edit'));
+    r.redis.data.clear(); // the 10-minute TTL ran out
+    await r.say(r.people.owner, 'late answer');
+    expect(await r.messages()).toBe(1);
+    expect(
+      (await db.faqSuggestion.findUniqueOrThrow({ where: { id: row.id } }))
+        .answer,
+    ).toBe('Yes.');
+  });
+
+  it("does not take another person's text as the answer", async () => {
+    const r = await rig();
+    const row = await r.suggest(r.tenantId, 'Is there a trial?', 'Yes.');
+    await r.say(r.people.owner, '/pending');
+    await r.press(r.people.owner, r.buttonData(0, 'Edit'));
+    await r.say(r.people.admin, 'I am just chatting');
+    await r.say(r.people.customer, 'me too');
+    expect(await r.messages()).toBe(2);
+    expect(
+      (await db.faqSuggestion.findUniqueOrThrow({ where: { id: row.id } }))
+        .answer,
+    ).toBe('Yes.');
+  });
+
+  it('rolls the claim back when publishing fails, and the row stays approvable', async () => {
+    const r = await rig({ failSave: true });
+    const row = await r.suggest(r.tenantId, 'Is there a trial?', 'Yes.');
+    await r.press(r.people.owner, `k1:a:${row.id}`);
+    expect(await r.status(row.id)).toBe('PENDING');
+    expect(r.answers.at(-1)).toContain('Could not complete');
+    expect(
+      await db.knowledgeDocument.count({ where: { tenantId: r.tenantId } }),
+    ).toBe(0);
   });
 });
