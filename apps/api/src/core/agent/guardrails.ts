@@ -263,6 +263,7 @@ export function checkDraft(
       .join('\n');
     const words = own.toLowerCase().match(new RegExp(CURRENCY.source, 'giu'));
     if (
+      statesAmount(own) ||
       !words ||
       words.some(
         (word) =>
