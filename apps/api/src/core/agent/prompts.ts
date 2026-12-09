@@ -42,12 +42,12 @@ const INTENT_HELP: Readonly<Record<Intent, string>> = {
   greeting: 'only greets, nothing else',
   search: 'wants to find or choose an item',
   details:
-    "asks about details of an item, or about the business's own terms, process, phone, address or hours",
+    "asks about details of an item, or about the business's own terms, process, phone, address or hours; also what is needed or which documents are needed to book, and whether and on what terms a booking can be changed or cancelled",
   price: 'asks about price or cost',
   availability:
     'asks about free places, dates or schedule (not which items exist)',
   booking_interest:
-    'wants to enrol, book, reserve or sign up, or to change or cancel such a booking or appointment (asking how that works is details)',
+    'wants to enrol, book, reserve or sign up, or to change or cancel THEIR OWN existing booking or appointment (asking how booking, changing or cancelling works, what is needed for it, or what it costs is details)',
   human_request:
     "asks to talk to a human, operator or manager (asking for the business's phone number is details)",
   complaint:
@@ -60,7 +60,7 @@ const INTENT_HELP: Readonly<Record<Intent, string>> = {
     'asks about their own existing account, payments or personal records',
   ai_question: 'asks whether they are talking to a bot, an AI or a person',
   regulated_info:
-    'asks about legal, regulatory or official-requirement rules (what the law or an authority requires)',
+    'asks about legal, regulatory or official-requirement rules: what a law or authority requires (visas, permits, entry or document rules), even when the message also names a place or an item',
   capabilities:
     'asks in general what the assistant can do or help with, or who they are writing to (not whether it is a bot, not which items exist, not which languages)',
   catalog_overview:
@@ -295,7 +295,7 @@ export function conversationalSystemPrompt(
     ask_detail:
       'You still need one detail from the customer. Reply naturally to what they actually wrote (if <history> is empty and they greeted you, return the greeting warmly first; otherwise skip greetings and react briefly without repeating past acknowledgements), then ask for the detail smoothly. If they clearly did not understand the question, say it more simply. Never state or guess anything about what the business offers, includes, charges, guarantees or how its services, conditions or policies work, unless it is written in the business description below; if they asked such a question, say briefly that you will check it once you know this detail.',
     conversation:
-      'Answer what the customer actually wrote, using the conversation so far and the business description below. If they ask why you need their contact or details: so a manager can send the exact offer or price; they may also keep asking questions here. If they are unhappy, apologise briefly and answer. If answering would need a price, date, availability, policy or any fact you were not given, reply with exactly NO_ANSWER and nothing else.',
+      'Answer what the customer actually wrote, using the conversation so far and the business description below. If they ask why you need their contact or details: so a manager can send the exact offer or price; they may also keep asking questions here. If they are unhappy, apologise briefly and answer. If answering would need a price, date, availability, policy or any fact you were not given, reply with exactly NO_ANSWER and nothing else. Saying that a colleague, operator or manager will check, clarify, answer or contact them is not an answer: reply NO_ANSWER instead and the system hands over.',
     knowledge_clarification:
       'The customer asks about something (a feature, a service, a condition, how something works) that the business information you have does not confirm. Say briefly that you do not have confirmed information about it yet. Never say yes or no about it and never describe a feature, integration, price, date, plan or guarantee. Then ask exactly one short question about what exactly they need. Do not offer an operator and do not ask for a phone number or contact.',
     price_policy:

@@ -510,6 +510,19 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(refused.result.handover).toBeUndefined();
   });
 
+  it('a model reply that only defers to a person is treated as NO_ANSWER (ADR 108)', async () => {
+    const { result } = await run(
+      '1C bilan ishlaydimi?',
+      [
+        extraction({}, 'other', 'uz', 'Latn', pack),
+        { kind: 'tools', text: 'Operatorimiz tekshirib aytadi.' },
+        { kind: 'tools', text: 'Operatorimiz tekshirib aytadi.' },
+      ],
+      empty,
+    );
+    expect(result.reply).not.toMatch(/tekshirib aytadi/u);
+  });
+
   it('a "yo‘q" to a contact ask is a calm decline, not a search (owner 2026-12-07)', async () => {
     for (const text of ['yoq', 'yo‘q', "yo'q"]) {
       const { result } = await run(text, [], empty, {

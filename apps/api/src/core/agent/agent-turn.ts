@@ -1401,6 +1401,18 @@ async function runAgentTurnLegacyAlphabet(
       if (reply.stopReason !== 'end' || !reply.text.trim()) return undefined;
       // The model's way to decline a question it cannot answer without facts.
       if (/\bNO_ANSWER\b/u.test(reply.text)) return undefined;
+      // ADR 108: "a colleague will check" is no answer; the system hands over.
+      const normalized = normalizeForMatching(reply.text);
+      if (
+        locales
+          .all()
+          .some((l) =>
+            l.deferStems.some((stem) =>
+              normalized.includes(normalizeForMatching(stem)),
+            ),
+          )
+      )
+        return undefined;
       const text = guard(reply.text).rendered?.trim();
       const last = [...input.history].reverse().find((h) => h.role === 'agent');
       if (!text || (last && last.text.trim() === text)) return undefined;

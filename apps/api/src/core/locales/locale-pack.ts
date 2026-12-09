@@ -219,6 +219,11 @@ export interface LocaleTemplates {
 
 export interface LocalePack {
   readonly contactPurposeQuestions: readonly string[];
+  /**
+   * ADR 108: lower-case stems of a reply that only defers to a person ("a
+   * colleague will check"); such a model reply is treated as NO_ANSWER.
+   */
+  readonly deferStems: readonly string[];
   readonly id: LocaleId;
   readonly language: LanguageCode;
   readonly script: ScriptCode;
@@ -365,16 +370,28 @@ export function formatMoney(locale: LocalePack, money: Money): string {
   );
 }
 
+/**
+ * A date with the full month name (ADR 108: "15-iyun, 2027", not "15-iyn");
+ * the time is added only when it is not midnight in the business time zone,
+ * because a date-only departure is stored as 00:00.
+ */
 export function formatDateTime(
   locale: LocalePack,
   isoDateTime: string,
   timeZone: string,
 ): string {
-  return new Intl.DateTimeFormat(locale.intlLocale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+  const instant = new Date(isoDateTime);
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
     timeZone,
-  }).format(new Date(isoDateTime));
+  }).format(instant);
+  return new Intl.DateTimeFormat(locale.intlLocale, {
+    dateStyle: 'long',
+    ...(clock === '00:00' ? {} : { timeStyle: 'short' as const }),
+    timeZone,
+  }).format(instant);
 }
 
 export function formatInteger(locale: LocalePack, value: number): string {

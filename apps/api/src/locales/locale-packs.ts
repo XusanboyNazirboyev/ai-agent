@@ -34,6 +34,14 @@ const forbiddenUzCyrl = [
 
 export const UZ_LATN: LocalePack = {
   id: 'uz-Latn',
+  deferStems: [
+    'tekshirib aytadi',
+    'tekshirib beradi',
+    'aniqlashtirib beradi',
+    'aniqlashtirib aytadi',
+    'tekshirib ko‘radi',
+    'javob beradi',
+  ],
   contactPurposeQuestions: [
     'nega',
     'nimaga',
@@ -367,6 +375,14 @@ export const UZ_LATN: LocalePack = {
 
 export const UZ_CYRL: LocalePack = {
   id: 'uz-Cyrl',
+  deferStems: [
+    'текшириб айтади',
+    'текшириб беради',
+    'аниқлаштириб беради',
+    'аниқлаштириб айтади',
+    'текшириб кўради',
+    'жавоб беради',
+  ],
   contactPurposeQuestions: [
     'нега',
     'нимага',
@@ -659,6 +675,7 @@ export const UZ_CYRL: LocalePack = {
 
 export const RU: LocalePack = {
   id: 'ru',
+  deferStems: ['уточнит', 'проверит', 'ответит', 'узнает и сообщит'],
   contactPurposeQuestions: [
     'зачем',
     'почему',
@@ -948,6 +965,13 @@ export const RU: LocalePack = {
 
 export const EN: LocalePack = {
   id: 'en',
+  deferStems: [
+    'will check',
+    'will confirm',
+    'will clarify',
+    'will get back',
+    'will find out',
+  ],
   contactPurposeQuestions: [
     'why',
     'what for',
