@@ -172,6 +172,8 @@ export interface AgentTurnInput {
   readonly contact?: {
     readonly hasPhone: boolean;
     readonly phoneRequested: boolean;
+    /** ADR 108: contact asks already sent in this conversation (stored messages). */
+    readonly asksSoFar?: number;
     /** This message is itself a phone number or @username. */
     readonly givenNow?: boolean;
   };
@@ -608,7 +610,28 @@ async function runAgentTurnLegacyAlphabet(
   // ask, hand-over) a knowledge turn owes while the customer's question is
   // answered first. Any exit that is not a worded answer sends the step alone.
   let pendingStep: AgentTurnResult | undefined;
+  // ADR 108: set after the third unanswered contact ask: the reply to the
+  // customer's message is sent, then this line, and the chat goes to a person.
+  let contactClosing: string | undefined;
   const finish = (
+    reply: string,
+    outcome: TurnOutcome,
+    extra: Partial<AgentTurnResult> = {},
+  ): AgentTurnResult => {
+    const result = finishStep(reply, outcome, extra);
+    return contactClosing !== undefined &&
+      result.outcome !== 'HANDOVER' &&
+      result.outcome !== 'NO_REPLY' &&
+      result.reply.trim() !== ''
+      ? {
+          ...result,
+          reply: `${result.reply}\n\n${contactClosing}`,
+          outcome: 'HANDOVER',
+          handover: 'NO_DATA',
+        }
+      : result;
+  };
+  const finishStep = (
     reply: string,
     outcome: TurnOutcome,
     extra: Partial<AgentTurnResult> = {},
@@ -684,13 +707,20 @@ async function runAgentTurnLegacyAlphabet(
   // a bare decline gets no ask; the 2nd and 3rd offer an easier channel.
   // shortcut: asks are counted over the loaded history window, not all time.
   const MAX_CONTACT_ASKS = 3;
+  // The caller counts the stored outbound asks of the whole conversation; the
+  // history window is only the fallback (test chats, old rows).
   const contactAsksSoFar = (): number =>
-    input.history.filter(
-      (entry) => entry.role === 'agent' && asksForContact(entry.text),
-    ).length;
+    Math.max(
+      input.contact?.asksSoFar ?? 0,
+      input.history.filter(
+        (entry) => entry.role === 'agent' && asksForContact(entry.text),
+      ).length,
+    );
   const contactAskFor = (reply: string): string | undefined => {
     const contact = input.contact;
     if (!contact || contact.hasPhone || contact.givenNow) return undefined;
+    // "Decline" here means this message only (a decline earlier in the chat
+    // does not stop the capped asks of ADR 108).
     if (customerDeclinedPhone(input.customerText, [], locales.all()))
       return undefined;
     const asked = contactAsksSoFar();
@@ -895,15 +925,26 @@ async function runAgentTurnLegacyAlphabet(
     input.contact?.givenNow !== true &&
     lastAgentText !== undefined &&
     asksForContact(lastAgentText);
-  // ADR 108: the third contact ask went unanswered: no more asks, a person
-  // continues here (a calm line that promises no reply).
+  // ADR 108: the third contact ask went unanswered: no more asks. A bare
+  // decline gets the closing line at once; a real question is answered first
+  // and the closing line follows it in the same reply (see `finish`). The line
+  // is the pack's owner-approved handover message or a "saved for the team"
+  // template; it promises no reply.
   if (
     contactJustAsked &&
     input.contact &&
     !input.contact.hasPhone &&
     contactAsksSoFar() >= MAX_CONTACT_ASKS
-  )
-    return handover('NO_DATA', {}, locale().templates.contactNotGiven);
+  ) {
+    const closing =
+      pack.handoverMessage?.[localeId] ?? locale().templates.contactNotGiven;
+    if (
+      customerDeclinedPhone(input.customerText, [], locales.all()) ||
+      confirmationOf(input.customerText, locales.all()) === 'DECLINE'
+    )
+      return handover('NO_DATA', {}, closing);
+    contactClosing = closing;
+  }
   // "Why do you need my number?" after a contact ask, also when the "fine,
   // ask here" reply to a decline came in between (owner screenshot 2026-12-07).
   if (
@@ -919,7 +960,7 @@ async function runAgentTurnLegacyAlphabet(
         ),
       )
   )
-    return build(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
+    return finish(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
   // Owner 2026-12-07 screenshot: "yo'q" to a contact ask was searched as a
   // request and ended in "nothing found". A bare no is a decline: calm reply.
   if (
@@ -1703,7 +1744,9 @@ async function runAgentTurnLegacyAlphabet(
         );
       // ADR 108: a required contact is asked again (at most three asks in all),
       // after the answer, instead of waiting forever.
-      const again = contactAskFor(answer);
+      // A question mark in the answer must not suppress the ask here, or a
+      // required contact would never reach the cap (ADR 108).
+      const again = contactAskFor(answer.replace(/[?？؟]/gu, '.'));
       return finish(again ? `${answer}\n\n${again}` : answer, 'ANSWERED', {
         ...(again ? { phoneRequested: true } : {}),
       });

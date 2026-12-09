@@ -116,8 +116,7 @@ export const UZ_LATN: LocalePack = {
       'Xabaringiz jamoamizga yuborilgan, javob biroz kechikmoqda. Kutganingiz uchun uzr so‘raymiz.',
     phoneRequest:
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
-    contactNotGiven:
-      'Tushunarli. Suhbatni hamkasbimiz shu yerda davom ettiradi.',
+    contactNotGiven: 'Tushunarli. Savolingiz jamoamiz uchun saqlandi.',
     contactPurpose:
       'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
     knowledgeClarification:
@@ -441,7 +440,7 @@ export const UZ_CYRL: LocalePack = {
       'Хабарингиз жамоамизга юборилган, жавоб бироз кечикмоқда. Кутганингиз учун узр сўраймиз.',
     phoneRequest:
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
-    contactNotGiven: 'Тушунарли. Суҳбатни ҳамкасбимиз шу ерда давом эттиради.',
+    contactNotGiven: 'Тушунарли. Саволингиз жамоамиз учун сақланди.',
     contactPurpose:
       'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
     knowledgeClarification:
@@ -728,7 +727,7 @@ export const RU: LocalePack = {
       'Ваше сообщение передано команде, ответ немного задерживается. Спасибо, что ждёте.',
     phoneRequest:
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
-    contactNotGiven: 'Понятно. Разговор здесь продолжит наш коллега.',
+    contactNotGiven: 'Понятно. Ваш вопрос сохранён для нашей команды.',
     contactPurpose:
       'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
     knowledgeClarification:
@@ -1018,7 +1017,7 @@ export const EN: LocalePack = {
     phoneRequest:
       'If you like, leave a phone number so our team can contact you.',
     contactNotGiven:
-      'Understood. A colleague will continue the conversation here.',
+      'Understood. Your question has been recorded for our team.',
     contactPurpose:
       'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
     knowledgeClarification:

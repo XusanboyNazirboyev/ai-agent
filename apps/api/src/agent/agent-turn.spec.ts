@@ -1042,7 +1042,91 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
       },
     });
     expect(handed.result.outcome).toBe('HANDOVER');
-    expect(handed.result.reply).toBe(UZ_LATN.templates.contactNotGiven);
+    expect(
+      handed.result.reply.endsWith(UZ_LATN.templates.contactNotGiven),
+    ).toBe(true);
+  });
+
+  const askHistory = (
+    ...asks: string[]
+  ): { role: 'customer' | 'agent'; text: string }[] =>
+    asks.flatMap((text) => [
+      { role: 'agent' as const, text },
+      { role: 'customer' as const, text: 'rahmat' },
+      { role: 'agent' as const, text: 'Marhamat.' },
+    ]);
+  const closing = (
+    text: string,
+    history: { role: 'customer' | 'agent'; text: string }[],
+    pack = PLAIN_EDUCATION_PACK,
+    extra: ScriptStep[] = [],
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: script(extraction({}, 'other'), ...extra),
+      text,
+      pack,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history,
+      },
+    });
+
+  it('the cap is durable: three stored asks stop a fourth with an empty history window (ADR 108)', async () => {
+    const { result } = await runTurn({
+      provider: script(...quoteScript('{{F1}} narxi {{F10}}.')),
+      text: 'Oflayn IELTS narxi qancha?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history: [],
+      },
+    });
+    expect(result.phoneRequested).toBeUndefined();
+    expect(result.reply).toContain('IELTS');
+  });
+
+  it('after the third ask a bare decline gets the closing line; a pack message wins (ADR 108)', async () => {
+    const lastAsk = askHistory(
+      UZ_LATN.templates.phoneRequest,
+      UZ_LATN.contactRetryVariants[0]!,
+    ).concat([{ role: 'agent', text: UZ_LATN.contactRetryVariants[1]! }]);
+    const bare = await closing('yo‘q bermayman', lastAsk);
+    expect(bare.result.outcome).toBe('HANDOVER');
+    expect(bare.result.reply).toBe(UZ_LATN.templates.contactNotGiven);
+    expect(UZ_LATN.templates.contactNotGiven).not.toMatch(/davom ettir/u);
+    const own = await closing('yo‘q bermayman', lastAsk, {
+      ...PLAIN_EDUCATION_PACK,
+      handoverMessage: { 'uz-Latn': 'Pack matni.' },
+    });
+    expect(own.result.reply).toBe('Pack matni.');
+  });
+
+  it('after the third ask a real question is answered first, then the closing line (ADR 108)', async () => {
+    const lastAsk = [
+      { role: 'agent' as const, text: UZ_LATN.contactRetryVariants[1]! },
+    ];
+    const { result } = await runTurn({
+      provider: script(...quoteScript('{{F1}} narxi {{F10}}.')),
+      text: 'Oflayn IELTS narxi qancha?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history: lastAsk,
+      },
+    });
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.reply).toContain('IELTS');
+    expect(result.reply.endsWith(UZ_LATN.templates.contactNotGiven)).toBe(true);
+  });
+
+  it('a language switch between asks still counts and varies the wording (ADR 108)', async () => {
+    const { result } = await valueTurn(askHistory(EN.templates.phoneRequest));
+    expect(
+      UZ_LATN.contactRetryVariants.some((v) => result.reply.includes(v)),
+    ).toBe(true);
   });
 
   it('a contact given after the second ask goes on as usual (ADR 108)', async () => {
