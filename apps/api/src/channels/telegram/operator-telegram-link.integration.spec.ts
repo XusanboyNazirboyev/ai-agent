@@ -233,10 +233,10 @@ describe('personal Telegram link (ADR 110)', () => {
     await r.send(r.accounts.a, thief, `/start ${made.code}`);
     expect((await operatorOf(r.owner)).telegramUserId).toBe(person);
     expect(r.sent.at(-1)!.text).toContain('expired');
+    // A used code is refused without an audit row (no flood).
     expect(await audits(r.tenantId)).toEqual([
       'team.telegram_link_created',
       'team.telegram_linked',
-      'team.telegram_link_refused',
     ]);
     const audit = JSON.stringify(
       await db.auditEvent.findMany({ where: { tenantId: r.tenantId } }),
@@ -348,5 +348,89 @@ describe('personal Telegram link (ADR 110)', () => {
     await asOwner.telegramUnlink(r.owner);
     expect((await operatorOf(r.owner)).telegramUserId).toBeNull();
     expect(await audits(r.tenantId)).toContain('team.telegram_unlinked');
+  });
+
+  it('answers "linked" again when Telegram redelivers the linking update, and audits an expired code once', async () => {
+    const r = await rig();
+    const made = (await r
+      .team(r.tenantId, r.owner, 'OWNER')
+      .telegramLink(r.owner)) as { code: string };
+    const person = telegramId();
+    await r.send(r.accounts.a, person, `/start ${made.code}`, 'en');
+    await r.send(r.accounts.a, person, `/start ${made.code}`, 'en');
+    expect(r.sent).toHaveLength(2);
+    expect(r.sent.every((m) => m.text.includes('linked'))).toBe(true);
+    expect(r.sent.some((m) => m.text.includes('expired'))).toBe(false);
+
+    const second = (await r
+      .team(r.tenantId, r.admin, 'ADMIN')
+      .telegramLink(r.admin)) as { code: string };
+    await db.operatorTelegramLink.updateMany({
+      where: { tenantId: r.tenantId, operatorId: r.admin },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+    for (let i = 0; i < 3; i++)
+      await r.send(r.accounts.a, telegramId(), `/start ${second.code}`);
+    const refused = (await audits(r.tenantId)).filter(
+      (a) => a === 'team.telegram_link_refused',
+    );
+    expect(refused).toHaveLength(1);
+  });
+
+  it('refuses a code whose operator was demoted or deactivated after creation', async () => {
+    const r = await rig();
+    const asOwner = r.team(r.tenantId, r.owner, 'OWNER');
+    const demoted = (await asOwner.telegramLink(r.admin)) as { code: string };
+    await db.operator.update({
+      where: { id: r.admin },
+      data: { role: 'VIEWER' },
+    });
+    await r.send(r.accounts.a, telegramId(), `/start ${demoted.code}`);
+    expect((await operatorOf(r.admin)).telegramUserId).toBeNull();
+    const off = (await asOwner.telegramLink(r.admin2)) as { code: string };
+    await db.operator.update({
+      where: { id: r.admin2 },
+      data: { isActive: false },
+    });
+    await r.send(r.accounts.a, telegramId(), `/start ${off.code}`);
+    expect((await operatorOf(r.admin2)).telegramUserId).toBeNull();
+    expect(r.sent.every((m) => m.text.includes('expired'))).toBe(true);
+  });
+
+  it('lets exactly one of two concurrent consumes of one code win', async () => {
+    const r = await rig();
+    const made = (await r
+      .team(r.tenantId, r.owner, 'OWNER')
+      .telegramLink(r.owner)) as { code: string };
+    const [one, two] = [telegramId(), telegramId()];
+    await Promise.all([
+      r.send(r.accounts.a, one, `/start ${made.code}`),
+      r.send(r.accounts.a, two, `/start ${made.code}`),
+    ]);
+    const linked = (await operatorOf(r.owner)).telegramUserId;
+    expect([one, two]).toContain(linked);
+    expect(
+      (await audits(r.tenantId)).filter((a) => a === 'team.telegram_linked'),
+    ).toHaveLength(1);
+  });
+
+  it('lets exactly one of two concurrent links of one Telegram id win', async () => {
+    const r = await rig();
+    const asOwner = r.team(r.tenantId, r.owner, 'OWNER');
+    const a = (await asOwner.telegramLink(r.admin)) as { code: string };
+    const b = (await asOwner.telegramLink(r.admin2)) as { code: string };
+    const person = telegramId();
+    await Promise.all([
+      r.send(r.accounts.a, person, `/start ${a.code}`),
+      r.send(r.accounts.a, person, `/start ${b.code}`),
+    ]);
+    const holders = [
+      (await operatorOf(r.admin)).telegramUserId,
+      (await operatorOf(r.admin2)).telegramUserId,
+    ].filter((id) => id === person);
+    expect(holders).toHaveLength(1);
+    expect(
+      r.sent.filter((m) => m.text.includes('already linked')),
+    ).toHaveLength(1);
   });
 });

@@ -206,26 +206,47 @@ export async function consumeTelegramLink(
     },
   });
   if (!link) return 'unmatched';
+  // The refusal is audited once per challenge: it is retired on the first
+  // refusal that writes it, so repeated attempts cannot flood the audit log.
   const refuse = async (
     reason: string,
     result: 'invalid' | 'taken',
+    retire = true,
   ): Promise<ConsumeResult> => {
-    await prisma.auditEvent.create({
-      data: {
-        tenantId,
-        actorType: 'SYSTEM',
-        action: 'team.telegram_link_refused',
-        entityType: 'operator',
-        entityId: link.operatorId,
-        safeInputSummary: { linkId: link.id, reason },
-      },
-    });
+    const first =
+      !retire ||
+      (
+        await prisma.operatorTelegramLink.updateMany({
+          where: { id: link.id, tenantId, revokedAt: null, usedAt: null },
+          data: { revokedAt: now },
+        })
+      ).count === 1;
+    if (first)
+      await prisma.auditEvent.create({
+        data: {
+          tenantId,
+          actorType: 'SYSTEM',
+          action: 'team.telegram_link_refused',
+          entityType: 'operator',
+          entityId: link.operatorId,
+          safeInputSummary: { linkId: link.id, reason },
+        },
+      });
     return result;
   };
-  if (link.usedAt || link.revokedAt) return refuse('used', 'invalid');
+  if (link.usedAt) {
+    // Telegram redelivered the update that already linked this person:
+    // answer "linked" again instead of "already used".
+    const same = await prisma.operator.findFirst({
+      where: { tenantId, id: link.operatorId, telegramUserId },
+      select: { id: true },
+    });
+    return same ? 'linked' : 'invalid';
+  }
+  if (link.revokedAt) return 'invalid';
   if (link.expiresAt <= now) return refuse('expired', 'invalid');
   if (link.channelAccountId && link.channelAccountId !== channelAccountId)
-    return refuse('other_bot', 'invalid');
+    return 'invalid';
   let outcome: 'linked' | 'taken' | 'operator' | 'raced';
   try {
     outcome = await prisma.$transaction(async (tx) => {
@@ -278,13 +299,13 @@ export async function consumeTelegramLink(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     )
-      return refuse('duplicate_id', 'taken');
+      return refuse('duplicate_id', 'taken', false);
     throw error;
   }
   if (outcome === 'linked') return 'linked';
-  if (outcome === 'taken') return refuse('duplicate_id', 'taken');
+  if (outcome === 'taken') return refuse('duplicate_id', 'taken', false);
   return refuse(
-    outcome === 'operator' ? 'operator_unavailable' : 'used',
+    outcome === 'operator' ? 'operator_unavailable' : 'raced',
     'invalid',
   );
 }

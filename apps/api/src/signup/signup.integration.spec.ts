@@ -302,6 +302,8 @@ describe('self-serve signup (ADR 080)', () => {
       where: { tenantId: tenant.id },
     });
     expect(owners.map((o) => o.role)).toEqual(['OWNER']);
+    // ADR 110: the Telegram id verified at signup is stored on the OWNER.
+    expect(owners[0]?.telegramUserId).toBe(String(user));
     const subs = await db.tenantSubscription.findMany({
       where: { tenantId: tenant.id },
     });
