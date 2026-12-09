@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { FaqCandidate } from '../core/knowledge/faq-extractor.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import { storeSuggestions } from './faq-suggestion-store.js';
@@ -12,7 +12,10 @@ const candidate = (overrides: Partial<FaqCandidate> = {}): FaqCandidate => ({
   ...overrides,
 });
 
-function prismaFor(decided: unknown = null, pending: unknown = null) {
+function prismaFor(
+  decided: unknown = null,
+  pending: unknown = null,
+): { prisma: PrismaService; findFirst: Mock; update: Mock; create: Mock } {
   const findFirst = vi
     .fn()
     .mockResolvedValueOnce(decided)
@@ -94,19 +97,13 @@ describe('storeSuggestions', () => {
       answer: null,
     });
 
-    await storeSuggestions(
-      db.prisma,
-      'tenant-a',
-      null,
-      'CONVERSATIONS',
-      [
-        candidate({
-          answer: 'We are located in Tashkent.',
-          hasHardFact: false,
-          evidence: 2,
-        }),
-      ],
-    );
+    await storeSuggestions(db.prisma, 'tenant-a', null, 'CONVERSATIONS', [
+      candidate({
+        answer: 'We are located in Tashkent.',
+        hasHardFact: false,
+        evidence: 2,
+      }),
+    ]);
 
     expect(db.update).toHaveBeenCalledWith({
       where: { id: 'pending-suggestion' },
@@ -136,4 +133,21 @@ describe('storeSuggestions', () => {
       expect(db.create).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('storeSuggestions: a hard-fact row stays blank', () => {
+  it('does not restore an answer from a later safe candidate', async () => {
+    const db = prismaFor(null, {
+      id: 'pending-hard',
+      answer: null,
+      hasHardFact: true,
+    });
+    await storeSuggestions(db.prisma, 'tenant-a', null, 'CONVERSATIONS', [
+      candidate({ answer: 'Narxi 500 dollar.', hasHardFact: false }),
+    ]);
+    expect(db.update).toHaveBeenCalledWith({
+      where: { id: 'pending-hard' },
+      data: { evidenceCount: { increment: 1 } },
+    });
+  });
 });

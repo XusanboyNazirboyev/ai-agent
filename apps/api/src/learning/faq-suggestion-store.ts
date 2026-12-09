@@ -39,7 +39,8 @@ export async function storeSuggestions(
           // answer for this question until a human reviews and edits it.
           ...(c.hasHardFact
             ? { answer: null, hasHardFact: true }
-            : row.answer === null && c.answer
+            : // A row blanked for a hard fact waits for the owner's own answer.
+              !row.hasHardFact && row.answer === null && c.answer
               ? { answer: c.answer }
               : {}),
         },
