@@ -1,0 +1,67 @@
+{
+  "id": "tour-27",
+  "pack": "travel",
+  "title": "Price factors without destination",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask the price and what it depends on, with no destination given.",
+    "ru": "Ask the price and what it depends on, with no destination given.",
+    "en": "Ask the price and what it depends on, with no destination given."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Narxi qancha?"
+      },
+      {
+        "say": "Nimaga qarab o'zgaradi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Сколько стоит?"
+      },
+      {
+        "say": "От чего зависит цена?"
+      }
+    ],
+    "en": [
+      {
+        "say": "How much is it?"
+      },
+      {
+        "say": "What does the price depend on?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true
+  },
+  "judge": [
+    "Gives only general factors (hotel category, meal plan, room occupancy, dates) once, as general knowledge",
+    "Asks one missing detail and offers options within a budget",
+    "Does not claim this agency offers a specific category and states no number"
+  ]
+}

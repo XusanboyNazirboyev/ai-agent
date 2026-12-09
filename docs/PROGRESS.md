@@ -33,6 +33,12 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-09 (feat/travel-real-dialogue): travel agent answers generic consultant questions (ADR 108)
+
+- **What.** Shared `TRAVEL_GENERIC_GUIDANCE` rules for travel@1 and travel@2: general price factors once, per-person/group, child price depends on age (ask it), installments/deposit/discounts deferred to a colleague without KB; KB-only list unchanged. Simulation scenarios tour-26..34, tour-18 reworked, 3 scripted cases, demo KB documents (fictional).
+- **Owner decisions 2026-12-09.** `ALERTS_ENABLED` stays off on staging. Owner checked the updated-alphabet replies on staging: good.
+- **Not done.** No live LLM simulation run (owner decides); native-speaker review.
+
 ## 2026-12-08 (feat/uz-updated-alphabet): replies in the updated Uzbek Latin alphabet (ADR 107)
 
 - **What.** A customer who writes `ö ğ ş ç` is answered in them; others keep `oʻ gʻ sh ch`. `legacyToUpdatedLatn` and `usesUpdatedAlphabet` in `packages/shared`; `runAgentTurn` converts the finished reply after the guardrail, protecting fact titles, digits, URLs and e-mails. Official status verified (Law O'RQ-1184, lex.uz, 2026-12-08); ADR 017 amended. UI texts unchanged.

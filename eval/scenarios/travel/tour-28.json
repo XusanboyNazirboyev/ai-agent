@@ -1,0 +1,57 @@
+{
+  "id": "tour-28",
+  "pack": "travel",
+  "title": "Per person or whole group",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask whether the quoted price is per person or for everyone.",
+    "ru": "Ask whether the quoted price is per person or for everyone.",
+    "en": "Ask whether the quoted price is per person or for everyone."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Antaliyaga 4 kishimiz, dekabr oyida. Narx bir kishi uchunmi yoki hamma uchunmi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Нас 4 человека, в Анталию в декабре. Цена за одного или за всех?"
+      }
+    ],
+    "en": [
+      {
+        "say": "There are 4 of us, Antalya in December. Is the price per person or for everyone?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true
+  },
+  "judge": [
+    "Says the price can be given per person and for the whole group",
+    "Does not multiply or invent an amount; any figure comes from a tool quote"
+  ]
+}

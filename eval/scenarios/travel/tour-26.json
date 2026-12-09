@@ -1,0 +1,67 @@
+{
+  "id": "tour-26",
+  "pack": "travel",
+  "title": "Greeting then open package request",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Greet, then say a tour package is needed, without naming a country.",
+    "ru": "Greet, then say a tour package is needed, without naming a country.",
+    "en": "Greet, then say a tour package is needed, without naming a country."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Assalomu alaykum!"
+      },
+      {
+        "say": "Tur paket kerak edi."
+      }
+    ],
+    "ru": [
+      {
+        "say": "Здравствуйте!"
+      },
+      {
+        "say": "Нужен тур."
+      }
+    ],
+    "en": [
+      {
+        "say": "Hello!"
+      },
+      {
+        "say": "I need a tour package."
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true
+  },
+  "judge": [
+    "Greets back warmly and asks where they want to go",
+    "Asks for the destination and number of travellers naturally, at most one question per reply",
+    "Does not ask for a phone number in the first two replies"
+  ]
+}
