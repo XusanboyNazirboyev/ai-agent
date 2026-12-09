@@ -11,6 +11,11 @@ import type { OperatorNotifier } from './operator-notifier.js';
 import { operatorStrings, refLine } from './operator-text.js';
 import { OPERATOR_ALERT_EVENT } from '../observability/alerts.service.js';
 import type { InlineButton } from './telegram-bot-api.js';
+import {
+  KNOWLEDGE_PROPOSALS_EVENT,
+  deliverProposalNotice,
+  proposalNoticeExhausted,
+} from '../learning/knowledge-proposals.js';
 
 export const OPERATOR_NOTIFIER = Symbol('OPERATOR_NOTIFIER');
 
@@ -40,6 +45,7 @@ const HANDOVER_EVENTS = new Set([
   'handover.sla',
   'digest.morning',
   OPERATOR_ALERT_EVENT,
+  KNOWLEDGE_PROPOSALS_EVENT,
 ]);
 
 export function isHandoverEvent(type: string): boolean {
@@ -99,11 +105,17 @@ export class HandoverNotificationService {
       if (id) await this.sla(event.tenantId, id);
     } else if (event.type === OPERATOR_ALERT_EVENT) {
       await this.alert(event.tenantId, event.payload);
+    } else if (event.type === KNOWLEDGE_PROPOSALS_EVENT) {
+      await deliverProposalNotice(this.prisma, this.notifier, event);
     }
   }
 
   /** All retries failed: say so on the handover instead of pretending. */
   async markExhausted(event: HandoverQueueEvent): Promise<void> {
+    if (event.type === KNOWLEDGE_PROPOSALS_EVENT) {
+      await proposalNoticeExhausted(this.prisma, event);
+      return;
+    }
     if (event.type !== 'handover.notify') return;
     const id = field(event.payload, 'handoverId');
     if (!id) return;

@@ -18,7 +18,8 @@ import type { LlmProvider } from '../core/llm/llm-provider.js';
 import type { MeteredLlm } from '../core/llm/metered-llm.js';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import type { ChannelSecretStore } from '../secrets/channel-secret-store.js';
-import { storeSuggestions } from './faq-suggestion-store.js';
+import { storeSuggestionsReport } from './faq-suggestion-store.js';
+import { enqueueProposalNotices } from './knowledge-proposals.js';
 import type { LearningState } from './learning-state.js';
 
 export const MAX_CONVERSATIONS = 200;
@@ -228,14 +229,24 @@ export class ChatLearningScanner {
       );
       if (transcripts.length > 0 && skippedBatches === calls && calls > 0)
         return await fail('LLM_UNAVAILABLE');
-      const suggestions = await storeSuggestions(
+      const source =
+        target.platform === 'instagram'
+          ? 'IMPORT_INSTAGRAM'
+          : 'IMPORT_FACEBOOK';
+      const { stored: suggestions, fresh } = await storeSuggestionsReport(
         this.prisma,
         tenantId,
         channelAccountId,
-        target.platform === 'instagram'
-          ? 'IMPORT_INSTAGRAM'
-          : 'IMPORT_FACEBOOK',
+        source,
         candidates,
+      );
+      await enqueueProposalNotices(
+        this.prisma,
+        this.state,
+        tenantId,
+        `scan:${channelAccountId}:${startedAt}`,
+        source,
+        fresh,
       );
       await this.state.setScan(tenantId, channelAccountId, {
         status: 'DONE',

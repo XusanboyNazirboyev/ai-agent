@@ -178,4 +178,23 @@ describe('suggestions panel (ADR 104)', () => {
       }),
     );
   });
+
+  it('shows the admin delivery switch to the owner only', async () => {
+    const calls: [string, unknown][] = [];
+    serve({ consentAt: 'x', weekly: true, scans: {} }, [], calls);
+    view(<SuggestionsPanel isOwner />);
+    await waitFor(() =>
+      expect(screen.getByTestId('sugg-notify-admins')).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByTestId('sugg-notify-admins'));
+    await waitFor(() =>
+      expect(
+        calls.find(([path]) => path.endsWith('/notify-admins'))?.[1],
+      ).toEqual({ method: 'PATCH', body: { notifyAdmins: true } }),
+    );
+    cleanup();
+    view(<SuggestionsPanel />);
+    expect(await screen.findByTestId('sugg-empty')).toBeTruthy();
+    expect(screen.queryByTestId('sugg-notify-admins')).toBeNull();
+  });
 });

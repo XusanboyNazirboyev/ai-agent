@@ -191,10 +191,31 @@ export class KnowledgeSuggestionsController {
     return { weekly: parsed.data.weekly };
   }
 
+  /** ADR 112: owner only; admins receive Telegram proposals when on. */
+  @Patch('notify-admins')
+  async setNotifyAdmins(
+    @Req() request: InboxRequest,
+    @Body() body: unknown,
+  ): Promise<{ notifyAdmins: boolean }> {
+    const principal = this.principal(request);
+    if (principal.role !== 'OWNER')
+      throw err(ForbiddenException, 'FORBIDDEN', 'errors.forbidden');
+    const parsed = z.object({ notifyAdmins: z.boolean() }).safeParse(body);
+    if (!parsed.success)
+      throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
+    await this.learning.setNotifyAdmins(
+      principal.tenantId,
+      parsed.data.notifyAdmins,
+      principal.operatorId,
+    );
+    return { notifyAdmins: parsed.data.notifyAdmins };
+  }
+
   @Get('scan-status')
   async scanStatus(@Req() request: InboxRequest): Promise<{
     consentAt: string | null;
     weekly: boolean;
+    notifyAdmins: boolean;
     scans: Record<string, ScanRecord>;
   }> {
     return this.learning.status(this.principal(request).tenantId);

@@ -7,14 +7,37 @@ import type { PrismaService } from '../persistence/prisma.service.js';
  * (APPROVED/DISMISSED) questions are skipped, a pending one gains evidence.
  * Shared by the Meta import and the weekly conversation job.
  */
+export type SuggestionSource =
+  'IMPORT_INSTAGRAM' | 'IMPORT_FACEBOOK' | 'CONVERSATIONS';
+
 export async function storeSuggestions(
   prisma: PrismaService,
   tenantId: string,
   channelAccountId: string | null,
-  source: 'IMPORT_INSTAGRAM' | 'IMPORT_FACEBOOK' | 'CONVERSATIONS',
+  source: SuggestionSource,
   candidates: readonly FaqCandidate[],
 ): Promise<number> {
+  return (
+    await storeSuggestionsReport(
+      prisma,
+      tenantId,
+      channelAccountId,
+      source,
+      candidates,
+    )
+  ).stored;
+}
+
+/** Also returns the ids of suggestions that are new, or that gained an answer, in this run (ADR 112). */
+export async function storeSuggestionsReport(
+  prisma: PrismaService,
+  tenantId: string,
+  channelAccountId: string | null,
+  source: SuggestionSource,
+  candidates: readonly FaqCandidate[],
+): Promise<{ stored: number; fresh: string[] }> {
   let stored = 0;
+  const fresh = new Set<string>();
   for (const c of candidates) {
     const key = questionKey(c.question);
     const decided = await prisma.faqSuggestion.findFirst({
@@ -31,6 +54,8 @@ export async function storeSuggestions(
         where: { tenantId, questionKey: key, status: 'PENDING' },
       });
       if (!row) return false;
+      if (!c.hasHardFact && !row.hasHardFact && row.answer === null && c.answer)
+        fresh.add(row.id);
       await prisma.faqSuggestion.update({
         where: { id: row.id },
         data: {
@@ -49,7 +74,7 @@ export async function storeSuggestions(
     };
     if (!(await merge())) {
       try {
-        await prisma.faqSuggestion.create({
+        const created = await prisma.faqSuggestion.create({
           data: {
             tenantId,
             channelAccountId,
@@ -62,6 +87,7 @@ export async function storeSuggestions(
             questionKey: key,
           },
         });
+        fresh.add(created.id);
       } catch (error) {
         // A parallel scan created the same pending row first.
         if ((error as { code?: string }).code !== 'P2002') throw error;
@@ -70,5 +96,5 @@ export async function storeSuggestions(
     }
     stored++;
   }
-  return stored;
+  return { stored, fresh: [...fresh] };
 }

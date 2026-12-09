@@ -27,6 +27,7 @@ export interface ScanRecord {
 export interface ScanStatus {
   consentAt: string | null;
   weekly: boolean;
+  notifyAdmins?: boolean;
   scans: Record<string, ScanRecord>;
 }
 
@@ -278,7 +279,11 @@ function SuggestionCard(props: {
 }
 
 /** Owner and admin only: pending suggestions, approve-all and the weekly switch. */
-export function SuggestionsPanel(): ReactNode {
+export function SuggestionsPanel({
+  isOwner = false,
+}: {
+  isOwner?: boolean;
+}): ReactNode {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const status = useScanStatus();
@@ -295,6 +300,15 @@ export function SuggestionsPanel(): ReactNode {
       api<{ weekly: boolean }>(`${BASE}/weekly`, {
         method: 'PATCH',
         body: { weekly: value },
+      }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
+  });
+  const notifyAdmins = useMutation({
+    mutationFn: (value: boolean) =>
+      api<{ notifyAdmins: boolean }>(`${BASE}/notify-admins`, {
+        method: 'PATCH',
+        body: { notifyAdmins: value },
       }),
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
@@ -327,6 +341,28 @@ export function SuggestionsPanel(): ReactNode {
           <span className="text-muted">{t('suggest.weeklyHint')}</span>
         </span>
       </label>
+      {isOwner ? (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="sugg-notify-admins"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            checked={status.data?.notifyAdmins ?? false}
+            disabled={!status.isSuccess || notifyAdmins.isPending}
+            onChange={(event) => notifyAdmins.mutate(event.target.checked)}
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">{t('suggest.notifyAdmins')}</span>
+            <span className="text-muted">{t('suggest.notifyAdminsHint')}</span>
+          </span>
+        </label>
+      ) : null}
+      {notifyAdmins.isError ? (
+        <p role="alert" className="text-sm text-danger-fg">
+          {t(errorKey(notifyAdmins.error))}
+        </p>
+      ) : null}
       {weekly.isError ? (
         <p role="alert" className="text-sm text-danger-fg">
           {t(errorKey(weekly.error))}

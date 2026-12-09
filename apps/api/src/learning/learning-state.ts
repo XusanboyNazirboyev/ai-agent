@@ -19,6 +19,8 @@ interface LearningConfig {
   consentBy?: string;
   /** Weekly learning from conversations; on unless explicitly false. */
   weekly?: boolean;
+  /** ADR 112: admins also get knowledge proposals in Telegram; off unless true. */
+  notifyAdmins?: boolean;
   lastWeeklyAt?: string;
   scans?: Record<string, ScanRecord>;
 }
@@ -107,6 +109,32 @@ export class LearningState {
 
   async weekly(tenantId: string): Promise<boolean> {
     return (await this.read(tenantId)).learning.weekly !== false;
+  }
+
+  async notifyAdmins(tenantId: string): Promise<boolean> {
+    return (await this.read(tenantId)).learning.notifyAdmins === true;
+  }
+
+  /** One atomic jsonb update: it cannot overwrite a concurrent scan status write. */
+  async setNotifyAdmins(
+    tenantId: string,
+    on: boolean,
+    operatorId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`UPDATE "tenants" SET "config" = jsonb_set(COALESCE("config", '{}'::jsonb), '{learning}', COALESCE("config"->'learning', '{}'::jsonb) || jsonb_build_object('notifyAdmins', ${on}::boolean), true) WHERE "id" = ${tenantId}::uuid`;
+      await tx.auditEvent.create({
+        data: {
+          tenantId,
+          actorType: 'OPERATOR',
+          actorId: operatorId,
+          action: 'knowledge.proposal_admins_changed',
+          entityType: 'tenant',
+          entityId: tenantId,
+          safeInputSummary: { notifyAdmins: on },
+        },
+      });
+    });
   }
 
   async lastWeeklyAt(tenantId: string): Promise<string | undefined> {

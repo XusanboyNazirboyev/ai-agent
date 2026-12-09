@@ -1,3 +1,8 @@
+## 2026-12-10 (feat/knowledge-ops): step D, proposal notifications (ADR 112)
+
+- **Done.** One outbox notice per learning run per recipient (OWNER; ADMIN only with `learning.notifyAdmins`), sent through the tenant bot to the private chat with a `/pending` button; OWNER-only toggle (atomic jsonb update) in API and on the suggestions panel; audit by counts and codes; What's new entry covers C1 and D.
+- **Checks.** API typecheck, lint, format:check, unit suite (197 files); `src/learning` integration (25 tests, incl. 10 new); web typecheck, lint, format:check, tests (630). Full integration run: only `telegram.integration.spec.ts` (BullMQ timeout, `retireForeignBacklog` shared-DB error) failed; not touched by this step. `test:rls:strict` not run locally.
+
 ## 2026-12-10 (feat/knowledge-ops): step C1, Telegram review of suggestions (ADR 111)
 
 - **Done.** A linked OWNER/ADMIN uses `/pending` and `/help` and `k1:` callbacks in the private chat with the tenant's bot: cards (5 per page), Approve, Edit (ForceReply, 10-minute in-memory state), Dismiss. Approve/dismiss/edit extracted from `KnowledgeSuggestionsController` into `SuggestionDecisions` (shared with the web). Role and active flag re-checked at every action; all else stays customer intake. Not in C1: adding knowledge from text (C2), notifications (D), `/knowledge`.
