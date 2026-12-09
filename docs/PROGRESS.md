@@ -5,6 +5,7 @@
 - **Tests authored (not run).** `apps/api/src/learning/faq-suggestion-store.spec.ts`: pending answer invalidation, new hard-fact answer suppression, safe answer merge, APPROVED/DISMISSED suppression.
 - **Audit and handoff.** `docs/reports/CHATGPT_KNOWLEDGE_OPERATIONS_AUDIT.md` and `docs/reports/CLAUDE_CODE_HANDOFF_KNOWLEDGE_OPERATIONS.md` document existing learning/approval/handover components and the remaining Telegram management, notification and original-channel integration work.
 - **Verification.** Not run in this environment: local clone was blocked by DNS resolution for github.com. CI/test status must be established by Claude Code on a local checkout.
+- **Claude review (2026-12-09, `dc7e61dd`).** The fix still let a later safe candidate refill the blank answer of a hard-fact row; now it cannot (new test). The spec failed ESLint; fixed. `src/learning` unit tests 21/21, typecheck, lint, format:check pass. Corrected plan and prompt errors: `docs/reports/KNOWLEDGE_OPS_PLAN.md` (steps B–F, one PR each).
 - **Do not claim full feature complete.** Telegram knowledge administration and end-to-end Instagram-to-Telegram/operator-response workflow remain for implementation and verification.
 
 # Progress — current state
