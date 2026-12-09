@@ -424,3 +424,55 @@ describe('knowledge-first policy questions (ADR 108)', () => {
     expect(shown).not.toMatch(/chegirma/u);
   });
 });
+
+// Step 12: a deferral next to found knowledge is a wrong answer.
+describe('a deferral never replaces a knowledge answer', () => {
+  const KB = 'Sintetik demo: sug‘urta tibbiy xarajatlarni qoplaydi.';
+  const DEFER =
+    'Bu savol bo‘yicha aniq ma’lumotni mutaxassislarimiz aniqlashtirib berishadi.';
+  const run = async (steps: ScriptStep[]) => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', KNOWLEDGE_ONLY_PACK),
+        ...steps,
+      ]),
+      pack: KNOWLEDGE_ONLY_PACK,
+      connector: null,
+      knowledge: {
+        search: () =>
+          Promise.resolve({
+            ok: true,
+            passages: [
+              {
+                documentId: 'doc',
+                text: KB,
+                title: 'doc',
+                source: 'doc',
+                updatedAt: '2026-12-01T00:00:00.000Z',
+                regulated: false,
+                topic: null,
+                score: 0.9,
+              },
+            ],
+          }),
+      },
+      text: 'Sug‘urta nimalarni qoplaydi?',
+    });
+    return result;
+  };
+  it('rewords once from the knowledge', async () => {
+    const result = await run([
+      { kind: 'tools', text: DEFER },
+      { kind: 'tools', text: '{{F1}}' },
+    ]);
+    expect(result.reply).toContain('tibbiy xarajatlarni qoplaydi');
+  });
+  it('shows the passage itself when the rewording defers again', async () => {
+    const result = await run([
+      { kind: 'tools', text: DEFER },
+      { kind: 'tools', text: DEFER },
+    ]);
+    expect(result.reply).not.toContain('aniqlashtirib');
+    expect(result.reply).toContain('tibbiy xarajatlarni qoplaydi');
+  });
+});

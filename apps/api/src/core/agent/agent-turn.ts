@@ -668,10 +668,12 @@ async function runAgentTurnLegacyAlphabet(
       : undefined;
     // ADR 041: a customer who asks or talks is not stuck because the bot
     // repeated its question; only a customer repeating the same message is.
+    // A contact decline ("I'll write here") answers the contact ask: the
+    // customer is talking, whatever the intent label says.
     const talking =
       stuck === 'SAME_QUESTION_REPEATED' &&
-      intent !== undefined &&
-      CONVERSATIONAL_INTENTS.has(intent);
+      ((intent !== undefined && CONVERSATIONAL_INTENTS.has(intent)) ||
+        customerDeclinedPhone(input.customerText, [], locales.all()));
     if (stuck && !talking) {
       return build(locale().templates.handover.STUCK, 'HANDOVER', {
         handover: 'STUCK',
@@ -1671,7 +1673,11 @@ async function runAgentTurnLegacyAlphabet(
         ? commercial.priceHandling === 'CUSTOM_QUOTE'
           ? locale().templates.customQuote
           : locale().templates.priceOnRequest
-        : '');
+        : // A decline is acknowledged before the next detail is asked.
+          collectRequest &&
+            customerDeclinedPhone(input.customerText, [], locales.all())
+          ? locale().templates.offerDeclined
+          : '');
     const say = (text: string): string => (opener ? `${opener} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
@@ -1746,7 +1752,9 @@ async function runAgentTurnLegacyAlphabet(
       !givenNow &&
       customerDeclinedPhone(input.customerText, input.history, locales.all())
     )
-      return customerDeclinedPhone(input.customerText, [], locales.all())
+      // ADR 109: a collecting pack ends here with the no-contact handover.
+      return !collectRequest &&
+        customerDeclinedPhone(input.customerText, [], locales.all())
         ? finish(unrepeated(say(locale().templates.offerDeclined)), 'ANSWERED')
         : undefined;
     if (
@@ -2444,7 +2452,46 @@ async function runAgentTurnLegacyAlphabet(
   if (draft.kind !== 'draft' || draft.text.trim() === '')
     return fallback({ llmFailure: 'LLM_EMPTY_DRAFT' });
 
-  let checked = guard(draft.text);
+  // A deferral ("a colleague will clarify") next to knowledge that was found
+  // is a wrong answer: reword once from the knowledge, else show the passage
+  // itself (code-rendered); with no passage a person takes over.
+  let draftText = draft.text;
+  if (
+    knowledgeOutcome?.ok &&
+    knowledgeOutcome.outcome === 'FOUND' &&
+    defersToPerson(draftText)
+  ) {
+    stopwatch.countRound();
+    const retry = await stopwatch.time('respond', () =>
+      llm.withTools({
+        tier: 'STRONG',
+        purpose: 'respond',
+        system: replyPrompt.system,
+        messages: [
+          ...draft.messages,
+          {
+            role: 'user',
+            text: 'The knowledge above answers this question. Answer it from the knowledge now; do not say that a colleague will clarify or check it.',
+          },
+        ],
+        tools: [],
+        maxOutputTokens: deps.maxOutputTokens.respond,
+      }),
+    );
+    const passage = facts
+      .list()
+      .flatMap((fact) =>
+        fact.value.kind === 'knowledge' ? [fact.value.text] : [],
+      )[0];
+    const reworded =
+      retry.stopReason === 'end' && !defersToPerson(retry.text)
+        ? retry.text
+        : passage?.slice(0, 600);
+    if (reworded === undefined || reworded.trim() === '')
+      return handover('NO_DATA');
+    draftText = reworded;
+  }
+  let checked = guard(draftText);
   const firstViolations = checked.violations;
   let regenerated = false;
   if (checked.violations.length > 0) {

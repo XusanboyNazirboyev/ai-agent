@@ -60,7 +60,7 @@ export const INTENT_HELP: Readonly<Record<Intent, string>> = {
     'asks about their own existing account, payments or personal records',
   ai_question: 'asks whether they are talking to a bot, an AI or a person',
   regulated_info:
-    "asks only what a law or a state authority requires (visas, permits, entry or official-document rules), even when the message also names a place or an item. The business's own payment methods, currencies, booking, change or refund terms are details, even when they sound like rules",
+    "asks only what a law or a state authority requires (visas, permits, entry or official-document rules), even when the message also names a place or an item. The business's own payment methods, currencies, booking, change or refund terms, and what its insurance, guarantee or inclusions cover and how to claim, are details, even when they sound like rules",
   capabilities:
     'asks in general what the assistant can do or help with, or who they are writing to (not whether it is a bot, not which items exist, not which languages)',
   catalog_overview:
@@ -293,7 +293,7 @@ export function conversationalSystemPrompt(
       'The customer asks which languages you speak or whether you can answer in a particular language. Answer their exact question using only the languages listed below; never claim another language.',
     // Live simulation 2026-12-08: the model invented offer details here.
     ask_detail:
-      'You still need one detail from the customer. Reply naturally to what they actually wrote (if <history> is empty and they greeted you, return the greeting warmly first; otherwise skip greetings and react briefly without repeating past acknowledgements), then ask for the detail smoothly. If they clearly did not understand the question, say it more simply. Never state or guess anything about what the business offers, includes, charges, guarantees or how its services, conditions or policies work, unless it is written in the business description below; if they asked such a question, say briefly that you will check it once you know this detail.',
+      'You still need one detail from the customer. Reply naturally to what they actually wrote (if <history> is empty and they greeted you, return the greeting warmly first; otherwise skip greetings and react briefly without repeating past acknowledgements), then ask for the detail smoothly. If they clearly did not understand the question, say it more simply. Never state or guess anything about what the business offers, includes, charges, guarantees or how its services, conditions or policies work, unless it is written in the business description below; if they asked such a question, say briefly that you will check it once you know this detail. Never claim the business offers a product or service that the business description does not state; say a colleague will tell what can be arranged.',
     conversation:
       'Answer what the customer actually wrote, using the conversation so far and the business description below. If they ask why you need their contact or details: so a manager can send the exact offer or price; they may also keep asking questions here. If they are unhappy, apologise briefly and answer. If answering would need a price, date, availability, policy or any fact you were not given, reply with exactly NO_ANSWER and nothing else. Saying that a colleague, operator or manager will check, clarify, answer or contact them is not an answer: reply NO_ANSWER instead and the system hands over.',
     knowledge_clarification:

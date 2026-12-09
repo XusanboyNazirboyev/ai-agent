@@ -1225,6 +1225,9 @@ describe('intent help (ADR 108 review)', () => {
     expect(INTENT_HELP.regulated_info).toMatch(/state authority/u);
     expect(INTENT_HELP.regulated_info).toMatch(/payment methods/u);
     expect(INTENT_HELP.details).toMatch(/changed or cancelled/u);
+    expect(INTENT_HELP.regulated_info).toMatch(
+      /insurance, guarantee or inclusions/u,
+    );
     expect(INTENT_HELP.booking_interest).toMatch(/THEIR OWN/u);
   });
 });

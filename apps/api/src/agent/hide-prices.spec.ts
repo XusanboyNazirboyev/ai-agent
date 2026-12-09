@@ -530,6 +530,18 @@ describe('collect_request with a contact decline', () => {
     expect(result.reply).not.toContain('yuborildi');
   });
 
+  it('a decline after two asks is not STUCK: it is acknowledged and the detail asked again', async () => {
+    const { result } = await turn(
+      "Telegramim ham yo'q, shu yerda yozaman.",
+      2,
+      history,
+    );
+    expect(result.handover).toBeUndefined();
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('travelMonth');
+    expect(result.reply).not.toBe('Qaysi oyda sayohat qilmoqchisiz?');
+  });
+
   it('after the detail was asked three times a person continues here, with no claim of success', async () => {
     const { result } = await turn(
       'Telegramim ham yo‘q, shu yerda yozaman.',

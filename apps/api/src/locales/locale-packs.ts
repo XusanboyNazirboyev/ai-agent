@@ -43,6 +43,7 @@ export const UZ_LATN: LocalePack = {
     'jamoamiz',
   ],
   deferVerbs: [
+    'yetkaz',
     'tushuntir',
     'aniqlash',
     'aniqlab',
@@ -379,6 +380,9 @@ export const UZ_LATN: LocalePack = {
     'telefon shart emas',
     'raqam shart emas',
     'shu yerda yozing',
+    'shu yerda yozaman',
+    'telegramim yo‘q',
+    'telegramim ham yo‘q',
     'shu yerda ayting',
     'shu yerda aytavering',
     'instagramdan yozing',
@@ -413,6 +417,7 @@ export const UZ_CYRL: LocalePack = {
     'жамоамиз',
   ],
   deferVerbs: [
+    'етказ',
     'тушунтир',
     'аниқла',
     'текшир',
@@ -710,6 +715,7 @@ export const UZ_CYRL: LocalePack = {
     'телефон шарт эмас',
     'рақам шарт эмас',
     'шу ерда ёзинг',
+    'шу ерда ёзаман',
     'шу ерда айтинг',
     'шу ерда айтаверинг',
     'инстаграмдан ёзинг',
@@ -741,6 +747,8 @@ export const RU: LocalePack = {
     'команд',
   ],
   deferVerbs: [
+    'передаст',
+    'сообщит',
     'объясн',
     'уточн',
     'проверит',
@@ -1062,6 +1070,8 @@ export const EN: LocalePack = {
     'team',
   ],
   deferVerbs: [
+    'will let you know',
+    'will pass',
     'explain',
     'clarify',
     'check',

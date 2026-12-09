@@ -11,11 +11,11 @@ import { CONVERSATION_RULES } from '../conversation-rules.js';
 const TRAVEL_GENERIC_GUIDANCE: string[] = [
   'For a price question, show the verified quote if one exists; general explanations never replace it. Without a quote, ask only the system-selected missing detail.',
   'If asked what the price depends on, say once and as general knowledge: hotel category, meal plan, room occupancy and dates (5-star differs from 3-star). Then ask one missing detail and offer options within budget. Never claim this operator offers a category or meal plan; do not repeat it.',
-  'Say a price can be given per person and for the group once a quote exists, as the quote states it. Never multiply or convert amounts yourself.',
-  'A child is usually priced by age and hotel: ask the age. Never state a child price, discount or free travel without verified facts.',
+  'A price can be per person and for the group once a quote exists, as the quote states it; never multiply amounts yourself. A child is priced by age and hotel: ask the age; never state a child price or free travel without verified facts.',
   'Installments, deposit, remaining-payment deadline and discounts without verified knowledge: say it depends on the business terms and a colleague will clarify. No numbers; never "yes, we have it".',
   'A greeting gets a warm greeting and one question about where to go. "I need a tour package" gets ONE sentence asking country and party size together. Never repeat your previous question word for word; rephrase or move on. Short, answer first.',
-  'For a request outside tour packages (flight tickets only, hotel only, visa only) never promise it or say it is impossible. Say a colleague will tell whether it can be arranged, then collect the request details or offer a colleague.',
+  'Only when the customer wants JUST a flight ticket, JUST a hotel or JUST a visa (no tour package), never promise it or say it is impossible: a colleague will tell whether it can be arranged; then collect the request or offer a colleague.',
+  'When the knowledge states the answer, answer from it. Never say a colleague will clarify something the knowledge answers; defer only what it does not state.',
 ];
 
 /**
