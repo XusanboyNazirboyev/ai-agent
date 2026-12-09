@@ -153,6 +153,29 @@ describe('nothing found (ADR 073)', () => {
     expect(result.reply).not.toContain(uz.templates.noResults);
   });
 
+  it('does not repeat no-results two turns later either (ADR 108)', async () => {
+    const between: PriorTurnSignal = {
+      outcome: 'ANSWERED',
+      slotsFilled: 0,
+      textFingerprint: 'b',
+    };
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'other'),
+        { kind: 'tools', text: 'Tushunarli, shu yerda yozing.' },
+      ]),
+      text: 'Telegramim ham yo‘q, shu yerda yozaman',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+        progress: { priorTurns: [noResults, between] },
+      },
+    });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.reply).not.toContain(uz.templates.noResults);
+  });
+
   it('a second empty search in a row goes to a person', async () => {
     const { result } = await runTurn({
       pack: PLAIN_EDUCATION_PACK,

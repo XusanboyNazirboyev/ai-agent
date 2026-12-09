@@ -45,15 +45,9 @@
     },
     {
       "id": "deposit",
-      "title": "Oldindan to'lov va qolgan summa",
+      "title": "Oldindan to'lov, qolgan summa va bo'lib to'lash",
       "lang": "uz-Latn",
-      "text": "Sintetik demo ma'lumot. Bron qilishda odatda narxning 30% oldindan to'lanadi, qolgan qismi jo'nashdan 14 kun oldin to'lanadi."
-    },
-    {
-      "id": "installments",
-      "title": "Bo'lib to'lash",
-      "lang": "uz-Latn",
-      "text": "Sintetik demo ma'lumot. Bo'lib to'lash mumkin; shartlari va muddatlari har bir bron uchun menejer bilan kelishiladi."
+      "text": "Sintetik demo ma'lumot. Bron qilishda odatda narxning 30% oldindan to'lanadi, qolgan qismi jo'nashdan 14 kun oldin to'lanadi. Bo'lib to'lash mumkin; shartlari va muddatlari har bir bron uchun menejer bilan kelishiladi."
     },
     {
       "id": "discounts",

@@ -2078,7 +2078,13 @@ async function runAgentTurnLegacyAlphabet(
     // ADR 108: a message that gave no slot and no contact (a contact decline, a
     // thanks, a question) is not the same empty search again: it is answered
     // as a normal message instead of repeating the no-results text.
-    if (again && !gaveSlot && input.contact?.givenNow !== true) {
+    // The report may be several turns old (a conversational reply sat between).
+    const reported =
+      again ||
+      (input.progress?.priorTurns ?? []).some(
+        (turn) => turn.askedSlot === NO_RESULTS_MARK,
+      );
+    if (reported && !gaveSlot && input.contact?.givenNow !== true) {
       const worded = await conversationalReply({
         kind: 'conversation',
         convey: '',
