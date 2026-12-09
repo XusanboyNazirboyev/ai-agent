@@ -324,6 +324,12 @@ export const DomainPackSchema = z
     greeting: z
       .partialRecord(LocaleIdSchema, z.string().min(1).max(300))
       .optional(),
+    /**
+     * ADR 109: `collect_request` = a search that finds nothing (or an empty
+     * catalog) never says "not found"; the request details and a contact are
+     * collected for a person instead. Needs slots with requiredFor 'handover'.
+     */
+    noResults: z.enum(['collect_request']).optional(),
     /** Qualification can complete only with a saved phone or a typed contact. */
     requireHandoverContact: z.boolean().optional(),
     /** Replaces the generic phone request when a pack collects a contact. */

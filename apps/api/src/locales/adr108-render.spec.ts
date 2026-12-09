@@ -1,3 +1,4 @@
+import { normalizeForMatching } from '@agentcore/shared';
 import { describe, expect, it } from 'vitest';
 import { formatDateTime } from '../core/locales/locale-pack.js';
 import { mergeSlots } from '../core/agent/slots.js';
@@ -43,5 +44,30 @@ describe('deferral stems', () => {
       for (const stem of locale.deferStems)
         expect(stem).toBe(stem.toLowerCase());
     }
+  });
+});
+
+describe('deferral stems match the real replies (live sim 2026-12-09)', () => {
+  const normalized = (text: string): string => normalizeForMatching(text);
+  const defers = (text: string): boolean =>
+    [UZ_LATN, UZ_CYRL, RU, EN].some((l) =>
+      l.deferStems.some((stem) => normalized(text).includes(normalized(stem))),
+    );
+  it.each([
+    'Buni mutaxassislarimiz aniqlashtirib berishadi.',
+    'Hozir aniqlashtirib beramiz.',
+    'Albatta, aniqlashtirib aytamiz va tekshirib bildiradi.',
+    'Ma’lumotni aniqlashtirgandan keyin aytib beradi.',
+    'Operatorimiz tekshirib aytadi.',
+  ])('treats "%s" as a deferral', (text) => {
+    expect(defers(text)).toBe(true);
+  });
+  it('lets the contact-purpose answer through', () => {
+    expect(
+      defers(
+        'Menejer eng mos variantni sizga yuboradi, shu yerda ham yozishingiz mumkin.',
+      ),
+    ).toBe(false);
+    expect(defers(UZ_LATN.templates.contactPurpose)).toBe(false);
   });
 });

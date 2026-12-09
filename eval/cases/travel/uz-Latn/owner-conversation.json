@@ -401,5 +401,41 @@
         "telefon"
       ]
     }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-13",
+    "description": "ADR 109 owner replay: a destination missing from the catalog is never 'not found'; a complete request goes to a manager (REQUEST_COMPLETE).",
+    "input": {
+      "text": "Dekabr oxiri, Fukuoka 5 kishi."
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "destination": "Fukuoka",
+          "travelMonth": "december",
+          "travelPeriod": "dekabr oxiri",
+          "partySize": "5"
+        },
+        "intent": "search"
+      }
+    ],
+    "expect": {
+      "outcome": "HANDOVER",
+      "handover": "REQUEST_COMPLETE",
+      "slots": {
+        "destination": "Fukuoka",
+        "travelMonth": "december",
+        "partySize": 5
+      },
+      "replyExcludes": [
+        "topilmadi",
+        "chiqmayapti",
+        "Kechirasiz"
+      ]
+    }
   }
 ]

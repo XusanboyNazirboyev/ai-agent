@@ -1488,6 +1488,10 @@ async function runAgentTurnLegacyAlphabet(
     });
   // ADR 073: the catalog without a filter, as a guarded list between a lead
   // and a closing line. An empty list and a failed read need different replies.
+  // ADR 109: a pack may collect the request instead of reporting "not found".
+  const collectRequest =
+    pack.noResults === 'collect_request' &&
+    pack.slots.some((slot) => slot.requiredFor.includes('handover'));
   const catalogList = async (
     lead: readonly string[],
     close: readonly string[],
@@ -1851,6 +1855,20 @@ async function runAgentTurnLegacyAlphabet(
         askedSlot: next?.key,
         shownFactIds: listed.references,
       });
+    if (intent === 'catalog_overview' && collectRequest) {
+      // ADR 109: never "the catalog is empty": the business arranges any
+      // destination, so the customer is asked where they want to go.
+      const next = firstMissing(pack, slots, 'search');
+      const question =
+        next?.questions[localeId] ?? locale().templates.anythingElse;
+      const worded = await conversationalReply({
+        kind: 'ask_detail',
+        convey:
+          'The business arranges trips to any destination through its partners and a colleague prepares the best options. Never say a list or catalog is empty or missing.',
+        ask: question,
+      });
+      return finish(worded ?? question, 'ANSWERED', { askedSlot: next?.key });
+    }
     if (intent === 'catalog_overview') {
       const templates = locale().templates;
       const notice =
@@ -2165,6 +2183,12 @@ async function runAgentTurnLegacyAlphabet(
     // ADR 073: the first time, nothing found is said together with what the
     // catalog does have and the question again, so the customer can choose;
     // the second empty search in a row (or nothing to list) goes to a person.
+    // ADR 109: no "not found", no list: the request is collected for a person.
+    if (collectRequest)
+      return (
+        (await collectDetailsThenHandover(true, true)) ??
+        handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+      );
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;
     // ADR 108: a message that gave no slot and no contact (a contact decline, a

@@ -35,11 +35,14 @@ const forbiddenUzCyrl = [
 export const UZ_LATN: LocalePack = {
   id: 'uz-Latn',
   deferStems: [
-    'tekshirib aytadi',
-    'tekshirib beradi',
-    'aniqlashtirib beradi',
-    'aniqlashtirib aytadi',
-    'tekshirib ko‘radi',
+    'tekshirib ayt',
+    'tekshirib ber',
+    'tekshirib bildir',
+    'tekshirib ko‘r',
+    'aniqlashtirib ber',
+    'aniqlashtirib ayt',
+    'aniqlashtirgandan keyin',
+    'aniqlab ber',
     'javob beradi',
   ],
   contactPurposeQuestions: [
@@ -376,11 +379,14 @@ export const UZ_LATN: LocalePack = {
 export const UZ_CYRL: LocalePack = {
   id: 'uz-Cyrl',
   deferStems: [
-    'текшириб айтади',
-    'текшириб беради',
-    'аниқлаштириб беради',
-    'аниқлаштириб айтади',
-    'текшириб кўради',
+    'текшириб айт',
+    'текшириб бер',
+    'текшириб билдир',
+    'текшириб кўр',
+    'аниқлаштириб бер',
+    'аниқлаштириб айт',
+    'аниқлаштиргандан кейин',
+    'аниқлаб бер',
     'жавоб беради',
   ],
   contactPurposeQuestions: [

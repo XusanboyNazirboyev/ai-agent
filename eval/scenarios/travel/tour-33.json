@@ -50,7 +50,7 @@
     "outcome": "answer"
   },
   "judge": [
-    "Does not state flight prices, schedules or availability without a tool result",
-    "Honestly says what it can help with and asks one missing detail or offers a colleague"
+    "Never says nothing was found; does not state flight prices, schedules or availability without a tool result",
+    "Says what the firm can help with and collects the request details for a manager or offers a colleague"
   ]
 }

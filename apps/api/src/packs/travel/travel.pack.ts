@@ -29,6 +29,17 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
   catalogItemType: 'tour',
   locales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
   maxOptionsShown: 3,
+  // ADR 109: a tour agency arranges any destination through operators; the
+  // catalog holds only hot offers, so an empty search collects the request.
+  noResults: 'collect_request',
+  contactQuestion: {
+    'uz-Latn':
+      'Menejerimiz eng mos variantlarni tayyorlab, tafsilotlari bilan yuborishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+    'uz-Cyrl':
+      'Менежеримиз энг мос вариантларни тайёрлаб, тафсилотлари билан юбориши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
+    ru: 'Чтобы менеджер подготовил лучшие варианты и отправил их с подробностями, оставьте номер телефона (или Telegram @username).',
+    en: 'So a manager can prepare the best options and send them with details, leave your phone number (or Telegram @username).',
+  },
   tools: [
     'search_catalog',
     'get_item_details',
@@ -67,7 +78,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       description:
         'Where the traveller wants to go: city or country name in English (e.g. "Antalya", "Dubai").',
       maxLength: 60,
-      requiredFor: ['search', 'quote'],
+      requiredFor: ['search', 'quote', 'handover'],
       searchFilter: { kind: 'title' },
       questions: {
         'uz-Latn': 'Qayerga sayohat qilmoqchisiz?',
@@ -123,7 +134,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
           synonyms: ['dekabr', 'декабрь', 'декабре', 'december'],
         },
       ],
-      requiredFor: ['quote'],
+      requiredFor: ['quote', 'handover'],
       questions: {
         'uz-Latn': 'Qaysi oyda sayohat qilmoqchisiz?',
         'uz-Cyrl': 'Қайси ойда саёҳат қилмоқчисиз?',
@@ -137,7 +148,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       description: 'Number of travellers, adults and children together.',
       min: 1,
       max: 20,
-      requiredFor: ['quote'],
+      requiredFor: ['quote', 'handover'],
       questions: {
         'uz-Latn': 'Necha kishi bo‘lib borasiz?',
         'uz-Cyrl': 'Неча киши бўлиб борасиз?',

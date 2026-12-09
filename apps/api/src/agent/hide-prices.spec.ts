@@ -135,9 +135,9 @@ describe('hidePrices pack (travel@2)', () => {
     });
     expect(result.handover).toBeUndefined();
     expect(result.askedSlot).toBe('travelDate');
-    expect(result.reply).toBe(
-      `${en.templates.noResults} ${pack.slots[1]!.questions['en']}`,
-    );
+    // ADR 109: no "nothing found" text; the request is collected.
+    expect(result.reply).toBe(pack.slots[1]!.questions['en']);
+    expect(result.reply).not.toContain(en.templates.noResults);
   });
 
   it('all details in one message: phone question, no repeat, then hand-over; a phone hands over at once', async () => {
@@ -382,5 +382,69 @@ describe('hidePrices and knowledge texts', () => {
 
   it('travel@1 keeps both passages', async () => {
     expect(await knowledgeFacts(TRAVEL_PACK)).toHaveLength(2);
+  });
+});
+
+// ADR 109: a travel pack that collects the request never says "not found".
+describe('noResults: collect_request (ADR 109)', () => {
+  const en = INITIAL_LOCALE_PACKS.find((l) => l.id === 'en')!;
+  it('an item the catalog lacks asks the next request detail, not "not found"', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Fukuoka' }, 'search', 'en', 'Latn', pack),
+      ]),
+      text: 'December, Fukuoka',
+      pack,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.outcome).not.toBe('NO_RESULTS');
+    expect(result.reply).not.toContain(en.templates.noResults);
+    expect(result.reply).not.toContain(en.templates.catalogIntro);
+    expect(result.slots.destination?.value).toBe('Fukuoka');
+  });
+
+  it('an overview request with nothing to list asks where to go and never says the catalog is empty', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'catalog_overview')]),
+      text: 'what do you have?',
+      pack: { ...pack, noResults: 'collect_request' },
+      connector: null,
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.reply).not.toContain(en.templates.catalogEmpty);
+    expect(result.reply).not.toContain(en.templates.catalogUnavailable);
+  });
+
+  it('the same text with and without a question mark takes the same route', async () => {
+    const run = (text: string): ReturnType<typeof runTurn> =>
+      runTurn({
+        provider: new ScriptedLlmProvider([
+          extraction({ destination: 'Fukuoka' }, 'search', 'en', 'Latn', pack),
+        ]),
+        text,
+        pack,
+        connector: tourismConnector(),
+        input: { conversationLocale: 'en', contact: noPhone },
+      });
+    const [a, b] = await Promise.all([
+      run('Fukuoka in December'),
+      run('Fukuoka in December?'),
+    ]);
+    expect(a.result.outcome).toBe(b.result.outcome);
+    expect(a.result.askedSlot).toBe(b.result.askedSlot);
+  });
+
+  it('the default mode keeps the old no-results text', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Mars' }, 'search', 'en', 'Latn', pack),
+      ]),
+      text: 'Any tours to Mars?',
+      pack: { ...pack, noResults: undefined, slots: pack.slots },
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.reply).toContain(en.templates.noResults);
   });
 });
