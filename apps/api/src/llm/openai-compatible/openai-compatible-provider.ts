@@ -117,9 +117,19 @@ function textOf(
   content: z.infer<typeof ContentSchema> | null | undefined,
 ): string {
   if (content === null || content === undefined) return '';
-  if (typeof content === 'string') return content;
+  // A string may carry inline reasoning (`<thought>…</thought>`): never shown.
+  if (typeof content === 'string')
+    return content.replace(/<thought>[\s\S]*?<\/thought>/giu, '');
   return content
-    .filter((part) => part.type === 'text' && typeof part.text === 'string')
+    .filter(
+      (part) =>
+        part.type === 'text' &&
+        typeof part.text === 'string' &&
+        // Gemini marks a reasoning part `thought: true` (ADR 108 review).
+        part.thought !== true &&
+        (part.extra_content as { google?: { thought?: unknown } } | undefined)
+          ?.google?.thought !== true,
+    )
     .map((part) => part.text)
     .join('');
 }

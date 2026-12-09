@@ -1,12 +1,12 @@
-import { unifyApostrophes } from "@agentcore/shared";
-import type { LocalePack } from "../locales/locale-pack.js";
+import { unifyApostrophes } from '@agentcore/shared';
+import type { LocalePack } from '../locales/locale-pack.js';
 import {
   checkReferences,
   type EvidenceContext,
   type EvidenceViolation,
-} from "./display-gate.js";
-import { FACT_REFERENCE, FactStore } from "./facts.js";
-import { detectLanguage } from "./language.js";
+} from './display-gate.js';
+import { FACT_REFERENCE, FactStore } from './facts.js';
+import { detectLanguage } from './language.js';
 
 /**
  * Reply guardrail (AGENTS.md §7.3, addendum override of D5).
@@ -21,18 +21,18 @@ import { detectLanguage } from "./language.js";
  */
 
 export type GuardrailViolation =
-  | "EMPTY"
-  | "TOO_LONG"
+  | 'EMPTY'
+  | 'TOO_LONG'
   | EvidenceViolation
-  | "UNSOURCED_AVAILABILITY"
-  | "UNSOURCED_NUMBER"
-  | "UNSOURCED_CURRENCY"
-  | "FORBIDDEN_CLAIM"
+  | 'UNSOURCED_AVAILABILITY'
+  | 'UNSOURCED_NUMBER'
+  | 'UNSOURCED_CURRENCY'
+  | 'FORBIDDEN_CLAIM'
   /** The draft claims a business action was completed; only code may say that. */
-  | "ACTION_CLAIM"
-  | "PROMPT_LEAK"
-  | "SCRIPT_MISMATCH"
-  | "LANGUAGE_MISMATCH";
+  | 'ACTION_CLAIM'
+  | 'PROMPT_LEAK'
+  | 'SCRIPT_MISMATCH'
+  | 'LANGUAGE_MISMATCH';
 
 export interface GuardrailResult {
   readonly violations: readonly GuardrailViolation[];
@@ -47,9 +47,9 @@ const CURRENCY =
   /[$€₽£¥₸]|\b(?:usd|uzs|eur|rub|kzt)\b|so'm|сўм|\bсум\b|\bруб|dollar|доллар|евро|рубл/iu;
 /** A symbol is sourced by the word that names it ("$" by "dollar"). */
 const SYMBOL_WORDS: Readonly<Record<string, readonly string[]>> = {
-  $: ["$", "dollar", "доллар", "usd"],
-  "€": ["€", "evro", "euro", "евро", "eur"],
-  "₽": ["₽", "rubl", "рубл", "rub"],
+  $: ['$', 'dollar', 'доллар', 'usd'],
+  '€': ['€', 'evro', 'euro', 'евро', 'eur'],
+  '₽': ['₽', 'rubl', 'рубл', 'rub'],
 };
 /** A money amount: digits next to a currency word or symbol. */
 function statesAmount(text: string): boolean {
@@ -58,14 +58,17 @@ function statesAmount(text: string): boolean {
   return (
     new RegExp(
       `\\d[\\d\\s.,]*\\s?(?:${currency})|(?:${currency})\\s?\\d`,
-      "iu",
+      'iu',
     ).test(lower) || PRICE_LIKE.test(lower)
   );
 }
+/** English self-talk of a reasoning model ("I should say…", "Knowledge base …"). */
+const META_REASONING =
+  /\b(?:I should|I need to|I'll say|let me|the (?:user|customer) (?:asks|is asking|wants)|knowledge base (?:doesn'?t|does not|says|mentions))\b/iu;
 const LEAK =
   /system prompt|<\/?(?:system|instructions?|tool_result|catalog_context|customer_message)>|\b(?:search_catalog|get_item_details|list_offers|check_availability|get_quote|knowledge_search)\b|\{\{(?!\s*F\d)/iu;
 const availabilityPatterns = new WeakMap<
-  LocalePack["templates"]["availability"],
+  LocalePack['templates']['availability'],
   readonly RegExp[]
 >();
 
@@ -81,8 +84,8 @@ function statesAvailability(text: string, locale: LocalePack): boolean {
     patterns = Object.values(phrases).map((phrase) => {
       const escaped = unifyApostrophes(phrase)
         .toLowerCase()
-        .replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-      return new RegExp(`(?<![\\p{L}'])${escaped}(?![\\p{L}'])`, "u");
+        .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+      return new RegExp(`(?<![\\p{L}'])${escaped}(?![\\p{L}'])`, 'u');
     });
     availabilityPatterns.set(phrases, patterns);
   }
@@ -94,16 +97,16 @@ function statesAvailability(text: string, locale: LocalePack): boolean {
 // "mart"/"may" (and "март"/"май") also start ordinary words ("1 martalik",
 // "maydon", "майка"), so they count only whole or with a date suffix.
 const MONTH =
-  "(?:yanvar|fevral|aprel|iyun|iyul|avgust|sent[ay]br|okt[ay]br|noyabr|dekabr|январ|феврал|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр|january|february|april|june|july|august|september|october|november|december|(?:mart|may)(?:da|dan|ga|gacha|ning|dagi)?(?![\\p{L}])|(?:март[ае]?|ма[йя]|march)(?![\\p{L}]))";
+  '(?:yanvar|fevral|aprel|iyun|iyul|avgust|sent[ay]br|okt[ay]br|noyabr|dekabr|январ|феврал|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр|january|february|april|june|july|august|september|october|november|december|(?:mart|may)(?:da|dan|ga|gacha|ning|dagi)?(?![\\p{L}])|(?:март[ае]?|ма[йя]|march)(?![\\p{L}]))';
 const DATE_OR_TIME = new RegExp(
   [
     `\\b\\d{1,2}(?:-|\\s)?${MONTH}`,
     `${MONTH}\\s?\\d{1,2}\\b`,
-    "\\b(?:0[1-9]|[12]\\d|3[01])[./](?:0[1-9]|1[0-2])\\b",
-    "\\b\\d{4}-\\d{2}-\\d{2}\\b",
-    "\\b\\d{1,2}:\\d{2}\\b",
-  ].join("|"),
-  "u",
+    '\\b(?:0[1-9]|[12]\\d|3[01])[./](?:0[1-9]|1[0-2])\\b',
+    '\\b\\d{4}-\\d{2}-\\d{2}\\b',
+    '\\b\\d{1,2}:\\d{2}\\b',
+  ].join('|'),
+  'u',
 );
 // A price written without a currency: digit groups of thousands, a number of
 // five or more digits, or an amount with a magnitude word ("150 ming").
@@ -120,10 +123,10 @@ export function titleHardFact(
   locale: LocalePack,
 ): GuardrailViolation | null {
   const text = unifyApostrophes(title).toLowerCase();
-  if (CURRENCY.test(text)) return "UNSOURCED_CURRENCY";
-  if (statesAvailability(text, locale)) return "UNSOURCED_AVAILABILITY";
+  if (CURRENCY.test(text)) return 'UNSOURCED_CURRENCY';
+  if (statesAvailability(text, locale)) return 'UNSOURCED_AVAILABILITY';
   if (DATE_OR_TIME.test(text) || PRICE_LIKE.test(text))
-    return "UNSOURCED_NUMBER";
+    return 'UNSOURCED_NUMBER';
   return null;
 }
 
@@ -166,13 +169,13 @@ export function checkDraft(
     readonly timeZone: string;
     readonly now: Date;
     /** Tenant, conversation and display policy the evidence is checked against. */
-    readonly evidence: Omit<EvidenceContext, "now">;
+    readonly evidence: Omit<EvidenceContext, 'now'>;
   },
 ): GuardrailResult {
   const violations = new Set<GuardrailViolation>();
   const text = draft.trim();
-  if (text.length === 0) return { violations: ["EMPTY"] };
-  if (text.length > MAX_REPLY_CHARS) violations.add("TOO_LONG");
+  if (text.length === 0) return { violations: ['EMPTY'] };
+  if (text.length > MAX_REPLY_CHARS) violations.add('TOO_LONG');
 
   // Evidence first: every reference must be backed by verified stored facts
   // (existence, tenant/conversation, offer, expiry, freshness, liveness).
@@ -194,20 +197,20 @@ export function checkDraft(
     // AUD-10: a title is shown as written; one that states a price or
     // availability would bypass the typed, live price/availability facts.
     const fact = context.facts.get(id);
-    if (fact?.value.kind === "title") {
+    if (fact?.value.kind === 'title') {
       const unsafe = titleHardFact(fact.value.text, context.locale);
       if (unsafe) violations.add(unsafe);
     }
   }
 
   // Everything below inspects only what the model wrote itself.
-  const own = unifyApostrophes(text.replace(FACT_REFERENCE, " "));
+  const own = unifyApostrophes(text.replace(FACT_REFERENCE, ' '));
   // A number the model repeats from a title counts as sourced only when the
   // title is safe: one carrying a price or a date would launder it (AUD-10).
   const titles = context.facts
     .list()
     .flatMap((fact) =>
-      fact.value.kind === "title" &&
+      fact.value.kind === 'title' &&
       !titleCarriesHardFact(fact.value.text, context.locale)
         ? [fact.value.text]
         : [],
@@ -222,8 +225,8 @@ export function checkDraft(
   const passages = context.facts
     .list()
     .flatMap((fact) =>
-      fact.value.kind === "knowledge" &&
-      fact.provenance.tool === "knowledge_search" &&
+      fact.value.kind === 'knowledge' &&
+      fact.provenance.tool === 'knowledge_search' &&
       !fact.value.regulated &&
       !statesPriceOrDate(fact.value.text)
         ? [unifyApostrophes(fact.value.text)]
@@ -232,14 +235,14 @@ export function checkDraft(
 
   for (const number of own.match(/\d+(?:[.,:]\d+)*/gu) ?? []) {
     const bounded = new RegExp(
-      `(?<![\\d.,:])${number.replace(/\./gu, "\\.")}(?!\\d|[.,:]\\d)`,
-      "u",
+      `(?<![\\d.,:])${number.replace(/\./gu, '\\.')}(?!\\d|[.,:]\\d)`,
+      'u',
     );
     if (
       !echoes.some((source) => source.includes(number)) &&
       !passages.some((source) => bounded.test(source))
     )
-      violations.add("UNSOURCED_NUMBER");
+      violations.add('UNSOURCED_NUMBER');
   }
   // ADR 108 review: a currency WORD is allowed when the customer wrote it or a
   // plain knowledge passage that states no amount names it ("faqat so'mda, dollarda
@@ -249,8 +252,8 @@ export function checkDraft(
     const passages = context.facts
       .list()
       .flatMap((fact) =>
-        fact.value.kind === "knowledge" &&
-        fact.provenance.tool === "knowledge_search" &&
+        fact.value.kind === 'knowledge' &&
+        fact.provenance.tool === 'knowledge_search' &&
         !fact.value.regulated &&
         !statesAmount(fact.value.text)
           ? [fact.value.text]
@@ -265,8 +268,8 @@ export function checkDraft(
       ...passages,
     ]
       .map((value) => unifyApostrophes(value).toLowerCase())
-      .join("\n");
-    const words = own.toLowerCase().match(new RegExp(CURRENCY.source, "giu"));
+      .join('\n');
+    const words = own.toLowerCase().match(new RegExp(CURRENCY.source, 'giu'));
     if (
       statesAmount(own) ||
       !words ||
@@ -275,32 +278,32 @@ export function checkDraft(
           !(SYMBOL_WORDS[word] ?? [word]).some((w) => wordSources.includes(w)),
       )
     )
-      violations.add("UNSOURCED_CURRENCY");
+      violations.add('UNSOURCED_CURRENCY');
   }
   const lower = own.toLowerCase();
   // An availability phrase the model typed itself is a claim without a fact.
   if (statesAvailability(lower, context.locale)) {
-    violations.add("UNSOURCED_AVAILABILITY");
+    violations.add('UNSOURCED_AVAILABILITY');
   }
   // A stem the tenant's own plain passage states ("7 kun bepul sinov") was
   // shown verbatim before the ADR 019 amendment; wording it adds no claim.
-  const passageText = passages.join("\n").toLowerCase();
+  const passageText = passages.join('\n').toLowerCase();
   if (
     context.locale.forbiddenClaimStems.some((stem) => {
       const lowerStem = stem.toLowerCase();
       return lower.includes(lowerStem) && !passageText.includes(lowerStem);
     })
   ) {
-    violations.add("FORBIDDEN_CLAIM");
+    violations.add('FORBIDDEN_CLAIM');
   }
   if (
     context.locale.actionClaimStems.some((stem) =>
       lower.includes(unifyApostrophes(stem).toLowerCase()),
     )
   ) {
-    violations.add("ACTION_CLAIM");
+    violations.add('ACTION_CLAIM');
   }
-  if (LEAK.test(own)) violations.add("PROMPT_LEAK");
+  if (LEAK.test(own)) violations.add('PROMPT_LEAK');
 
   // Script: ignore words echoed from the customer or from item titles.
   const echoWords = new Set(
@@ -311,19 +314,19 @@ export function checkDraft(
   const ownWords = lower
     .split(/[^\p{L}']+/u)
     .filter((word) => word && !echoWords.has(word));
-  const letters = ownWords.join("");
+  const letters = ownWords.join('');
   const latin = letters.match(/[a-z]/gu)?.length ?? 0;
   const cyrillic = letters.match(/[\u0400-\u04ff]/gu)?.length ?? 0;
   if (latin + cyrillic > 0) {
-    const foreign = context.locale.script === "Cyrl" ? latin : cyrillic;
-    if (foreign / (latin + cyrillic) > 0.2) violations.add("SCRIPT_MISMATCH");
+    const foreign = context.locale.script === 'Cyrl' ? latin : cyrillic;
+    if (foreign / (latin + cyrillic) > 0.2) violations.add('SCRIPT_MISMATCH');
   }
-  const detected = detectLanguage(ownWords.join(" "));
+  const detected = detectLanguage(ownWords.join(' '));
   if (
     detected.confidence >= 0.8 &&
     detected.language !== context.locale.language
   ) {
-    violations.add("LANGUAGE_MISMATCH");
+    violations.add('LANGUAGE_MISMATCH');
   }
 
   if (violations.size > 0) return { violations: [...violations] };
@@ -332,7 +335,7 @@ export function checkDraft(
     references: [...new Set(references)],
     rendered: text.replace(
       FACT_REFERENCE,
-      (_match, id: string) => rendered.get(id) ?? "",
+      (_match, id: string) => rendered.get(id) ?? '',
     ),
   };
 }
