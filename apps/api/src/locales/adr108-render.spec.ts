@@ -126,10 +126,14 @@ describe('structural deferral (live sim soft-08)', () => {
       ),
     ).toBe(true);
     expect(
-      defers('Bu savol bo‘yicha aniq ma’lumotni operatorimiz batafsil tushuntirib beradi.'),
+      defers(
+        'Bu savol bo‘yicha aniq ma’lumotni operatorimiz batafsil tushuntirib beradi.',
+      ),
     ).toBe(true);
     expect(
-      defers('Menejerimiz sizga to‘g‘ri taklifni yuborishi uchun raqamingiz kerak.'),
+      defers(
+        'Menejerimiz sizga to‘g‘ri taklifni yuborishi uchun raqamingiz kerak.',
+      ),
     ).toBe(false);
   });
 });

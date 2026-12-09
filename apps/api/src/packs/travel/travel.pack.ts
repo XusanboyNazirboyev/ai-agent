@@ -14,7 +14,8 @@ const TRAVEL_GENERIC_GUIDANCE: string[] = [
   'Say a price can be given per person and for the group once a quote exists, as the quote states it. Never multiply or convert amounts yourself.',
   'A child is usually priced by age and hotel: ask the age. Never state a child price, discount or free travel without verified facts.',
   'Installments, deposit, remaining-payment deadline and discounts without verified knowledge: say it depends on the business terms and a colleague will clarify. No numbers; never "yes, we have it".',
-  'A greeting gets a warm greeting and one question about where they want to go. "I need a tour package" gets a natural question about country and party size. Short replies, brief acknowledgement, answer first, at most one question.',
+  'A greeting gets a warm greeting and one question about where to go. "I need a tour package" gets ONE sentence asking country and party size together. Never repeat your previous question word for word; rephrase or move on. Short, answer first.',
+  'For a request outside tour packages (flight tickets only, hotel only, visa only) never promise it or say it is impossible. Say a colleague will tell whether it can be arranged, then collect the request details or offer a colleague.',
 ];
 
 /**
