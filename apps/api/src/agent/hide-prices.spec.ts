@@ -480,3 +480,65 @@ describe('travel@1 searches before collecting (ADR 109)', () => {
     expect(result.outcome).not.toBe('NO_RESULTS');
   });
 });
+
+// ADR 109 / owner contact policy: a decline never ends request collection and
+// never produces "your details were sent" without a contact (live sim tour-30).
+describe('collect_request with a contact decline', () => {
+  const uz = INITIAL_LOCALE_PACKS.find((l) => l.id === 'uz-Latn')!;
+  const slots = {
+    destination: { value: 'Dubay', source: 'customer' as const },
+  };
+  const turn = (
+    text: string,
+    askedMonth: number,
+    history: { role: 'customer' | 'agent'; text: string }[],
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'other')]),
+      text,
+      pack: TRAVEL_PACK,
+      connector: tourismConnector(),
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: noPhone,
+        slots,
+        history,
+        progress: {
+          priorTurns: Array.from({ length: askedMonth }, () => ({
+            outcome: 'ASKED_SLOT' as const,
+            askedSlot: 'travelMonth',
+            slotsFilled: 1,
+            textFingerprint: 'x',
+          })),
+        },
+      },
+    });
+  const history = [
+    { role: 'customer' as const, text: 'Dubayga tur kerak.' },
+    { role: 'agent' as const, text: 'Qaysi oyda sayohat qilmoqchisiz?' },
+    { role: 'customer' as const, text: 'Telefon raqamimni bermayman.' },
+  ];
+
+  it('keeps asking the missing details after a decline', async () => {
+    const { result } = await turn(
+      'Telegramim ham yo‘q, shu yerda yozaman.',
+      1,
+      history,
+    );
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('travelMonth');
+    expect(result.reply).not.toContain('yuborildi');
+  });
+
+  it('after the detail was asked three times a person continues here, with no claim of success', async () => {
+    const { result } = await turn(
+      'Telegramim ham yo‘q, shu yerda yozaman.',
+      3,
+      history,
+    );
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).not.toBe('REQUEST_COMPLETE');
+    expect(result.reply).toBe(uz.templates.contactNotGiven);
+    expect(result.reply).not.toContain('yuborildi');
+  });
+});

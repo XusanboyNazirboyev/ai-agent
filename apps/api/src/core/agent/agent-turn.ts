@@ -1700,12 +1700,17 @@ async function runAgentTurnLegacyAlphabet(
     // shortcut: "once" looks back over the loaded prior turns (the stuck
     // window), not the whole chat; widen the query if a re-ask shows up later.
     const question = detail?.questions[localeId];
-    const askedBefore =
-      input.progress?.priorTurns.some(
-        (turn) => turn.askedSlot === detail?.key,
-      ) ||
-      (question !== undefined &&
-        recentAgentTexts(6).some((text) => text.includes(question)));
+    // ADR 109: a pack that collects the request keeps asking a missing detail
+    // (up to three times, also after a contact decline) before a person takes over.
+    const askedBefore = collectRequest
+      ? (input.progress?.priorTurns.filter(
+          (turn) => turn.askedSlot === detail?.key,
+        ).length ?? 0) >= 3
+      : input.progress?.priorTurns.some(
+          (turn) => turn.askedSlot === detail?.key,
+        ) ||
+        (question !== undefined &&
+          recentAgentTexts(6).some((text) => text.includes(question)));
     if (detail && question && !askedBefore) {
       // Owner 2026-12-07 ("omon crmni olmoqchiman" -> a bare "which system?"):
       // the model reacts to the message and says why it asks; the pack's
@@ -2188,7 +2193,11 @@ async function runAgentTurnLegacyAlphabet(
     if (collectRequest)
       return (
         (await collectDetailsThenHandover(true, true)) ??
-        handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+        // Never "your details were sent" without a contact: a colleague
+        // continues in this chat (ADR 109, owner contact policy).
+        (hasHandoverContact
+          ? handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+          : handover('NO_DATA', {}, locale().templates.contactNotGiven))
       );
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;
