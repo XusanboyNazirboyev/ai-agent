@@ -1353,6 +1353,28 @@ async function runAgentTurnLegacyAlphabet(
   // the draft passes the same guardrail and display gate, and the code
   // template is the fallback when the model fails, is out of budget, or the
   // draft is refused or identical to the previous bot message.
+  // ADR 108: a reply that hands the question to a person instead of answering
+  // it: a known whole phrase, or (structurally) a sentence that names a person
+  // and a deferral verb without speaking of the contact.
+  const defersToPerson = (text: string): boolean => {
+    const normalized = normalizeForMatching(text);
+    const has = (needles: readonly string[], within: string): boolean =>
+      needles.some((n) => within.includes(normalizeForMatching(n)));
+    return locales
+      .all()
+      .some(
+        (l) =>
+          has(l.deferStems, normalized) ||
+          normalized
+            .split(/[.!?…]+/u)
+            .some(
+              (sentence) =>
+                has(l.deferPersons, sentence) &&
+                has(l.deferVerbs, sentence) &&
+                !has(l.contactWords, sentence),
+            ),
+      );
+  };
   const conversationalReply = async (brief: {
     readonly kind:
       | 'small_talk'
@@ -1402,17 +1424,7 @@ async function runAgentTurnLegacyAlphabet(
       // The model's way to decline a question it cannot answer without facts.
       if (/\bNO_ANSWER\b/u.test(reply.text)) return undefined;
       // ADR 108: "a colleague will check" is no answer; the system hands over.
-      const normalized = normalizeForMatching(reply.text);
-      if (
-        brief.kind === 'conversation' &&
-        locales
-          .all()
-          .some((l) =>
-            l.deferStems.some((stem) =>
-              normalized.includes(normalizeForMatching(stem)),
-            ),
-          )
-      )
+      if (brief.kind === 'conversation' && defersToPerson(reply.text))
         return undefined;
       const text = guard(reply.text).rendered?.trim();
       const last = [...input.history].reverse().find((h) => h.role === 'agent');

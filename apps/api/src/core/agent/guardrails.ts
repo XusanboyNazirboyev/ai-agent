@@ -304,6 +304,9 @@ export function checkDraft(
     violations.add('ACTION_CLAIM');
   }
   if (LEAK.test(own)) violations.add('PROMPT_LEAK');
+  // A reasoning leak in a non-English reply is never sent (regenerate/fallback).
+  if (context.locale.language !== 'en' && META_REASONING.test(own))
+    violations.add('LANGUAGE_MISMATCH');
 
   // Script: ignore words echoed from the customer or from item titles.
   const echoWords = new Set(

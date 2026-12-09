@@ -96,3 +96,40 @@ describe('party size units (ADR 108 review)', () => {
       );
   });
 });
+
+describe('structural deferral (live sim soft-08)', () => {
+  // Mirrors defersToPerson in agent-turn.ts for the locale packs.
+  const norm = (t: string): string => normalizeForMatching(t);
+  const has = (needles: readonly string[], within: string): boolean =>
+    needles.some((n) => within.includes(norm(n)));
+  const defers = (text: string): boolean =>
+    [UZ_LATN, UZ_CYRL, RU, EN].some(
+      (l) =>
+        has(l.deferStems, norm(text)) ||
+        norm(text)
+          .split(/[.!?…]+/u)
+          .some(
+            (s) =>
+              has(l.deferPersons, s) &&
+              has(l.deferVerbs, s) &&
+              !has(l.contactWords, s),
+          ),
+    );
+  it('never flags the contact-purpose templates', () => {
+    for (const l of [UZ_LATN, UZ_CYRL, RU, EN])
+      expect(defers(l.templates.contactPurpose)).toBe(false);
+  });
+  it('catches the sentence the stems missed and lets the contact purpose through', () => {
+    expect(
+      defers(
+        'Bu savol bo‘yicha aniq ma’lumotni operatorimiz sizga bog‘langanda batafsil tushuntirib beradi.',
+      ),
+    ).toBe(true);
+    expect(
+      defers('Bu savol bo‘yicha aniq ma’lumotni operatorimiz batafsil tushuntirib beradi.'),
+    ).toBe(true);
+    expect(
+      defers('Menejerimiz sizga to‘g‘ri taklifni yuborishi uchun raqamingiz kerak.'),
+    ).toBe(false);
+  });
+});

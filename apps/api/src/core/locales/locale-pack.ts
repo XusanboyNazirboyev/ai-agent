@@ -225,6 +225,15 @@ export interface LocalePack {
    * NO_ANSWER. Never a bare verb: "Уточните" or "javob beradi" are normal.
    */
   readonly deferStems: readonly string[];
+  /**
+   * ADR 108: structural deferral. A sentence naming a person (stem) together
+   * with a deferral verb (stem), and no contact word, hands the question to a
+   * person without answering it; in a 'conversation' reply that is NO_ANSWER.
+   */
+  readonly deferPersons: readonly string[];
+  readonly deferVerbs: readonly string[];
+  /** Words of a legitimate "why we ask for your contact" sentence. */
+  readonly contactWords: readonly string[];
   readonly id: LocaleId;
   readonly language: LanguageCode;
   readonly script: ScriptCode;

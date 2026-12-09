@@ -34,6 +34,25 @@ const forbiddenUzCyrl = [
 
 export const UZ_LATN: LocalePack = {
   id: 'uz-Latn',
+  deferPersons: [
+    'operator',
+    'menejer',
+    'mutaxassis',
+    'hamkasb',
+    'xodim',
+    'jamoamiz',
+  ],
+  deferVerbs: [
+    'tushuntir',
+    'aniqlash',
+    'aniqlab',
+    'tekshir',
+    'javob ber',
+    'bildir',
+    'yetkaz',
+    'ko‘rib chiq',
+  ],
+  contactWords: ['telefon', 'raqam', 'kontakt', '@', 'telegram'],
   deferStems: [
     'aniqlashtirib beramiz',
     'aniqlashtirib berishadi',
@@ -385,6 +404,24 @@ export const UZ_LATN: LocalePack = {
 
 export const UZ_CYRL: LocalePack = {
   id: 'uz-Cyrl',
+  deferPersons: [
+    'оператор',
+    'менежер',
+    'мутахассис',
+    'ҳамкасб',
+    'ходим',
+    'жамоамиз',
+  ],
+  deferVerbs: [
+    'тушунтир',
+    'аниқла',
+    'текшир',
+    'жавоб бер',
+    'билдир',
+    'етказ',
+    'кўриб чиқ',
+  ],
+  contactWords: ['телефон', 'рақам', 'контакт', '@', 'telegram'],
   deferStems: [
     'аниқлаштириб берамиз',
     'аниқлаштириб беришади',
@@ -695,6 +732,24 @@ export const UZ_CYRL: LocalePack = {
 
 export const RU: LocalePack = {
   id: 'ru',
+  deferPersons: [
+    'оператор',
+    'менеджер',
+    'специалист',
+    'коллег',
+    'сотрудник',
+    'команд',
+  ],
+  deferVerbs: [
+    'объясн',
+    'уточн',
+    'проверит',
+    'ответит',
+    'сообщит',
+    'передаст',
+    'рассмотр',
+  ],
+  contactWords: ['телефон', 'номер', 'контакт', '@', 'telegram'],
   deferStems: [
     'менеджер проверит',
     'менеджер уточнит',
@@ -998,6 +1053,25 @@ export const RU: LocalePack = {
 
 export const EN: LocalePack = {
   id: 'en',
+  deferPersons: [
+    'operator',
+    'manager',
+    'specialist',
+    'colleague',
+    'staff',
+    'team',
+  ],
+  deferVerbs: [
+    'explain',
+    'clarify',
+    'check',
+    'confirm',
+    'answer',
+    'let you know',
+    'get back',
+    'look into',
+  ],
+  contactWords: ['phone', 'number', 'contact', '@', 'telegram'],
   deferStems: [
     'will check with',
     'will check and',
