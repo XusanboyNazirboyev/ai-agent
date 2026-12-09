@@ -176,6 +176,40 @@ describe('nothing found (ADR 073)', () => {
     expect(result.reply).not.toContain(uz.templates.noResults);
   });
 
+  it('the same empty search repeated still goes to a person (ADR 108)', async () => {
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([extraction({}, 'search')]),
+      text: 'astronomiya kursi bormi',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+        progress: { priorTurns: [noResults] },
+      },
+    });
+    expect(result.handover).toBe('NO_DATA');
+  });
+
+  it('the no-results escape is bounded: after two replies the old path runs (ADR 108)', async () => {
+    const between: PriorTurnSignal = {
+      outcome: 'ANSWERED',
+      slotsFilled: 0,
+      textFingerprint: 'b',
+    };
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([extraction({}, 'other')]),
+      text: 'xo‘p',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+        progress: { priorTurns: [noResults, between, between] },
+      },
+    });
+    expect(result.outcome).toBe('NO_RESULTS');
+    expect(result.reply).toContain(uz.templates.noResults);
+  });
+
   it('a second empty search in a row goes to a person', async () => {
     const { result } = await runTurn({
       pack: PLAIN_EDUCATION_PACK,

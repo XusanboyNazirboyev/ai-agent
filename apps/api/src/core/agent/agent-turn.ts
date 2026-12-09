@@ -1,4 +1,5 @@
 import { knowledgeQuery } from './knowledge-query.js';
+import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
   normalizeForMatching,
@@ -1078,12 +1079,21 @@ async function runAgentTurnLegacyAlphabet(
       const found = await stopwatch.time('search', () =>
         tools.searchKnowledge(
           knowledgeQuery(input.customerText, input.history),
+          { discountQuestion: intent === 'discount' },
         ),
       );
+      // A discount answer must state a discount itself; an unrelated passage
+      // is no verified discount (ADR 108).
+      const passages = facts
+        .list()
+        .flatMap((fact) =>
+          fact.value.kind === 'knowledge' ? [fact.value.text] : [],
+        );
       if (
         found.ok &&
         found.outcome === 'FOUND' &&
-        facts.list().some((fact) => fact.value.kind === 'knowledge')
+        passages.length > 0 &&
+        (intent !== 'discount' || passages.some(statesDiscount))
       )
         policyOutcome = found;
     } catch (error: unknown) {
@@ -2078,12 +2088,16 @@ async function runAgentTurnLegacyAlphabet(
     // ADR 108: a message that gave no slot and no contact (a contact decline, a
     // thanks, a question) is not the same empty search again: it is answered
     // as a normal message instead of repeating the no-results text.
-    // The report may be several turns old (a conversational reply sat between).
+    // The report may be older (a conversational reply sat between), but the
+    // escape is bounded: two replies after the report, and never for a
+    // message that is itself a search; then the old path (list, handover) runs.
+    const turns = input.progress?.priorTurns ?? [];
+    const markAt = turns.reduce(
+      (at, t, i) => (t.askedSlot === NO_RESULTS_MARK ? i : at),
+      -1,
+    );
     const reported =
-      again ||
-      (input.progress?.priorTurns ?? []).some(
-        (turn) => turn.askedSlot === NO_RESULTS_MARK,
-      );
+      markAt >= 0 && intent !== 'search' && turns.length - 1 - markAt <= 1;
     if (reported && !gaveSlot && input.contact?.givenNow !== true) {
       const worded = await conversationalReply({
         kind: 'conversation',

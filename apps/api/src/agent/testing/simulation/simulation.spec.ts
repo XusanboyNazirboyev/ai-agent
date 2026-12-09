@@ -35,11 +35,15 @@ describe('scenario suites (roadmap slice 1)', () => {
   it('seeds travel with a synthetic, partial knowledge fixture', () => {
     const fixture = JSON.parse(
       readFileSync(resolve(root, 'eval/knowledge/travel-demo.json'), 'utf8'),
-    ) as { description: string; documents: { text: string }[] };
+    ) as { description: string; documents: { id: string; text: string }[] };
     expect(fixture.description).toMatch(/SYNTHETIC/u);
-    const text = fixture.documents.map((d) => d.text).join(' ');
-    // ADR 108: deposit/discount documents added; baggage and child prices stay unknown.
-    expect(text).not.toMatch(/kg|bepul|bagaj/iu);
+    // ADR 108: only the named deposit and discount documents may state numbers,
+    // percents or discounts; every other document keeps the old strictness.
+    const strict = fixture.documents
+      .filter((d) => !['deposit', 'discounts'].includes(d.id))
+      .map((d) => d.text)
+      .join(' ');
+    expect(strict).not.toMatch(/\d|kg|%|bepul|depozit/iu);
     const kbScenarios = scenarios.filter(
       (s) => s.pack === 'travel' && s.expect.kbHadAnswer,
     );

@@ -395,4 +395,32 @@ describe('knowledge-first policy questions (ADR 108)', () => {
       'NEGOTIATION',
     );
   });
+
+  it('a discount request with only an unrelated passage still goes to a person', async () => {
+    const result = await ask(
+      'SHOW_VERIFIED_DISCOUNT',
+      'discount',
+      'Sintetik demo: transfer ikki tomonga kiradi.',
+    );
+    expect(result.handover).toBe('NEGOTIATION');
+  });
+
+  it('an ordinary question never gets discount passages, even when discounts are shown', async () => {
+    const pack = packForTenant(
+      KNOWLEDGE_ONLY_PACK,
+      policy('SHOW_VERIFIED_PRICE', 'SHOW_VERIFIED_DISCOUNT'),
+    );
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ]),
+      pack,
+      connector: null,
+      knowledge: knowing('Sintetik demo: hozir Turkiyaga chegirma bor.'),
+      text: 'darslar qanday o‘tadi',
+    });
+    const shown = result.facts.map((f) => JSON.stringify(f.value)).join(' ');
+    expect(shown).not.toMatch(/chegirma/u);
+  });
 });
