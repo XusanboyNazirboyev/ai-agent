@@ -9,6 +9,7 @@ import {
   ownerClient,
   tenantScoped,
 } from '../../persistence/testing/test-clients.js';
+import { runWithTenant } from '../../persistence/tenant-context.js';
 import { PrismaChannelSecretStore } from '../../secrets/channel-secret-store.js';
 import { createKeyring, SecretCipher } from '../../secrets/secret-cipher.js';
 import { hashLinkCode } from '../../team/telegram-link.js';
@@ -185,8 +186,11 @@ async function rig(): Promise<Rig> {
         principal: { tenantId, operatorId, role },
       } as unknown as InboxRequest;
       return {
-        telegramLink: (id) => controller.telegramLink(request, id),
-        telegramUnlink: (id) => controller.telegramUnlink(request, id),
+        // Production sets the tenant at the HTTP edge; strict RLS needs it here.
+        telegramLink: (id) =>
+          runWithTenant(tenantId, () => controller.telegramLink(request, id)),
+        telegramUnlink: (id) =>
+          runWithTenant(tenantId, () => controller.telegramUnlink(request, id)),
       };
     },
   };
