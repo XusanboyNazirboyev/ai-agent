@@ -268,10 +268,11 @@ export async function deliverProposalNotice(
     }
     throw error;
   }
+  // The message is out: a failed audit write must not make the job retry and send it twice.
   await audit(prisma, tenantId, 'knowledge.proposals_sent', outboxId, {
     count,
     source,
-  });
+  }).catch(() => logger.warn('knowledge.proposals_sent audit write failed'));
 }
 
 export async function proposalNoticeExhausted(
