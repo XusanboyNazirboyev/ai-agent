@@ -1054,24 +1054,54 @@ async function runAgentTurnLegacyAlphabet(
     (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
 
-  // ADR 105: the bot never offers, negotiates or promises a discount itself
-  // (owner 2026-12-08: "chegirma bermaslik joyida qolsin"). DISALLOW says so
-  // without claiming the business has none; every other mode hands it to a
-  // person. shortcut: SHOW_VERIFIED_DISCOUNT acts as HANDOVER because no
-  // connector supplies verified discounts yet; add a discount fact kind first.
-  if (intent === 'discount') {
+  // ADR 105/108: the bot never offers, negotiates or promises a discount
+  // itself (owner 2026-12-08). DISALLOW says so without claiming the business
+  // has none. A question about payment terms (negotiation) or, when the
+  // business shows verified discounts, a discount question is answered from
+  // the knowledge when it has an answer (ADR 108); without one it goes to a
+  // person as before.
+  if (intent === 'discount' && commercial.discountHandling === 'DISALLOW') {
     route = 'discount_policy';
-    if (commercial.discountHandling === 'DISALLOW')
-      return finish(
-        unrepeated(locale().templates.discountUnavailable),
-        'ANSWERED',
+    return finish(
+      unrepeated(locale().templates.discountUnavailable),
+      'ANSWERED',
+    );
+  }
+  let policyOutcome: ToolOutcome | undefined;
+  if (
+    (intent === 'negotiation' ||
+      (intent === 'discount' &&
+        commercial.discountHandling === 'SHOW_VERIFIED_DISCOUNT')) &&
+    tools?.available().includes('knowledge_search') === true
+  ) {
+    try {
+      const found = await stopwatch.time('search', () =>
+        tools.searchKnowledge(
+          knowledgeQuery(input.customerText, input.history),
+        ),
       );
+      if (
+        found.ok &&
+        found.outcome === 'FOUND' &&
+        facts.list().some((fact) => fact.value.kind === 'knowledge')
+      )
+        policyOutcome = found;
+    } catch (error: unknown) {
+      if (error instanceof BudgetExhaustedError)
+        return handover(budgetHandoverReason(error.reason), {
+          budgetStop: error.reason,
+        });
+      throw error;
+    }
+  }
+  if (intent === 'discount' && !policyOutcome) {
+    route = 'discount_policy';
     return handover('NEGOTIATION');
   }
 
   // 3. Handover intents and missing search information.
   const reason = intent ? HANDOVER_INTENTS[intent] : undefined;
-  if (reason) {
+  if (reason && !(intent === 'negotiation' && policyOutcome)) {
     route = 'intent_handover';
     // Owner screenshot 2026-12-08: "can I talk by phone, give me the number"
     // got only "request saved", twice. The business's own phone (profile,
@@ -1675,7 +1705,9 @@ async function runAgentTurnLegacyAlphabet(
     tools.available().includes('knowledge_search') &&
     intent === 'details' &&
     firstMissing(pack, slots, 'search') !== undefined;
-  const knowledgeTurn = !regulated && (knowledgeOnly || generalQuestion);
+  const knowledgeTurn =
+    !regulated &&
+    (knowledgeOnly || generalQuestion || policyOutcome !== undefined);
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
@@ -1884,11 +1916,13 @@ async function runAgentTurnLegacyAlphabet(
     // D4 bent lightly: code still decides the step; the model words the answer before it.
     if (details) pendingStep = details;
     try {
-      knowledgeOutcome = await stopwatch.time('search', () =>
-        tools.searchKnowledge(
-          knowledgeQuery(input.customerText, input.history),
-        ),
-      );
+      knowledgeOutcome =
+        policyOutcome ??
+        (await stopwatch.time('search', () =>
+          tools!.searchKnowledge(
+            knowledgeQuery(input.customerText, input.history),
+          ),
+        ));
     } catch (error: unknown) {
       if (error instanceof BudgetExhaustedError)
         return handover(budgetHandoverReason(error.reason), {
@@ -2041,6 +2075,20 @@ async function runAgentTurnLegacyAlphabet(
     // the second empty search in a row (or nothing to list) goes to a person.
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;
+    // ADR 108: a message that gave no slot and no contact (a contact decline, a
+    // thanks, a question) is not the same empty search again: it is answered
+    // as a normal message instead of repeating the no-results text.
+    if (again && !gaveSlot && input.contact?.givenNow !== true) {
+      const worded = await conversationalReply({
+        kind: 'conversation',
+        convey: '',
+        ask: '',
+      });
+      return finish(
+        worded ?? unrepeated(locale().templates.anythingElse),
+        'ANSWERED',
+      );
+    }
     const titleSlot = pack.slots.find(
       (slot) =>
         slot.requiredFor.includes('search') &&

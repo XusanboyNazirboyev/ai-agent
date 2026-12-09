@@ -134,6 +134,25 @@ describe('nothing found (ADR 073)', () => {
     expect(result.reply.trim().endsWith(uz.templates.offerOperator)).toBe(true);
   });
 
+  it('an unrelated follow-up after no results does not repeat the no-results text (ADR 108)', async () => {
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'other'),
+        { kind: 'tools', text: 'Tushunarli, shu yerda davom etamiz.' },
+      ]),
+      text: 'Telefon raqamimni bermayman',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+        progress: { priorTurns: [noResults] },
+      },
+    });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.handover).toBeUndefined();
+    expect(result.reply).not.toContain(uz.templates.noResults);
+  });
+
   it('a second empty search in a row goes to a person', async () => {
     const { result } = await runTurn({
       pack: PLAIN_EDUCATION_PACK,

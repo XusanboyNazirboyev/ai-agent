@@ -21,3 +21,7 @@ One shared constant `TRAVEL_GENERIC_GUIDANCE` in `apps/api/src/packs/travel/trav
 - Tests: 9 new simulation scenarios (tour-26..34), 3 scripted uz-Latn cases, demo KB gains deposit, installments, discounts and meal-plan documents (fictional); tour-18 now expects the KB deposit. Insurance stays "not included" in the demo KB (tour-11, tour-19 depend on it).
 - Live simulation results are not measured yet; prompt wording is unverified against a real model.
 - Native-speaker review of the Uzbek sample wording is still open.
+
+## Amendment: code changes after the first live simulation (22/34)
+- Payment-term questions (`negotiation`: deposit, installments) and, in `SHOW_VERIFIED_DISCOUNT`, discount questions search the knowledge first; an answer is worded through the normal knowledge turn and guardrail, otherwise the old `NEGOTIATION` handover. Simulation travel tenant uses `SHOW_VERIFIED_DISCOUNT`.
+- After a no-results reply, a message that changes no search slot (contact decline, thanks, question) is answered normally and does not repeat the no-results text; a second empty search with changed slots still hands over.

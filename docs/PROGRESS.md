@@ -37,7 +37,8 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 - **What.** Shared `TRAVEL_GENERIC_GUIDANCE` rules for travel@1 and travel@2: general price factors once, per-person/group, child price depends on age (ask it), installments/deposit/discounts deferred to a colleague without KB; KB-only list unchanged. Simulation scenarios tour-26..34, tour-18 reworked, 3 scripted cases, demo KB documents (fictional).
 - **Owner decisions 2026-12-09.** `ALERTS_ENABLED` stays off on staging. Owner checked the updated-alphabet replies on staging: good.
-- **Not done.** No live LLM simulation run (owner decides); native-speaker review.
+- **Step 2 (code, after live sim 22/34).** `core/agent/agent-turn.ts`: negotiation and (SHOW_VERIFIED_DISCOUNT) discount questions search the knowledge first, else handover as before; `tools.ts` keeps discount passages in that mode; a no-results reply is not repeated when no search slot changed. Sim world: travel tenant uses SHOW_VERIFIED_DISCOUNT. ADR 105 amended.
+- **Not done.** No live LLM simulation rerun (owner decides); native-speaker review.
 
 ## 2026-12-08 (feat/uz-updated-alphabet): replies in the updated Uzbek Latin alphabet (ADR 107)
 
