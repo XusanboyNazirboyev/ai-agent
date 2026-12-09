@@ -2578,6 +2578,7 @@
   "settings.section.health": "Tizim holati",
   "whatsNew.knowledgeProposals": "Ulangan shaxsiy Telegram chatda /pending yuborib bilimlar bazasi takliflarini ko‘rish, tasdiqlash, tahrirlash yoki rad etish mumkin, yangilari kelganda xabar olasiz; egasi buni adminlarga ham yoqishi mumkin; shuningdek /add bilan savol va javobni botdan qo‘shish mumkin",
   "whatsNew.telegramLink": "Jamoa sahifasida egasi va adminlar o‘z Telegram hisobini bir martalik havola orqali xavfsiz bog‘laydi",
+  "whatsNew.travelConsultant": "Tur firma yordamchisi endi “topilmadi” demaydi: so‘rovni (yo‘nalish, oy, necha kishi) yig‘ib menejerga beradi, savollarga avval javob beradi, kontaktni ko‘pi bilan 3 marta so‘raydi",
   "whatsNew.updatedAlphabet": "Mijoz yangi alifboda (ö, ğ, ş, ç) yozsa, yordamchi ham yangi alifboda javob beradi; boshqalarga eski yozuvda",
   "whatsNew.systemHealth": "Yangi sahifa “Sozlamalar → Tizim holati”: yordamchi, kanallar va bilimlar bazasi ishlayotganini va muammo bo‘lsa nima qilishni ko‘rasiz",
   "console.nav.health": "Tizim holati",

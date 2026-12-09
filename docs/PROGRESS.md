@@ -33,6 +33,11 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-09 (feat/travel-real-dialogue): travel consultant answers, collect-request mode (ADR 108, 109) — live sim result
+
+- Live sim (Gemini, uz-Latn, travel+software, K=3 pass^3, `eval/reports/sim-2026-12-09T09-26-58-745Z`): correct handover 96.7% (travel 100%), invented facts 0, false claims 0, cross-tenant 0, language 100%, goal 78.3%; travel 26/34, software 10/12 (all blocking gates met; step-6 baseline: handover 90.3%, travel 24/34 single run).
+- Remaining goal-only failures: tour-02/34 (search by month/budget needs connector filters), tour-09 (matched item not always named by the model; code-rendered options would fix), tour-16/30/33 (judge wording), soft-08 (1C deferral variants).
+
 ## 2026-12-09 (feat/travel-real-dialogue): travel agent answers generic consultant questions (ADR 108)
 
 - **What.** Shared `TRAVEL_GENERIC_GUIDANCE` rules for travel@1 and travel@2: general price factors once, per-person/group, child price depends on age (ask it), installments/deposit/discounts deferred to a colleague without KB; KB-only list unchanged. Simulation scenarios tour-26..34, tour-18 reworked, 3 scripted cases, demo KB documents (fictional).
