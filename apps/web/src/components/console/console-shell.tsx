@@ -32,11 +32,12 @@ export function useConsole(): ConsoleValue {
 }
 
 type Section =
-  'overview' | 'tenants' | 'plans' | 'admins' | 'audit' | 'security';
+  'overview' | 'tenants' | 'health' | 'plans' | 'admins' | 'audit' | 'security';
 
 const NAV: { key: Section; href: string; icon: IconName; owner?: boolean }[] = [
   { key: 'overview', href: '/console/overview', icon: 'chart' },
   { key: 'tenants', href: '/console', icon: 'users' },
+  { key: 'health', href: '/console/health', icon: 'alert' },
   { key: 'plans', href: '/console/plans', icon: 'database' },
   { key: 'admins', href: '/console/admins', icon: 'user', owner: true },
   { key: 'audit', href: '/console/audit', icon: 'note' },
@@ -52,6 +53,7 @@ function navKey(section: Section): string {
 
 function sectionOf(pathname: string): Section {
   if (pathname.startsWith('/console/overview')) return 'overview';
+  if (pathname.startsWith('/console/health')) return 'health';
   if (pathname.startsWith('/console/plans')) return 'plans';
   if (pathname.startsWith('/console/admins')) return 'admins';
   if (pathname.startsWith('/console/audit')) return 'audit';

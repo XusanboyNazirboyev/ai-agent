@@ -15,6 +15,7 @@ const ALL: SettingsSection[] = [
   'team',
   'security',
   'history',
+  'health',
   'general',
 ];
 
@@ -64,6 +65,7 @@ describe('settings groups', () => {
       team: '/settings/team',
       security: '/settings/security',
       history: '/settings/history',
+      health: '/settings/health',
       general: '/settings',
     });
   });

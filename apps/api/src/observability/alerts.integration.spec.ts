@@ -32,6 +32,26 @@ const db = ownerClient();
 const app = appClient();
 const prisma = app as unknown as PrismaService;
 const privileged = { db } as PrivilegedDatabase;
+// The alert scan also computes health per tenant (ADR 106), too slow for the
+// thousands of tenants in the shared database: discover only this run's.
+const RUN = randomUUID().slice(0, 8);
+const alertsPrivileged = {
+  db: new Proxy(db, {
+    get: (target, prop, receiver): unknown =>
+      prop === 'channelAccount'
+        ? {
+            findMany: (args: { where: object }): unknown =>
+              target.channelAccount.findMany({
+                ...args,
+                where: {
+                  ...args.where,
+                  externalAccountId: { startsWith: `al-${RUN}-` },
+                },
+              } as never),
+          }
+        : Reflect.get(target, prop, receiver),
+  }),
+} as unknown as PrivilegedDatabase;
 afterAll(async () => {
   await Promise.all([db.$disconnect(), app.$disconnect()]);
 });
@@ -41,6 +61,10 @@ afterEach(() => {
 
 const SETTINGS: Record<string, unknown> = {
   ALERTS_ENABLED: true,
+  NODE_ENV: 'test',
+  LLM_PROVIDER: 'mock',
+  LLM_TRUSTED_PROVIDERS: ['mock'],
+  LLM_ALLOW_REAL_CUSTOMER_DATA: 'false',
   ALERT_BUDGET_PERCENT: 80,
   ALERT_CRM_FAILURES_PER_HOUR: 5,
   ALERT_OUTBOX_BACKLOG_MINUTES: 10,
@@ -53,7 +77,7 @@ const alerts = (overrides: Record<string, unknown> = {}): AlertsService =>
     {
       get: (key: string) => ({ ...SETTINGS, ...overrides })[key],
     } as unknown as ConfigService<AppEnvironment, true>,
-    privileged,
+    alertsPrivileged,
   );
 
 // Far in the future, so rows that other tests left in the shared test
@@ -89,7 +113,7 @@ async function tenant(
     data: {
       tenantId: t.id,
       channelType: 'telegram',
-      externalAccountId: `al-${suffix}`,
+      externalAccountId: `al-${RUN}-${suffix}`,
       status: 'ACTIVE',
       operatorChatId: options.withChat === false ? null : '-100777',
     },
@@ -169,7 +193,7 @@ async function failedLeads(f: Fixture, count: number, at: Date): Promise<void> {
   }
 }
 
-const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
+const allAlerts = (tenantId: string): Promise<unknown[]> =>
   db.outboxEvent
     .findMany({
       where: { tenantId, type: OPERATOR_ALERT_EVENT },
@@ -177,6 +201,12 @@ const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
       select: { payload: true, idempotencyKey: true },
     })
     .then((rows) => rows.map((row) => row.payload));
+// Budget and CRM tests ignore health alerts (a fixture without knowledge
+// documents has a knowledge FAIL); the health tests read all of them.
+const queuedAlerts = (tenantId: string): Promise<unknown[]> =>
+  allAlerts(tenantId).then((all) =>
+    all.filter((p) => (p as { kind: string }).kind !== 'HEALTH_FAIL'),
+  );
 
 describe('operator alerts (fixed clock)', () => {
   // Seven scans, each visiting every tenant with an operator group in the
@@ -284,6 +314,63 @@ describe('operator alerts (fixed clock)', () => {
         text: 'Внимание: 7 лидов не удалось передать в CRM за последний час',
       },
     ]);
+  });
+});
+
+describe('health alerts (ADR 106)', () => {
+  const failTurns = async (f: Fixture, count: number): Promise<void> => {
+    for (let i = 0; i < count; i += 1)
+      await db.agentTurn.create({
+        data: {
+          tenantId: f.tenantId,
+          conversationId: f.conversationId,
+          channelAccountId: f.accountId,
+          idempotencyKey: `h-${randomUUID()}`,
+          attempt: 1,
+          mode: 'LIVE',
+          status: 'FAILED',
+          claimToken: 'x',
+          leaseExpiresAt: NOW,
+          answeredSequence: 1,
+          seenInboundSequence: 1,
+          conversationVersion: 1,
+          inboundEventIds: [],
+          correlationId: 'c',
+          createdAt: minutesAgo(10 + i),
+        },
+      });
+  };
+  const healthAlerts = async (f: Fixture): Promise<{ check: string }[]> =>
+    (await allAlerts(f.tenantId)).filter(
+      (p) => (p as { kind: string }).kind === 'HEALTH_FAIL',
+    ) as { check: string }[];
+
+  it('queues one alert per tenant, check and UTC day for FAIL, none for OK or IDLE', async () => {
+    const quiet = await tenant();
+    const failing = await tenant();
+    await failTurns(failing, 3);
+    const errors: string[] = [];
+    vi.spyOn(Logger.prototype, 'error').mockImplementation((m: unknown) => {
+      errors.push(String(m));
+    });
+    const service = alerts();
+    await service.scanDue(NOW);
+    await service.scanDue(new Date(NOW.getTime() + 60_000)); // same day, same hour
+    expect(
+      (await healthAlerts(quiet)).filter((a) => a.check !== 'knowledge'),
+    ).toEqual([]);
+    const sent = await healthAlerts(failing);
+    expect(sent.filter((a) => a.check === 'ai')).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: 'HEALTH_FAIL', family: 'ai' });
+    const logs = errors.filter(
+      (e) => e.includes('alert.health_fail') && e.includes(failing.tenantId),
+    );
+    expect(logs.filter((e) => e.includes('"check":"ai"'))).toHaveLength(1);
+    // Next UTC day: failing turns are older than 24 h, so the check is not FAIL.
+    await alerts().scanDue(new Date('2031-03-16T10:30:00Z'));
+    expect(
+      (await healthAlerts(failing)).filter((a) => a.check === 'ai'),
+    ).toHaveLength(1);
   });
 });
 

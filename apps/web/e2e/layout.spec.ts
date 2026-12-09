@@ -83,6 +83,7 @@ test.describe('no overflow in the signed-in pages', () => {
           '/agent/knowledge',
           '/settings/pipeline',
           '/settings/crm',
+          '/settings/health',
           '/analytics',
         ]) {
           await page.goto(path);

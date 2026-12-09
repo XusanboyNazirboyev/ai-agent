@@ -8,6 +8,8 @@ export interface ScanRecord {
   startedAt?: string;
   finishedAt?: string;
   conversations?: number;
+  /** Customer messages answered by staff that the scan collected (ADR 106); absent on older records. */
+  pairs?: number;
   suggestions?: number;
   /** A short code, never provider or customer text. */
   error?: string;

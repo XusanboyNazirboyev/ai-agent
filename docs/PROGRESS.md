@@ -8,6 +8,23 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 - **Tests.** Converter and detection cases plus two turn-level tests in `apps/api/src/agent/uzbek-orthography.spec.ts`.
 - **Not done.** Native-speaker review; `interruptedTurnResult` fallback stays legacy.
 
+## 2026-12-08 (feat/system-health): system health and early warning (ADR 106), released to staging 2026-12-09 (9bf98962)
+
+- **Why (owner).** Problems must be found before the owner complains. Today they are found by reading `docker logs` over SSM. `ALERTS_ENABLED` is unset on staging (checked 2026-12-08), so no alert runs there.
+- **B1 done (not released).** `systemHealth()` computes channel, ai, knowledge, handover, cost and learning checks (OK/WARN/FAIL/IDLE plus a code and facts, no customer text).
+  - Endpoint: `GET /api/v1/system-health`.
+  - The learning scan now stores `pairs` and gives a reason for 0 FAQs (no conversations, no staff answers, no repeated questions) or STALLED.
+  - Tests: unit 10, integration 4 (tenant isolation; channel FAIL and ai FAIL; a seeded phone never appears in the result).
+- **B2 done (not released).** `GET /api/v1/platform/health` (platform admins; route follows the other platform controllers; optional `?tenantId=`) lists active tenants (cap 200, sequential, each under its own tenant context) with the worst status and codes per family. `AlertsService.scanDue` queues `HEALTH_FAIL` for channel, ai, knowledge and learning FAIL, once per tenant, check and UTC day, rendered in uz/ru/en, and logs `alert.health_fail` at most hourly per tenant and check. One tenant's failure does not stop the scan.
+  - The alerts integration spec now sets a 240 s test timeout: each scan computes health for every tenant of the shared test database.
+- **B3 done (not released).** Web: Settings → "Tizim holati" (`/settings/health`, every role), console `/console/health` (table of tenants with worst status and codes per family, error rows, link to the tenant), What's new `systemHealth`.
+  - Every code has title, text and next step in uz/ru/en (`health.c.<family>.<CODE>.*`); a unit test reads the API source and fails if a code has no text.
+  - The API returns no account name in the facts; the page shows the channel's display name from `/api/v1/channels` (fallback: the channel type).
+  - Tests: web unit 627 pass (new: system-health lib, both pages).
+- **Next.**
+  - Owner step: set `ALERTS_ENABLED=true` on staging.
+- **Do not touch.** The local `feat/production-pilot` has diverged from origin (e7ccb850, 131 commits not on origin). Work branches start from `origin/feat/production-pilot`.
+
 ## 2026-12-08 (feat/commercial-policy): per-business price and discount policy (ADR 105)
 
 - **Why.** `hidePrices` was one flag per pack, shared by every tenant on it. Owner rules are prompt text: they cannot decide routing, tool access or which facts are shown.

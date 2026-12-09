@@ -61,6 +61,7 @@ const ALLOWED = new Map([
     'Payme callbacks route an order; GetStatement spans the merchant (ADR 084)',
   ],
   ['platform/platform-overview.controller.ts', 'platform overview totals'],
+  ['platform/platform-health.controller.ts', 'platform health: list tenants'],
   // S6: queues. The relay and the scheduler find due work of every tenant;
   // each job then runs under runWithTenant.
   ['channels/telegram/telegram-queue.runtime.ts', 'outbox relay'],

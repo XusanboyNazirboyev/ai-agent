@@ -7,6 +7,7 @@ import { PlatformAdminsController } from './platform-admins.controller.js';
 import { PlatformAuditController } from './platform-audit.controller.js';
 import { PlatformAuthController } from './platform-auth.controller.js';
 import { PlatformBillingController } from './platform-billing.controller.js';
+import { PlatformHealthController } from './platform-health.controller.js';
 import { PlatformOverviewController } from './platform-overview.controller.js';
 import { PlatformPlansController } from './platform-plans.controller.js';
 import { PlatformSessionGuard } from './platform-session.guard.js';
@@ -37,6 +38,7 @@ import { SignInController } from './sign-in.controller.js';
     PlatformTenantsController,
     PlatformBillingController,
     PlatformOverviewController,
+    PlatformHealthController,
     PlatformPlansController,
     PlatformAdminsController,
     PlatformAuditController,
