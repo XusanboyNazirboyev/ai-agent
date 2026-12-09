@@ -4,6 +4,7 @@ import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import { LlmError } from '../core/llm/llm-provider.js';
 import { usdToNano } from '../core/llm/pricing.js';
 import { EN, RU, UZ_CYRL, UZ_LATN } from '../locales/locale-packs.js';
+import { INTENT_HELP } from '../core/agent/prompts.js';
 import {
   ScriptedLlmProvider,
   type ScriptStep,
@@ -1181,4 +1182,49 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
       }
     },
   );
+});
+
+// ADR 108 review: the deferral check is for 'conversation' replies only and
+// matches whole phrases, never a bare verb.
+describe('deferral replies', () => {
+  it('a capabilities reply with "javob beradi" is sent unchanged', async () => {
+    const reply =
+      'Savollaringizga javob beradi va kurs tanlashga yordam beraman.';
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'capabilities'), {
+        kind: 'tools',
+        text: reply,
+      }),
+      text: 'Nima qila olasiz?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: { conversationLocale: 'uz-Latn' },
+    });
+    expect(result.reply).toContain('javob beradi');
+  });
+});
+
+describe('deferral check scope', () => {
+  it('an ask_detail reply with "Уточните" is sent unchanged', async () => {
+    const reply =
+      'Понятно. Уточните, пожалуйста, какой предмет вас интересует?';
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'search', 'ru', 'Cyrl'), {
+        kind: 'tools',
+        text: reply,
+      }),
+      text: 'Хочу курс',
+      pack: PLAIN_EDUCATION_PACK,
+      input: { conversationLocale: 'ru' },
+    });
+    expect(result.reply).toContain('Уточните');
+  });
+});
+
+describe('intent help (ADR 108 review)', () => {
+  it('regulated_info is state rules only; the business terms are details', () => {
+    expect(INTENT_HELP.regulated_info).toMatch(/state authority/u);
+    expect(INTENT_HELP.regulated_info).toMatch(/payment methods/u);
+    expect(INTENT_HELP.details).toMatch(/changed or cancelled/u);
+    expect(INTENT_HELP.booking_interest).toMatch(/THEIR OWN/u);
+  });
 });

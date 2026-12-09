@@ -115,6 +115,16 @@ describe('hidePrices pack (travel@2)', () => {
     );
     expect(done.result.handover).toBe('REQUEST_COMPLETE');
     expect(done.result.reply).toBe(pack.handoverMessage!['en']);
+    // ADR 109: the collected request travels with the handover for the operator.
+    expect(
+      Object.fromEntries(
+        Object.entries(done.result.slots).map(([k, v]) => [k, v.value]),
+      ),
+    ).toMatchObject({
+      destination: 'Antalya',
+      travelDate: 'July',
+      travellers: '2 adults',
+    });
     expect(done.result.facts.some((f) => f.value.kind === 'price')).toBe(false);
   });
 

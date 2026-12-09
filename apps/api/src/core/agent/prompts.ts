@@ -38,7 +38,7 @@ function historyBlock(history: readonly HistoryEntry[]): string {
   return `<history>\n${lines.join('\n')}\n</history>`;
 }
 
-const INTENT_HELP: Readonly<Record<Intent, string>> = {
+export const INTENT_HELP: Readonly<Record<Intent, string>> = {
   greeting: 'only greets, nothing else',
   search: 'wants to find or choose an item',
   details:
@@ -60,7 +60,7 @@ const INTENT_HELP: Readonly<Record<Intent, string>> = {
     'asks about their own existing account, payments or personal records',
   ai_question: 'asks whether they are talking to a bot, an AI or a person',
   regulated_info:
-    'asks about legal, regulatory or official-requirement rules: what a law or authority requires (visas, permits, entry or document rules), even when the message also names a place or an item',
+    "asks only what a law or a state authority requires (visas, permits, entry or official-document rules), even when the message also names a place or an item. The business's own payment methods, currencies, booking, change or refund terms are details, even when they sound like rules",
   capabilities:
     'asks in general what the assistant can do or help with, or who they are writing to (not whether it is a bot, not which items exist, not which languages)',
   catalog_overview:

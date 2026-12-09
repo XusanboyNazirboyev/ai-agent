@@ -71,3 +71,28 @@ describe('deferral stems match the real replies (live sim 2026-12-09)', () => {
     expect(defers(UZ_LATN.templates.contactPurpose)).toBe(false);
   });
 });
+
+describe('date-only values stored as UTC midnight', () => {
+  it('renders no time for UTC midnight in Asia/Tashkent and keeps a real time', () => {
+    expect(
+      formatDateTime(UZ_LATN, '2027-06-15T00:00:00Z', 'Asia/Tashkent'),
+    ).toBe('15-iyun, 2027');
+    expect(formatDateTime(EN, '2027-06-15T09:30:00Z', 'Asia/Tashkent')).toMatch(
+      /2:30/u,
+    );
+  });
+});
+
+describe('party size units (ADR 108 review)', () => {
+  it.each(['12 iyun', '15 may', '5 000 so‘m'])('%s stays invalid', (text) => {
+    expect(mergeSlots(TRAVEL_PACK, {}, { partySize: text }).invalid).toEqual([
+      'partySize',
+    ]);
+  });
+  it('accepts the listed units', () => {
+    for (const text of ['4 nafar', '3 киши', '2 человека'.replace('а', '')])
+      expect(mergeSlots(TRAVEL_PACK, {}, { partySize: text }).invalid).toEqual(
+        [],
+      );
+  });
+});

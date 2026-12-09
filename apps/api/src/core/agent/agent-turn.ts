@@ -1404,6 +1404,7 @@ async function runAgentTurnLegacyAlphabet(
       // ADR 108: "a colleague will check" is no answer; the system hands over.
       const normalized = normalizeForMatching(reply.text);
       if (
+        brief.kind === 'conversation' &&
         locales
           .all()
           .some((l) =>
@@ -1864,7 +1865,7 @@ async function runAgentTurnLegacyAlphabet(
       const worded = await conversationalReply({
         kind: 'ask_detail',
         convey:
-          'The business arranges trips to any destination through its partners and a colleague prepares the best options. Never say a list or catalog is empty or missing.',
+          'The business can arrange the request through its partners and a colleague prepares the best options. Never say a list or catalog is empty or missing.',
         ask: question,
       });
       return finish(worded ?? question, 'ANSWERED', { askedSlot: next?.key });

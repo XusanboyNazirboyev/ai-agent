@@ -510,17 +510,25 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(refused.result.handover).toBeUndefined();
   });
 
-  it('a model reply that only defers to a person is treated as NO_ANSWER (ADR 108)', async () => {
-    const { result } = await run(
-      '1C bilan ishlaydimi?',
-      [
-        extraction({}, 'other', 'uz', 'Latn', pack),
-        { kind: 'tools', text: 'Operatorimiz tekshirib aytadi.' },
-        { kind: 'tools', text: 'Operatorimiz tekshirib aytadi.' },
-      ],
-      empty,
-    );
-    expect(result.reply).not.toMatch(/tekshirib aytadi/u);
+  it('a conversation reply that only defers to a person is treated as NO_ANSWER (ADR 108)', async () => {
+    const clarify =
+      'Bu integratsiya haqida tasdiqlangan ma’lumot yo‘q. Qaysi jarayonni ulamoqchisiz?';
+    for (const deferred of [
+      'Operatorimiz tekshirib aytadi.',
+      '1C buxgalteriya bilan integratsiya bo‘yicha aniq ma’lumotni operatorimiz tez orada sizga yetkazadi.',
+    ]) {
+      const { result } = await run(
+        '1C bilan integratsiya bormi?',
+        [
+          extraction({}, 'other', 'uz', 'Latn', pack),
+          { kind: 'tools', text: deferred },
+          { kind: 'tools', text: clarify },
+        ],
+        empty,
+      );
+      // The deferral never reaches the customer; the clarification does.
+      expect(result.reply, deferred).toBe(clarify);
+    }
   });
 
   it('a "yo‘q" to a contact ask is a calm decline, not a search (owner 2026-12-07)', async () => {

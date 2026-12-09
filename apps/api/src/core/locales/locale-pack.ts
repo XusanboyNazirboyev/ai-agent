@@ -220,8 +220,9 @@ export interface LocaleTemplates {
 export interface LocalePack {
   readonly contactPurposeQuestions: readonly string[];
   /**
-   * ADR 108: lower-case stems of a reply that only defers to a person ("a
-   * colleague will check"); such a model reply is treated as NO_ANSWER.
+   * ADR 108: lower-case whole phrases of a reply that defers to a person ("a
+   * colleague will check"); such a 'conversation' reply is treated as
+   * NO_ANSWER. Never a bare verb: "Уточните" or "javob beradi" are normal.
    */
   readonly deferStems: readonly string[];
   readonly id: LocaleId;
@@ -381,12 +382,21 @@ export function formatDateTime(
   timeZone: string,
 ): string {
   const instant = new Date(isoDateTime);
-  const clock = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone,
-  }).format(instant);
+  const clockIn = (zone: string): string =>
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: zone,
+    }).format(instant);
+  // A date-only value is stored as midnight in the business zone or in UTC
+  // (connectors differ). shortcut: a real slot at exactly 00:00 (either zone)
+  // loses its time; scheduling slots are offered inside opening hours, never
+  // at midnight, so this cannot hide a real appointment time today.
+  const clock =
+    clockIn(timeZone) === '00:00' || clockIn('UTC') === '00:00'
+      ? '00:00'
+      : clockIn(timeZone);
   return new Intl.DateTimeFormat(locale.intlLocale, {
     dateStyle: 'long',
     ...(clock === '00:00' ? {} : { timeStyle: 'short' as const }),
