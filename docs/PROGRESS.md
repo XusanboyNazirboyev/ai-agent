@@ -1,3 +1,12 @@
+## 2026-12-09 (chatgpt/knowledge-operations-safety): FAQ hard-fact suggestion invalidation
+
+- **Base.** Created from `feat/production-pilot` at `4f2eb964547e3a81c091e3ba7b1f006caac3ce87`.
+- **Fix.** When a later duplicate FAQ candidate is marked `hasHardFact`, any previously stored PENDING answer is cleared. Newly created hard-fact suggestions also persist `answer: null`. This prevents old extracted text from remaining approvable after later evidence identifies a price/date/discount/availability-like fact.
+- **Tests authored (not run).** `apps/api/src/learning/faq-suggestion-store.spec.ts`: pending answer invalidation, new hard-fact answer suppression, safe answer merge, APPROVED/DISMISSED suppression.
+- **Audit and handoff.** `docs/reports/CHATGPT_KNOWLEDGE_OPERATIONS_AUDIT.md` and `docs/reports/CLAUDE_CODE_HANDOFF_KNOWLEDGE_OPERATIONS.md` document existing learning/approval/handover components and the remaining Telegram management, notification and original-channel integration work.
+- **Verification.** Not run in this environment: local clone was blocked by DNS resolution for github.com. CI/test status must be established by Claude Code on a local checkout.
+- **Do not claim full feature complete.** Telegram knowledge administration and end-to-end Instagram-to-Telegram/operator-response workflow remain for implementation and verification.
+
 # Progress — current state
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
