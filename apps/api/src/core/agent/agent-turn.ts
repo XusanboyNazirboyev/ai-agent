@@ -679,30 +679,43 @@ async function runAgentTurnLegacyAlphabet(
       .filter((h) => h.role === 'agent')
       .slice(-count)
       .map((h) => h.text);
-  // Owner 2026-12-07: a contact ask comes after value, in varied wording, never
-  // twice in a row and never after a decline. Code decides; wording is locale/pack.
+  // Owner 2026-12-09 (ADR 108): up to three contact asks per conversation, each
+  // after the answer to the customer's message, never in consecutive replies;
+  // a bare decline gets no ask; the 2nd and 3rd offer an easier channel.
+  // shortcut: asks are counted over the loaded history window, not all time.
+  const MAX_CONTACT_ASKS = 3;
+  const contactAsksSoFar = (): number =>
+    input.history.filter(
+      (entry) => entry.role === 'agent' && asksForContact(entry.text),
+    ).length;
   const contactAskFor = (reply: string): string | undefined => {
     const contact = input.contact;
     if (!contact || contact.hasPhone || contact.givenNow) return undefined;
-    if (customerDeclinedPhone(input.customerText, input.history, locales.all()))
+    if (customerDeclinedPhone(input.customerText, [], locales.all()))
       return undefined;
-    const options = [
-      pack.contactQuestion?.[localeId],
-      locale().templates.phoneRequest,
-      ...locale().phoneRequestVariants,
-    ].filter((text): text is string => !!text);
+    const asked = contactAsksSoFar();
+    if (asked >= MAX_CONTACT_ASKS) return undefined;
+    const options =
+      asked === 0
+        ? [
+            pack.contactQuestion?.[localeId],
+            locale().templates.phoneRequest,
+            ...locale().phoneRequestVariants,
+          ]
+        : [...locale().contactRetryVariants];
+    const candidates = options.filter((text): text is string => !!text);
     const previous = recentAgentTexts(1)[0];
     if (
       previous !== undefined &&
       (replyAlreadyAsksForPhone(previous, locales.all()) ||
-        options.some((option) => previous.includes(option)))
+        candidates.some((option) => previous.includes(option)))
     )
       return undefined;
     if (/[?？؟]/u.test(reply) || replyAlreadyAsksForPhone(reply, locales.all()))
       return undefined;
-    const recent = recentAgentTexts(4);
     // Every wording used lately: no ask rather than a repeat.
-    return options.find((o) => !recent.some((text) => text.includes(o)));
+    const recent = asked === 0 ? recentAgentTexts(4) : recentAgentTexts(20);
+    return candidates.find((o) => !recent.some((text) => text.includes(o)));
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
@@ -869,11 +882,12 @@ async function runAgentTurnLegacyAlphabet(
     locales
       .all()
       .some(
-        ({ id, templates, phoneRequestVariants }) =>
+        ({ id, templates, phoneRequestVariants, contactRetryVariants }) =>
           text.includes(templates.phoneRequest) ||
           (pack.contactQuestion?.[id] !== undefined &&
             text.includes(pack.contactQuestion[id])) ||
-          phoneRequestVariants.some((variant) => text.includes(variant)),
+          phoneRequestVariants.some((variant) => text.includes(variant)) ||
+          contactRetryVariants.some((variant) => text.includes(variant)),
       );
   const contactJustAsked =
     !fromComment &&
@@ -881,6 +895,15 @@ async function runAgentTurnLegacyAlphabet(
     input.contact?.givenNow !== true &&
     lastAgentText !== undefined &&
     asksForContact(lastAgentText);
+  // ADR 108: the third contact ask went unanswered: no more asks, a person
+  // continues here (a calm line that promises no reply).
+  if (
+    contactJustAsked &&
+    input.contact &&
+    !input.contact.hasPhone &&
+    contactAsksSoFar() >= MAX_CONTACT_ASKS
+  )
+    return handover('NO_DATA', {}, locale().templates.contactNotGiven);
   // "Why do you need my number?" after a contact ask, also when the "fine,
   // ask here" reply to a decline came in between (owner screenshot 2026-12-07).
   if (
@@ -1673,13 +1696,17 @@ async function runAgentTurnLegacyAlphabet(
               ask: '',
             },
       );
-      return finish(
+      const answer =
         worded ??
-          unrepeated(
-            priceAsked ? opener : say(locale().templates.contactPurpose),
-          ),
-        'ANSWERED',
-      );
+        unrepeated(
+          priceAsked ? opener : say(locale().templates.contactPurpose),
+        );
+      // ADR 108: a required contact is asked again (at most three asks in all),
+      // after the answer, instead of waiting forever.
+      const again = contactAskFor(answer);
+      return finish(again ? `${answer}\n\n${again}` : answer, 'ANSWERED', {
+        ...(again ? { phoneRequested: true } : {}),
+      });
     }
     if (
       input.contact &&

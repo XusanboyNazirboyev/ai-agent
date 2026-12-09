@@ -170,7 +170,8 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         pack.handoverMessage!['uz-Latn'],
       );
       // Screenshot: a price question got "...uchun kerak" (the contact purpose).
-      expect(waiting.result.reply).toBe(PRICE);
+      // ADR 108: the answer comes first; a required contact may be asked again after it.
+      expect(waiting.result.reply.startsWith(PRICE)).toBe(true);
       const done = await run(
         '+998 90 123 45 67',
         [extraction({}, 'other', 'uz', 'Latn', pack)],

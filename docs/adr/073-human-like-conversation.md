@@ -97,3 +97,6 @@ Owner decision: the agent talks like a good human consultant and never repeats a
 - **Waiting for a required contact:** a non-contact message is answered by the model (kind `conversation`), not by the canned `contactPurpose` line; the template is only a fallback through `unrepeated()`, as is the early "why do you need my phone" reply.
 - **Repeat guard:** a rendered model reply equal (trimmed, whitespace-collapsed, case-insensitive) to one of the last two agent messages is regenerated once with "Your draft repeats an earlier message..."; if it still repeats, the code fallback / `unrepeated()` is used.
 - D4 is kept: code decides when to ask; the text comes from locale and pack data. Test updated for the new rule: `software.spec.ts` "after the phone question..." now supplies the ask in history.
+
+## Amendment 2026-12-09 (ADR 108)
+The 2026-12-07 rule "never ask for a contact after a decline" is replaced: at most three contact asks per conversation, each after the answer to the customer's message, never in consecutive replies; a bare decline gets a calm acknowledgement and no ask; the 2nd and 3rd ask give the reason and an easier channel (Telegram @username). If the third ask stays unanswered, the next message hands over to a person (`NO_DATA` with a calm line, `contactNotGiven`).

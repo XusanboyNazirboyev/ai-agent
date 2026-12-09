@@ -25,3 +25,6 @@ One shared constant `TRAVEL_GENERIC_GUIDANCE` in `apps/api/src/packs/travel/trav
 ## Amendment: code changes after the first live simulation (22/34)
 - Payment-term questions (`negotiation`: deposit, installments) and, in `SHOW_VERIFIED_DISCOUNT`, discount questions search the knowledge first; an answer is worded through the normal knowledge turn and guardrail, otherwise the old `NEGOTIATION` handover. Simulation travel tenant uses `SHOW_VERIFIED_DISCOUNT`.
 - After a no-results reply, a message that changes no search slot (contact decline, thanks, question) is answered normally and does not repeat the no-results text; a second empty search with changed slots still hands over.
+
+## Amendment: contact asks (owner 2026-12-09)
+Core contact logic (every pack) follows the ADR 073 amendment. Shortcuts: asks are counted over the loaded history window; the 2nd/3rd ask are locale templates (`contactRetryVariants`), not model-worded; the handover uses reason `NO_DATA`, a distinct reason would touch the shared enum and web texts.

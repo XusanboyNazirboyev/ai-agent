@@ -102,6 +102,8 @@ export interface LocaleTemplates {
   readonly phoneRequest: string;
   /** Explains why the previous reply asked for contact information. */
   readonly contactPurpose: string;
+  /** ADR 108: after the third unanswered contact ask; calm, promises no reply. */
+  readonly contactNotGiven: string;
   /**
    * Said when the knowledge has no verified passage for a question: no
    * feature is asserted, one clarifying question, no operator or contact ask.
@@ -300,6 +302,8 @@ export interface LocalePack {
    * contains a phoneAskStem so an earlier ask is always recognised.
    */
   readonly phoneRequestVariants: readonly string[];
+  /** ADR 108: second and third contact ask (reason + an easier channel); never used first. */
+  readonly contactRetryVariants: readonly string[];
 }
 
 export class LocaleRegistry {

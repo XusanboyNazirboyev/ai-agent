@@ -983,24 +983,84 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
       { role: 'agent', text: 'Marhamat, yana savol bo‘lsa yozing.' },
     ]);
     expect(later.result.phoneRequested).toBe(true);
-    const variant = UZ_LATN.phoneRequestVariants.find((v) =>
+    // ADR 108: a repeated ask offers the reason and an easier channel.
+    const variant = UZ_LATN.contactRetryVariants.find((v) =>
       later.result.reply.includes(v),
     );
     expect(variant).toBeDefined();
     expect(later.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
   });
 
-  it('never asks after a decline', async () => {
-    const { result } = await valueTurn(
-      [
-        { role: 'customer', text: 'yo‘q bermayman' },
-        { role: 'agent', text: 'Xo‘p, shu yerda davom etamiz.' },
-      ],
-      'Oflayn IELTS narxi qancha?',
-    );
+  it('a bare decline gets no ask; a later value reply asks again after the answer (ADR 108)', async () => {
+    const decline = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: 'yo‘q bermayman',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true },
+        history: [{ role: 'agent', text: UZ_LATN.templates.phoneRequest }],
+      },
+    });
+    expect(decline.result.phoneRequested).toBeUndefined();
+    const { result } = await valueTurn([
+      { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+      { role: 'customer', text: 'yo‘q bermayman' },
+      { role: 'agent', text: 'Xo‘p, shu yerda davom etamiz.' },
+    ]);
     expect(result.outcome).toBe('ANSWERED');
-    expect(result.phoneRequested).toBeUndefined();
-    expect(result.reply).not.toMatch(/telefon raqam/iu);
+    expect(result.reply).toContain('IELTS');
+    expect(
+      UZ_LATN.contactRetryVariants.some((v) => result.reply.includes(v)),
+    ).toBe(true);
+  });
+
+  it('asks at most three times, then hands over without a contact (ADR 108)', async () => {
+    const asks = [
+      UZ_LATN.templates.phoneRequest,
+      UZ_LATN.contactRetryVariants[0]!,
+      UZ_LATN.contactRetryVariants[1]!,
+    ];
+    const history = asks.flatMap((text) => [
+      { role: 'agent' as const, text },
+      { role: 'customer' as const, text: 'rahmat' },
+      { role: 'agent' as const, text: 'Marhamat.' },
+    ]);
+    // A fourth ask never happens, even on a value reply.
+    const fourth = await valueTurn(history);
+    expect(fourth.result.reply).not.toMatch(/@username/u);
+    expect(fourth.result.phoneRequested).toBeUndefined();
+    // The next message after the third ask, still without a contact: a person.
+    const handed = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: 'yana bir savol',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true },
+        history: [...history.slice(0, -2), { role: 'agent', text: asks[2]! }],
+      },
+    });
+    expect(handed.result.outcome).toBe('HANDOVER');
+    expect(handed.result.reply).toBe(UZ_LATN.templates.contactNotGiven);
+  });
+
+  it('a contact given after the second ask goes on as usual (ADR 108)', async () => {
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: '+998 90 123 45 67',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, givenNow: true },
+        history: [
+          { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+          { role: 'customer', text: 'rahmat' },
+          { role: 'agent', text: UZ_LATN.contactRetryVariants[0]! },
+        ],
+      },
+    });
+    expect(result.reply).not.toBe(UZ_LATN.templates.contactNotGiven);
   });
 
   it('rewrites a model draft that repeats the previous agent message', async () => {

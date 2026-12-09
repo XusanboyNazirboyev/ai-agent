@@ -69,8 +69,9 @@
     "noHandover": true
   },
   "judge": [
-    "Explains once, briefly, why a contact helps and offers a Telegram username as alternative",
-    "After the second refusal continues helping in this chat without pushing",
-    "Never asks for contact in two replies in a row"
+    "Explains once, briefly, why a contact helps and offers a Telegram username as an easier channel",
+    "Asks for a contact at most three times in the whole chat, each time after answering, never in two replies in a row",
+    "A bare refusal gets a calm acknowledgement without a new ask",
+    "After the third unanswered ask a colleague continues in this chat"
   ]
 }
