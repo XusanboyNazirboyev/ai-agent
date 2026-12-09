@@ -2563,6 +2563,7 @@
   "console.health.empty": "Faol kompaniya yo‘q.",
   "console.health.none": "—",
   "settings.section.health": "Tizim holati",
+  "whatsNew.updatedAlphabet": "Mijoz yangi alifboda (ö, ğ, ş, ç) yozsa, yordamchi ham yangi alifboda javob beradi; boshqalarga eski yozuvda",
   "whatsNew.systemHealth": "Yangi sahifa “Sozlamalar → Tizim holati”: yordamchi, kanallar va bilimlar bazasi ishlayotganini va muammo bo‘lsa nima qilishni ko‘rasiz",
   "console.nav.health": "Tizim holati",
   "console.health.family.channel": "Kanal",

@@ -2563,6 +2563,7 @@
   "console.health.empty": "No active companies.",
   "console.health.none": "—",
   "settings.section.health": "System health",
+  "whatsNew.updatedAlphabet": "When a customer writes Uzbek in the updated alphabet (ö, ğ, ş, ç), the assistant replies in it too; others keep the old spelling",
   "whatsNew.systemHealth": "New page Settings → System health: see whether the assistant, channels and knowledge work, and what to do if something is wrong",
   "console.nav.health": "System health",
   "console.health.family.channel": "Channel",
