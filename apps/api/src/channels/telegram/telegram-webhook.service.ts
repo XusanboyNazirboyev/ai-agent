@@ -29,6 +29,10 @@ import {
   startPayload,
   verifyGroupLinkCode,
 } from './operator-group-link.js';
+import {
+  consumeTelegramLink,
+  type ConsumeResult,
+} from '../../team/telegram-link.js';
 import { outboxWritten } from './outbox-signal.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -174,6 +178,34 @@ export class TelegramWebhookService {
         },
       });
       return 'linked' as const;
+    });
+  }
+
+  /**
+   * ADR 110: a private-chat `/start <code>` may be a personal Telegram link.
+   * The tenant and bot account come from the webhook route; the Telegram id
+   * is the update's `from.id`, which in a private chat is also the chat id.
+   * `unmatched` leaves the message to customer intake.
+   */
+  async consumeOperatorLink(
+    routeAccountId: string,
+    update: NormalizedTelegramText,
+    now: Date = new Date(),
+  ): Promise<ConsumeResult> {
+    const code = startPayload(update.text);
+    if (!code || update.chatId !== update.userId || !UUID.test(routeAccountId))
+      return 'unmatched';
+    const account = await this.prisma.channelAccount.findFirst({
+      where: { id: routeAccountId, channelType: 'telegram', status: 'ACTIVE' },
+      select: { tenantId: true },
+    });
+    if (!account) return 'unmatched';
+    return consumeTelegramLink(this.prisma, {
+      tenantId: account.tenantId,
+      channelAccountId: routeAccountId,
+      telegramUserId: update.userId,
+      code,
+      now,
     });
   }
 

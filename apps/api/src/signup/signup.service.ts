@@ -461,6 +461,9 @@ export class SignupService {
           tenantId: tenant.id,
           displayName: signup.personName,
           role: 'OWNER',
+          // ADR 110: the id Telegram verified for this signup (unique in the
+          // brand-new tenant); it lets the owner use the personal bot features.
+          telegramUserId,
         },
       });
       await tx.operatorCredential.create({

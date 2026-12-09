@@ -38,6 +38,7 @@ import {
   type TeamRole,
   type TeamRuleViolation,
 } from '../team/team-rules.js';
+import { createTelegramLink, unlinkTelegram } from '../team/telegram-link.js';
 import { SessionGuard, type InboxRequest } from './session.guard.js';
 
 const Role = z.enum(TEAM_ROLES as [TeamRole, ...TeamRole[]]);
@@ -52,6 +53,8 @@ export interface TeamMember {
   role: TeamRole;
   isActive: boolean;
   email: string | null;
+  /** Whether a personal Telegram id is linked (ADR 110); the id is never sent. */
+  telegramLinked: boolean;
   createdAt: Date;
 }
 
@@ -91,6 +94,20 @@ export function inviteHttpError(error: unknown): unknown {
     default:
       return new ConflictException(body);
   }
+}
+
+function telegramLinkError(
+  code: 'FORBIDDEN' | 'OWNER_ONLY' | 'NOT_FOUND' | 'NOT_LINKABLE',
+): unknown {
+  if (code === 'FORBIDDEN' || code === 'OWNER_ONLY') return violation(code);
+  const body = {
+    code,
+    message: 'Telegram link refused',
+    i18nKey: code === 'NOT_FOUND' ? 'errors.notFound' : `team.errors.${code}`,
+  };
+  return code === 'NOT_FOUND'
+    ? new NotFoundException(body)
+    : new ConflictException(body);
 }
 
 /** HTTP answer for a password reset refusal (ADR 047 amendment 2026-11-17). */
@@ -155,6 +172,7 @@ export class TeamController {
         role: true,
         isActive: true,
         createdAt: true,
+        telegramUserId: true,
         credentials: { select: { email: true }, take: 1 },
       },
     });
@@ -165,6 +183,7 @@ export class TeamController {
         role: row.role,
         isActive: row.isActive,
         email: row.credentials[0]?.email ?? null,
+        telegramLinked: row.telegramUserId !== null,
         createdAt: row.createdAt,
       })),
       invites: await this.invites.listPending(tenantId, now),
@@ -273,6 +292,47 @@ export class TeamController {
       expiresAt: issued.expiresAt,
       email: issued.email,
     };
+  }
+
+  /**
+   * ADR 110: a one-time, 10-minute challenge that links the personal Telegram
+   * account of an OWNER or ADMIN (yourself; another person only for an OWNER).
+   * The code is returned once; only its hash is stored.
+   */
+  @Post('operators/:id/telegram-link')
+  @HttpCode(200)
+  async telegramLink(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<{
+    code: string;
+    expiresAt: Date;
+    botUsername: string | null;
+    url: string | null;
+  }> {
+    const actor = this.manager(request);
+    const result = await createTelegramLink(this.prisma, {
+      tenantId: actor.tenantId,
+      actor,
+      targetOperatorId: id,
+    });
+    if (typeof result === 'string') throw telegramLinkError(result);
+    return result;
+  }
+
+  @Delete('operators/:id/telegram')
+  @HttpCode(204)
+  async telegramUnlink(
+    @Req() request: InboxRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<void> {
+    const actor = this.manager(request);
+    const result = await unlinkTelegram(this.prisma, {
+      tenantId: actor.tenantId,
+      actor,
+      targetOperatorId: id,
+    });
+    if (result !== 'OK') throw telegramLinkError(result);
   }
 
   @Patch('operators/:id')
@@ -389,6 +449,7 @@ export class TeamController {
         role: true,
         isActive: true,
         createdAt: true,
+        telegramUserId: true,
         credentials: { select: { email: true }, take: 1 },
       },
     });
@@ -398,6 +459,7 @@ export class TeamController {
       role: row.role,
       isActive: row.isActive,
       email: row.credentials[0]?.email ?? null,
+      telegramLinked: row.telegramUserId !== null,
       createdAt: row.createdAt,
     };
   }

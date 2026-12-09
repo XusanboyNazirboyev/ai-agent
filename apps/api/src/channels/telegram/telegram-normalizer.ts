@@ -72,6 +72,7 @@ const updateSchema = z
             first_name: z.string().max(200).optional(),
             last_name: z.string().max(200).optional(),
             username: z.string().max(64).optional(),
+            language_code: z.string().max(35).optional(),
           })
           .passthrough()
           .optional(),
@@ -123,6 +124,8 @@ export type NormalizedTelegramText = {
   displayName: string | null;
   /** Telegram @username (no "@"), when the user has one. */
   username?: string;
+  /** Telegram's IETF `language_code` of the sender, when sent. */
+  languageCode?: string;
   text: string;
   receivedAt: Date;
   /**
@@ -211,6 +214,9 @@ export function normalizeTelegramUpdate(
     userId: message.from.id,
     displayName: displayName || null,
     ...(message.from.username ? { username: message.from.username } : {}),
+    ...(message.from.language_code
+      ? { languageCode: message.from.language_code }
+      : {}),
     text: message.text ?? (photo ? (message.caption ?? '') : ''),
     receivedAt: new Date(message.date * 1_000),
     ...(photo ? { photo: { fileId: photo } } : {}),

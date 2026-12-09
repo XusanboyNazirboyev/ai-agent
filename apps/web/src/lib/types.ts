@@ -148,6 +148,7 @@ export interface TeamMember {
   role: Role;
   isActive: boolean;
   email: string | null;
+  telegramLinked: boolean;
   createdAt: string;
 }
 

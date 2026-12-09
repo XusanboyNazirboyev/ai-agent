@@ -55,13 +55,17 @@ describe('TelegramWebhookController', () => {
         | 'assertWebhookSecret'
         | 'operatorChannel'
         | 'linkOperatorGroup'
+        | 'consumeOperatorLink'
         | 'accept',
         Mock
       >;
       bot: { sendMessage: Mock };
       controller: TelegramWebhookController;
     }
-    function setup(linked: 'linked' | 'refused'): GroupSetup {
+    function setup(
+      linked: 'linked' | 'refused',
+      personal: 'linked' | 'invalid' | 'taken' | 'unmatched' = 'unmatched',
+    ): GroupSetup {
       const webhook = {
         routeTenant: vi.fn().mockResolvedValue(TENANT),
         assertWebhookSecret: vi.fn(),
@@ -71,6 +75,7 @@ describe('TelegramWebhookController', () => {
           channelAccountId: 'account-id',
         }),
         linkOperatorGroup: vi.fn().mockResolvedValue(linked),
+        consumeOperatorLink: vi.fn().mockResolvedValue(personal),
         accept: vi.fn().mockResolvedValue('accepted'),
       };
       const bot = {
@@ -135,6 +140,38 @@ describe('TelegramWebhookController', () => {
         ).resolves.toMatchObject({ accepted: true });
       expect(webhook.accept).toHaveBeenCalledTimes(2);
       expect(webhook.linkOperatorGroup).not.toHaveBeenCalled();
+    });
+
+    it('answers a personal Telegram link in the sender language and never stores it as a customer message (ADR 110)', async () => {
+      const { webhook, bot, controller } = setup('refused', 'linked');
+      const body = message({ id: 5, type: 'private' }, '/start code');
+      (body.message as { from: unknown }).from = {
+        id: 5,
+        language_code: 'ru',
+      };
+      await expect(
+        controller.receive('account-id', 'valid', body),
+      ).resolves.toEqual({ accepted: false, ignored: true });
+      expect(bot.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chatId: '5',
+          text: expect.stringContaining('подключён') as string,
+        }),
+      );
+      expect(webhook.accept).not.toHaveBeenCalled();
+    });
+
+    it('refuses a bad personal link with a reply, still without customer intake', async () => {
+      for (const outcome of ['invalid', 'taken'] as const) {
+        const { webhook, bot, controller } = setup('refused', outcome);
+        await controller.receive(
+          'account-id',
+          'valid',
+          message({ id: 5, type: 'private' }, '/start code'),
+        );
+        expect(bot.sendMessage).toHaveBeenCalledTimes(1);
+        expect(webhook.accept).not.toHaveBeenCalled();
+      }
     });
 
     it('still saves the link when the confirmation cannot be sent', async () => {

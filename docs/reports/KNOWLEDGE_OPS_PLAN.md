@@ -33,7 +33,7 @@ This plan replaces the delivery rules in `CLAUDE_CODE_HANDOFF_KNOWLEDGE_OPERATIO
   - Callback data is typed and versioned. Callbacks are idempotent by update id. The role is re-checked at action time.
 - **D. Proposal notifications.**
   - A new or materially changed PENDING suggestion produces an outbox event, keyed by tenant, suggestion and purpose.
-  - It goes to linked OWNER/ADMIN users, never to the shared operator group.
+  - It goes through the tenant's bot to the OWNER's linked personal chat. The OWNER can switch on delivery to ADMINs too (a tenant setting, default off; owner decision 2026-12-09). It never goes to the shared operator group.
   - The message has no transcript, PII or raw payload.
 - **E. Honest handover delivery.**
   - The operator acknowledgement says "queued". A later delivery result (sent, failed or unknown) is posted to the same operator thread.
@@ -46,6 +46,6 @@ This plan replaces the delivery rules in `CLAUDE_CODE_HANDOFF_KNOWLEDGE_OPERATIO
 
 Weekly operator-answer learning (`weekly-learning.ts`) already exists and stays unchanged, except that it gains evidence ids in step F.
 
-## Open owner questions
+## Owner decisions
 
-- Should proposals go to the personal chats of all OWNER/ADMIN members, or only to the OWNER? The default is all OWNER/ADMIN.
+- 2026-12-09: proposals go to the OWNER through the bot, and the OWNER decides whether ADMINs receive them too.

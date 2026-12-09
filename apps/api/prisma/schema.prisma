@@ -297,6 +297,7 @@ model Tenant {
   callRecordings         CallRecording[]
   operatorInvites        OperatorInvite[]
   passwordResets         OperatorPasswordReset[]
+  telegramLinks          OperatorTelegramLink[]
   platformAuditEvents    PlatformAuditEvent[]
   mfaChallenges          MfaChallenge[]
   tags                   Tag[]
@@ -540,6 +541,7 @@ model ChannelAccount {
   agentTurns        AgentTurn[]
   secrets           ChannelSecret[]
   faqSuggestions    FaqSuggestion[]
+  telegramLinks     OperatorTelegramLink[]
 
   @@unique([tenantId, id])
   // Provider routing resolves the tenant from this globally unique account key.
@@ -602,6 +604,7 @@ model Operator {
   tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   apiTokens             OperatorApiToken[]
+  telegramLinks         OperatorTelegramLink[]
   credentials           OperatorCredential[] // at most one: operator_id is unique
   sessions              OperatorSession[]
   assignedConversations Conversation[]       @relation("AssignedOperator")
@@ -1996,6 +1999,27 @@ model OperatorPasswordReset {
 
   @@index([tenantId, operatorId])
   @@map("operator_password_resets")
+}
+
+/// ADR 110: a one-time challenge that links an OWNER/ADMIN's personal Telegram
+/// id to their operator row. Only the hash of the code is stored.
+model OperatorTelegramLink {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  tenantId            String          @map("tenant_id") @db.Uuid
+  operatorId          String          @map("operator_id") @db.Uuid
+  channelAccountId    String?         @map("channel_account_id") @db.Uuid
+  codeHash            String          @unique @map("code_hash") @db.VarChar(64)
+  expiresAt           DateTime        @map("expires_at") @db.Timestamptz(6)
+  usedAt              DateTime?       @map("used_at") @db.Timestamptz(6)
+  revokedAt           DateTime?       @map("revoked_at") @db.Timestamptz(6)
+  createdByOperatorId String?         @map("created_by_operator_id") @db.Uuid
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  operator            Operator        @relation(fields: [tenantId, operatorId], references: [tenantId, id], onDelete: Cascade)
+  channelAccount      ChannelAccount? @relation(fields: [tenantId, channelAccountId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, operatorId])
+  @@map("operator_telegram_links")
 }
 
 /// Audit trail of the platform console and of subscription transitions.

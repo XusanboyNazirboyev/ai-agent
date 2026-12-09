@@ -22,6 +22,7 @@ import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
 /** Posted in a group once it is linked as the operator group (ADR 036). */
 export const GROUP_LINKED_TEXT =
   '✅ Operatorlar guruhi ulandi. Группа операторов подключена. Operator group connected.';
+import { linkReplyText } from '../../team/telegram-link.js';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
 
 @Controller('webhooks/telegram')
@@ -126,6 +127,20 @@ export class TelegramWebhookController {
         await this.confirmGroup(channelAccountId, update.chatId);
       return { accepted: false, ignored: true };
     }
+    // ADR 110: `/start <code>` of a personal Telegram link is answered here
+    // and never becomes a customer message; any other payload is intake.
+    const link = await this.webhook.consumeOperatorLink(
+      channelAccountId,
+      update,
+    );
+    if (link !== 'unmatched') {
+      await this.reply(
+        channelAccountId,
+        update.chatId,
+        linkReplyText(link, update.languageCode),
+      );
+      return { accepted: false, ignored: true };
+    }
     const result = await this.webhook.accept(channelAccountId, update);
     return {
       accepted: result === 'accepted',
@@ -133,22 +148,32 @@ export class TelegramWebhookController {
     };
   }
 
-  /** Best effort: the link is saved even when this message cannot be sent. */
-  private async confirmGroup(
+  private confirmGroup(
     channelAccountId: string,
     chatId: string,
   ): Promise<void> {
+    return this.reply(
+      channelAccountId,
+      chatId,
+      GROUP_LINKED_TEXT,
+      'telegram.group_link_confirmation_failed',
+    );
+  }
+
+  /** Best effort: the link is saved even when this message cannot be sent. */
+  private async reply(
+    channelAccountId: string,
+    chatId: string,
+    text: string,
+    event = 'telegram.operator_link_reply_failed',
+  ): Promise<void> {
     if (!this.bot) return;
     try {
-      await this.bot.sendMessage({
-        chatId,
-        text: GROUP_LINKED_TEXT,
-        channelAccountId,
-      });
+      await this.bot.sendMessage({ chatId, text, channelAccountId });
     } catch (error) {
       this.logger.warn(
         JSON.stringify({
-          event: 'telegram.group_link_confirmation_failed',
+          event,
           channelAccount: channelAccountId,
           error: error instanceof Error ? error.name : 'unknown',
         }),

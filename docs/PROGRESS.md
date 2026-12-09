@@ -1,3 +1,8 @@
+## 2026-12-10 (feat/knowledge-ops): step B, personal Telegram link (ADR 110)
+
+- **Done.** OWNER/ADMIN web session creates a 10-minute single-use challenge (hash only, table `operator_telegram_links`, migration `20261211090000_operator_telegram_links`, RLS); private-chat `/start <code>` on the tenant's own bot consumes it atomically and sets `Operator.telegramUserId`; duplicate id, expired, replayed, wrong-bot and cross-tenant codes refused; unrelated `/start` payloads stay customer intake. Unlink and every create/consume/refuse audited. Signup stores the verified id on the OWNER. Team page: Link Telegram, linked badge, unlink (uz-Latn, ru, en).
+- **Checks.** See the step B report in the session; real Telegram deep-link delivery is unverified (staging, with the owner).
+
 ## 2026-12-09 (chatgpt/knowledge-operations-safety): FAQ hard-fact suggestion invalidation
 
 - **Base.** Created from `feat/production-pilot` at `4f2eb964547e3a81c091e3ba7b1f006caac3ce87`.

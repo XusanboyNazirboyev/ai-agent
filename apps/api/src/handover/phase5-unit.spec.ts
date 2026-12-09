@@ -202,6 +202,7 @@ describe('webhook routing', () => {
       operatorChannel: vi
         .fn()
         .mockResolvedValue({ tenantId: 't', operatorChatId: '-100' }),
+      consumeOperatorLink: vi.fn().mockResolvedValue('unmatched'),
       accept,
     } as unknown as TelegramWebhookService;
     return {

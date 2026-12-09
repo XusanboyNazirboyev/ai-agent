@@ -19,6 +19,7 @@ import { Avatar } from './ui/avatar';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { PasswordResetLink } from './password-reset-link';
+import { TelegramLink } from './telegram-link';
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { ErrorNote, QueryState } from './ui/error-note';
 import { fieldClass } from './ui/fields';
@@ -231,6 +232,19 @@ export function TeamPage(): ReactNode {
                         <Badge>{t(`role.${member.role}`)}</Badge>
                       </span>
                     )}
+                    {member.role === 'OWNER' || member.role === 'ADMIN' ? (
+                      <TelegramLink
+                        memberId={member.id}
+                        name={member.displayName}
+                        linked={member.telegramLinked}
+                        canLink={
+                          member.isActive &&
+                          (member.id === operator.id ||
+                            operator.role === 'OWNER')
+                        }
+                        canUnlink={member.id === operator.id || editable}
+                      />
+                    ) : null}
                     {editable && member.isActive ? (
                       <PasswordResetLink
                         via="tenant"
