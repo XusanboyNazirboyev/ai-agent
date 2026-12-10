@@ -10,7 +10,14 @@ const ID = '0197a1b2-c3d4-7e5f-8a9b-0123456789ab';
 
 describe('knowledge callback codec (ADR 111)', () => {
   it('round-trips every action and stays within 64 bytes', () => {
-    for (const kind of ['approve', 'edit', 'dismiss'] as const) {
+    for (const kind of [
+      'approve',
+      'edit',
+      'dismiss',
+      'save',
+      'redo',
+      'discard',
+    ] as const) {
       const data = encodeKnowledgeAction({ kind, id: ID });
       expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
       expect(parseKnowledgeAction(data)).toEqual({ kind, id: ID });
@@ -24,6 +31,8 @@ describe('knowledge callback codec (ADR 111)', () => {
     for (const data of [
       'k2:a:' + ID,
       'k1:x:' + ID,
+      'k1:z:' + ID,
+      'k1:constructor:' + ID,
       'k1:a:not-a-uuid',
       `k1:a:${ID}:extra`,
       'k1:a',
@@ -45,6 +54,9 @@ describe('knowledge callback codec (ADR 111)', () => {
     expect(parseKnowledgeCommand('/pending')).toBe('pending');
     expect(parseKnowledgeCommand(' /Help@my_bot ')).toBe('help');
     expect(parseKnowledgeCommand('/cancel')).toBe('cancel');
+    expect(parseKnowledgeCommand('/add@my_bot')).toBe('add');
+    expect(parseKnowledgeCommand('/Knowledge')).toBe('knowledge');
+    expect(parseKnowledgeCommand('/add now')).toBeUndefined();
     expect(parseKnowledgeCommand('/pending now')).toBeUndefined();
     expect(parseKnowledgeCommand('/start')).toBeUndefined();
     expect(parseKnowledgeCommand('pending')).toBeUndefined();

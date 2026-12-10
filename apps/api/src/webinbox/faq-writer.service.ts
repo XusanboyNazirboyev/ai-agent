@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Inject,
@@ -17,6 +18,7 @@ export const FAQ_SOURCE_PREFIX = 'faq:';
 /** Question + answer must stay one chunk (maxChars 900) so an answer is read back exactly. */
 export const FAQ_QUESTION_MAX = 200;
 export const FAQ_ANSWER_MAX = 600;
+export const MAX_FAQ = 500;
 
 export interface FaqToSave {
   question: string;
@@ -63,6 +65,30 @@ export class FaqWriter {
     @Inject(EMBEDDING_PROVIDER)
     private readonly embedder: EmbeddingProvider | undefined,
   ) {}
+
+  /** A new entry (web and Telegram): refuses past MAX_FAQ; a given id makes a repeat replace, not duplicate. */
+  async create(
+    principal: Pick<InboxPrincipal, 'tenantId' | 'operatorId'>,
+    faq: FaqToSave,
+    id: string = randomUUID(),
+  ): Promise<string> {
+    const count = await this.prisma.knowledgeDocument.count({
+      where: {
+        tenantId: principal.tenantId,
+        status: 'ACTIVE',
+        source: { startsWith: FAQ_SOURCE_PREFIX },
+        NOT: { source: `${FAQ_SOURCE_PREFIX}${id}` },
+      },
+    });
+    if (count >= MAX_FAQ)
+      throw new BadRequestException({
+        code: 'FAQ_LIMIT',
+        message: 'Too many entries',
+        i18nKey: 'errors.faqLimit',
+      });
+    await this.save(principal, id, faq, 'knowledge.faq_created');
+    return id;
+  }
 
   async save(
     principal: Pick<InboxPrincipal, 'tenantId' | 'operatorId'>,

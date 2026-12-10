@@ -17,6 +17,17 @@ export interface EditRedis {
   quit(): Promise<unknown>;
 }
 
+/** `/add` waiting for the text (ADR 113): the edit slot with this sentinel instead of a suggestion id. */
+export const ADD_MODE = 'add';
+
+/** A previewed `/add` entry waiting for Save (ADR 113). */
+export interface Draft {
+  readonly tenantId: string;
+  readonly operatorId: string;
+  readonly question: string;
+  readonly answer: string;
+}
+
 export interface EditState {
   readonly tenantId: string;
   readonly operatorId: string;
@@ -126,6 +137,38 @@ export class KnowledgeEditState implements OnModuleDestroy {
         EDIT_TTL_SECONDS,
       );
       await r.del(this.key(tenantId, userId));
+    });
+  }
+
+  private draftKey = (tenantId: string, id: string): string =>
+    `agentcore:kb-draft:${tenantId}:${id}`;
+
+  putDraft(tenantId: string, id: string, draft: Draft): Promise<unknown> {
+    return this.guarded((r) =>
+      r.set(
+        this.draftKey(tenantId, id),
+        JSON.stringify(draft),
+        'EX',
+        EDIT_TTL_SECONDS,
+      ),
+    );
+  }
+
+  /** Reads and deletes the draft; only the caller whose delete succeeds gets it (a repeat gets undefined). */
+  async takeDraft(tenantId: string, id: string): Promise<Draft | undefined> {
+    return this.guarded(async (r) => {
+      const key = this.draftKey(tenantId, id);
+      const raw = await r.get(key);
+      if (!raw) return undefined;
+      const won = await r.del(key);
+      if (won !== 1 && won !== true) return undefined;
+      const d = JSON.parse(raw) as Partial<Draft>;
+      return d.tenantId === tenantId &&
+        typeof d.operatorId === 'string' &&
+        typeof d.question === 'string' &&
+        typeof d.answer === 'string'
+        ? (d as Draft)
+        : undefined;
     });
   }
 

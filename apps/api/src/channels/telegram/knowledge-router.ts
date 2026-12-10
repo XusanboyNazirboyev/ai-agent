@@ -1,20 +1,30 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { FaqSuggestion } from '../../generated/prisma/client.js';
 import {
   TelegramBotApi,
   type InlineButton,
 } from '../../handover/telegram-bot-api.js';
+import { answerHasHardFact } from '../../core/knowledge/faq-extractor.js';
 import { PrismaService } from '../../persistence/prisma.service.js';
 import { linkLanguage, type LinkLanguage } from '../../team/telegram-link.js';
 import {
+  FaqWriter,
   FAQ_ANSWER_MAX,
   FAQ_QUESTION_MAX,
+  FAQ_SOURCE_PREFIX,
 } from '../../webinbox/faq-writer.service.js';
 import {
   SuggestionDecisions,
   type DecisionResult,
 } from '../../webinbox/suggestion-decisions.service.js';
-import { KnowledgeEditState, type EditState } from './knowledge-edit-state.js';
+import { parseAddText } from './knowledge-add.js';
+import {
+  ADD_MODE,
+  KnowledgeEditState,
+  type Draft,
+  type EditState,
+} from './knowledge-edit-state.js';
 import {
   encodeKnowledgeAction,
   isKnowledgeCallback,
@@ -54,11 +64,28 @@ type Msg =
   | 'answer'
   | 'language'
   | 'evidence'
-  | 'source';
+  | 'source'
+  | 'addAsk'
+  | 'addFormat'
+  | 'addQuestionLong'
+  | 'addAnswerLong'
+  | 'preview'
+  | 'previewNote'
+  | 'hardFact'
+  | 'save'
+  | 'redo'
+  | 'discard'
+  | 'saved'
+  | 'limit'
+  | 'summary'
+  | 'summaryFaq'
+  | 'summaryDocs'
+  | 'summaryPending'
+  | 'summaryHint';
 
 const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
   en: {
-    help: 'Knowledge suggestions\n/pending - review suggested answers\n/help - this list',
+    help: 'Knowledge base\n/pending - review suggested answers\n/add - add a question and answer\n/knowledge - summary\n/help - this list',
     refused: 'Only an active owner or admin can do this.',
     empty: 'No pending suggestions.',
     noAnswer: 'No answer: hard fact, write your own',
@@ -84,9 +111,30 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     language: 'Language',
     evidence: 'Evidence',
     source: 'Source',
+    addAsk:
+      'Send the question on the first line and the answer below it (or "Question? Answer"). Question up to 200, answer up to 600 characters. /cancel to stop.',
+    addFormat:
+      'Could not read this. Put the question on the first line and the answer below it, or write "Question? Answer".',
+    addQuestionLong: 'The question is too long (at most 200 characters).',
+    addAnswerLong: 'The answer is too long (at most 600 characters).',
+    preview: 'New knowledge entry',
+    previewNote:
+      'The text is sent to the embedding provider and customers may be shown the answer as written.',
+    hardFact:
+      'Warning: the answer contains a number or date; the bot will quote it as written.',
+    save: 'Save',
+    redo: 'Edit',
+    discard: 'Cancel',
+    saved: 'Saved to the knowledge base.',
+    limit: 'The knowledge base is full (500 entries).',
+    summary: 'Knowledge base',
+    summaryFaq: 'Questions and answers',
+    summaryDocs: 'Other documents',
+    summaryPending: 'Pending suggestions',
+    summaryHint: 'Review them with /pending, add an entry with /add.',
   },
   ru: {
-    help: 'Предложения для базы знаний\n/pending - проверить предложенные ответы\n/help - этот список',
+    help: 'База знаний\n/pending - проверить предложенные ответы\n/add - добавить вопрос и ответ\n/knowledge - сводка\n/help - этот список',
     refused: 'Это доступно только активному владельцу или администратору.',
     empty: 'Нет предложений на проверку.',
     noAnswer: 'Нет ответа: точные данные, напишите свой',
@@ -111,9 +159,30 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     language: 'Язык',
     evidence: 'Подтверждений',
     source: 'Источник',
+    addAsk:
+      'Пришлите вопрос в первой строке и ответ ниже (или «Вопрос? Ответ»). Вопрос до 200, ответ до 600 символов. /cancel - отмена.',
+    addFormat:
+      'Не получилось разобрать. Вопрос в первой строке, ответ ниже, или «Вопрос? Ответ».',
+    addQuestionLong: 'Вопрос слишком длинный (не больше 200 символов).',
+    addAnswerLong: 'Ответ слишком длинный (не больше 600 символов).',
+    preview: 'Новая запись базы знаний',
+    previewNote:
+      'Текст отправляется провайдеру эмбеддингов, а клиентам ответ может показываться как написан.',
+    hardFact:
+      'Внимание: в ответе есть число или дата; бот будет приводить её как написано.',
+    save: 'Сохранить',
+    redo: 'Изменить',
+    discard: 'Отмена',
+    saved: 'Сохранено в базу знаний.',
+    limit: 'База знаний заполнена (500 записей).',
+    summary: 'База знаний',
+    summaryFaq: 'Вопросы и ответы',
+    summaryDocs: 'Другие документы',
+    summaryPending: 'Предложений на проверку',
+    summaryHint: 'Проверить: /pending, добавить запись: /add.',
   },
   uz: {
-    help: 'Bilimlar bazasi takliflari\n/pending - taklif qilingan javoblarni ko‘rish\n/help - shu ro‘yxat',
+    help: 'Bilimlar bazasi\n/pending - taklif qilingan javoblarni ko‘rish\n/add - savol va javob qo‘shish\n/knowledge - qisqacha ma’lumot\n/help - shu ro‘yxat',
     refused: 'Buni faqat faol egasi yoki administrator qila oladi.',
     empty: 'Ko‘rib chiqiladigan takliflar yo‘q.',
     noAnswer: 'Javob yo‘q: aniq ma’lumot, o‘zingiz yozing',
@@ -138,6 +207,27 @@ const TEXT: Record<LinkLanguage, Record<Msg, string>> = {
     language: 'Til',
     evidence: 'Dalillar',
     source: 'Manba',
+    addAsk:
+      'Birinchi qatorga savolni, uning ostiga javobni yozing (yoki "Savol? Javob"). Savol 200, javob 600 belgigacha. To‘xtatish: /cancel.',
+    addFormat:
+      'O‘qib bo‘lmadi. Savol birinchi qatorda, javob uning ostida bo‘lsin, yoki "Savol? Javob" deb yozing.',
+    addQuestionLong: 'Savol juda uzun (200 belgidan oshmasin).',
+    addAnswerLong: 'Javob juda uzun (600 belgidan oshmasin).',
+    preview: 'Bilimlar bazasiga yangi yozuv',
+    previewNote:
+      'Matn embedding provayderiga yuboriladi, mijozlarga javob yozilganidek ko‘rsatilishi mumkin.',
+    hardFact:
+      'Diqqat: javobda raqam yoki sana bor; bot uni yozilganidek keltiradi.',
+    save: 'Saqlash',
+    redo: 'Tahrirlash',
+    discard: 'Bekor qilish',
+    saved: 'Bilimlar bazasiga saqlandi.',
+    limit: 'Bilimlar bazasi to‘lgan (500 ta yozuv).',
+    summary: 'Bilimlar bazasi',
+    summaryFaq: 'Savol-javoblar',
+    summaryDocs: 'Boshqa hujjatlar',
+    summaryPending: 'Ko‘rib chiqiladigan takliflar',
+    summaryHint: 'Ko‘rish: /pending, yozuv qo‘shish: /add.',
   },
 };
 
@@ -164,6 +254,7 @@ export class TelegramKnowledgeRouter {
     private readonly decisions: SuggestionDecisions,
     private readonly bot: TelegramBotApi,
     private readonly edits: KnowledgeEditState,
+    private readonly writer: FaqWriter,
   ) {}
 
   /** True when the update was claimed (and answered); false leaves it to intake. */
@@ -250,6 +341,17 @@ export class TelegramKnowledgeRouter {
       if (command === 'help') await reply(t.help);
       else if (command === 'cancel') await reply(t.cancelled);
       else if (command === 'pending') await this.page(by.tenantId, 0, t, reply);
+      else if (command === 'knowledge')
+        await this.summary(by.tenantId, t, reply);
+      else if (command === 'add') {
+        await this.edits.set(by.tenantId, update.userId, {
+          tenantId: by.tenantId,
+          operatorId: by.operatorId,
+          suggestionId: ADD_MODE,
+        });
+        await reply(t.addAsk, { forceReply: true });
+      } else if (update.kind === 'text' && state?.suggestionId === ADD_MODE)
+        await this.consumeAdd(by, update, t, reply);
       else if (update.kind === 'text' && state)
         await this.consumeEdit(by, update, state, t, reply);
     } catch (error) {
@@ -280,7 +382,10 @@ export class TelegramKnowledgeRouter {
       await this.page(by.tenantId, action.page, t, reply);
       return;
     }
-    const done = async (result: DecisionResult, ok: string): Promise<void> => {
+    const done = async (
+      result: DecisionResult | 'LIMIT',
+      ok: string,
+    ): Promise<void> => {
       if (result === 'OK') {
         await this.bot
           .editReplyMarkup(
@@ -298,9 +403,17 @@ export class TelegramKnowledgeRouter {
             ? t.noAnswer
             : result === 'DUPLICATE'
               ? t.duplicate
-              : t.gone,
+              : result === 'LIMIT'
+                ? t.limit
+                : t.gone,
       );
     };
+    if (
+      action.kind === 'save' ||
+      action.kind === 'redo' ||
+      action.kind === 'discard'
+    )
+      return this.draftAction(by, action, update, t, reply, answer, done);
     if (action.kind === 'approve')
       return done(await this.decisions.approve(by, action.id), t.approved);
     if (action.kind === 'dismiss')
@@ -317,6 +430,135 @@ export class TelegramKnowledgeRouter {
     });
     await answer(t.edit);
     await reply(`${t.editAsk}\n${row.question}`, { forceReply: true });
+  }
+
+  /** Save, Edit or Cancel on a `/add` preview (ADR 113). The draft is claimed by one delete, so a repeat finds nothing. */
+  private async draftAction(
+    by: { tenantId: string; operatorId: string },
+    action: { kind: 'save' | 'redo' | 'discard'; id: string },
+    update: NormalizedTelegramCallback,
+    t: Record<Msg, string>,
+    reply: Reply,
+    answer: (text: string) => Promise<void>,
+    done: (result: DecisionResult | 'LIMIT', ok: string) => Promise<void>,
+  ): Promise<void> {
+    const draft = await this.edits.takeDraft(by.tenantId, action.id);
+    if (!draft) return answer(t.gone);
+    if (draft.operatorId !== by.operatorId) {
+      await this.edits.putDraft(by.tenantId, action.id, draft);
+      return answer(t.refused);
+    }
+    if (action.kind === 'discard') return done('OK', t.cancelled);
+    if (action.kind === 'redo') {
+      await this.edits.set(by.tenantId, update.userId, {
+        tenantId: by.tenantId,
+        operatorId: by.operatorId,
+        suggestionId: ADD_MODE,
+      });
+      await done('OK', t.redo);
+      await reply(t.addAsk, { forceReply: true });
+      return;
+    }
+    try {
+      // The draft id is the entry id: a replay replaces the entry, never doubles it.
+      await this.writer.create(
+        by,
+        { ...draft, language: null, regulated: false },
+        action.id,
+      );
+    } catch (error) {
+      if (
+        error instanceof HttpException &&
+        (error.getResponse() as { code?: string }).code === 'FAQ_LIMIT'
+      ) {
+        await this.edits.putDraft(by.tenantId, action.id, draft);
+        return done('LIMIT', '');
+      }
+      await this.edits
+        .putDraft(by.tenantId, action.id, draft)
+        .catch(() => undefined);
+      throw error;
+    }
+    return done('OK', t.saved);
+  }
+
+  private async consumeAdd(
+    by: { tenantId: string; operatorId: string },
+    update: NormalizedTelegramText,
+    t: Record<Msg, string>,
+    reply: Reply,
+  ): Promise<void> {
+    const parsed = parseAddText(update.text);
+    if (!parsed.ok) {
+      await reply(
+        parsed.reason === 'question_long'
+          ? t.addQuestionLong
+          : parsed.reason === 'answer_long'
+            ? t.addAnswerLong
+            : t.addFormat,
+      );
+      return;
+    }
+    await this.edits.consume(by.tenantId, update.userId, update.messageId);
+    const id = randomUUID();
+    const draft: Draft = {
+      ...by,
+      question: parsed.question,
+      answer: parsed.answer,
+    };
+    await this.edits.putDraft(by.tenantId, id, draft);
+    const button = (
+      text: string,
+      kind: 'save' | 'redo' | 'discard',
+    ): InlineButton => ({
+      text,
+      callbackData: encodeKnowledgeAction({ kind, id }),
+    });
+    // Plain text, no parse mode: nothing in the customer-facing text can be markup.
+    await reply(
+      [
+        `${t.preview}`,
+        `${t.question}: ${draft.question}`,
+        `${t.answer}: ${draft.answer}`,
+        ...(answerHasHardFact(draft.answer) ? [t.hardFact] : []),
+        t.previewNote,
+      ].join('\n'),
+      {
+        buttons: [
+          [
+            button(t.save, 'save'),
+            button(t.redo, 'redo'),
+            button(t.discard, 'discard'),
+          ],
+        ],
+      },
+    );
+  }
+
+  private async summary(
+    tenantId: string,
+    t: Record<Msg, string>,
+    reply: Reply,
+  ): Promise<void> {
+    const active = { tenantId, status: 'ACTIVE' };
+    const [faq, all, pending] = await Promise.all([
+      this.prisma.knowledgeDocument.count({
+        where: { ...active, source: { startsWith: FAQ_SOURCE_PREFIX } },
+      }),
+      this.prisma.knowledgeDocument.count({ where: active }),
+      this.prisma.faqSuggestion.count({
+        where: { tenantId, status: 'PENDING' },
+      }),
+    ]);
+    await reply(
+      [
+        t.summary,
+        `${t.summaryFaq}: ${faq}`,
+        `${t.summaryDocs}: ${all - faq}`,
+        `${t.summaryPending}: ${pending}`,
+        t.summaryHint,
+      ].join('\n'),
+    );
   }
 
   private async consumeEdit(

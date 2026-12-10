@@ -156,13 +156,17 @@ async function rig(options: { failSave?: boolean } = {}) {
     }
   }
   const writer = options.failSave
-    ? ({ save: () => Promise.reject(new Error('embedding down')) } as never)
+    ? ({
+        save: () => Promise.reject(new Error('embedding down')),
+        create: () => Promise.reject(new Error('embedding down')),
+      } as never)
     : new FaqWriter(prisma, knowledge, new HashingEmbeddingProvider());
   const router = new TelegramKnowledgeRouter(
     prisma,
     new SuggestionDecisions(prisma, writer),
     bot as never,
     new TestEditState({ get: () => 'redis://fake' } as never),
+    writer as FaqWriter,
   );
   const config = { get: () => undefined } as never;
   const controller = new TelegramWebhookController(
@@ -296,7 +300,7 @@ describe('Telegram knowledge review (ADR 111)', () => {
     const row = await r.suggest(r.tenantId, 'Opening hours?', '9 to 6.');
     await r.say(r.people.admin, '/help', 1, 'ru');
     expect(r.sent.at(-1)!.text).toContain('/pending');
-    expect(r.sent.at(-1)!.text).toContain('Предложения');
+    expect(r.sent.at(-1)!.text).toContain('База знаний');
     await r.say(r.people.admin, '/pending');
     await r.press(r.people.admin, r.buttonData(0, 'Dismiss'));
     expect(await r.status(row.id)).toBe('DISMISSED');
@@ -498,5 +502,97 @@ describe('Telegram knowledge review (ADR 111)', () => {
     expect(
       await db.knowledgeDocument.count({ where: { tenantId: r.tenantId } }),
     ).toBe(0);
+  });
+
+  describe('add from text and summary (ADR 113)', () => {
+    const faqDocs = (tenantId: string) =>
+      db.knowledgeDocument.findMany({
+        where: { tenantId, source: { startsWith: 'faq:' } },
+      });
+
+    it('lists the new commands in /help and counts in /knowledge without text', async () => {
+      const r = await rig();
+      await r.suggest(r.tenantId, 'Pending one?', 'Secret answer text.');
+      await r.say(r.people.owner, '/help');
+      expect(r.sent.at(-1)!.text).toContain('/add');
+      expect(r.sent.at(-1)!.text).toContain('/knowledge');
+      await r.say(r.people.owner, '/knowledge');
+      const text = r.sent.at(-1)!.text;
+      expect(text).toContain('Questions and answers: 0');
+      expect(text).toContain('Pending suggestions: 1');
+      expect(text).toContain('/pending');
+      expect(text).not.toContain('Secret');
+    });
+
+    it('previews, saves once on Save (repeat is a no-op) and audits without text', async () => {
+      const r = await rig();
+      await r.say(r.people.owner, '/add');
+      expect(r.sent.at(-1)!.forceReply).toBe(true);
+      await r.say(
+        r.people.owner,
+        'Where are you? <b>x</b>\nIn Tashkent. Price 500 000 UZS.',
+      );
+      const preview = r.sent.at(-1)!;
+      expect(preview.text).toContain('Question: Where are you? <b>x</b>');
+      expect(preview.text).toContain('number or date');
+      expect(preview.buttons![0]!.map((b) => b.text)).toEqual([
+        'Save',
+        'Edit',
+        'Cancel',
+      ]);
+      expect(await faqDocs(r.tenantId)).toHaveLength(0);
+      const save = r.buttonData(0, 'Save');
+      await r.press(r.people.owner, save);
+      expect(r.answers.at(-1)).toContain('Saved');
+      const docs = await faqDocs(r.tenantId);
+      expect(docs).toHaveLength(1);
+      await r.press(r.people.owner, save);
+      expect(r.answers.at(-1)).toContain('Already handled');
+      expect(await faqDocs(r.tenantId)).toHaveLength(1);
+      const audits = await db.auditEvent.findMany({
+        where: { tenantId: r.tenantId, action: 'knowledge.faq_created' },
+      });
+      expect(audits).toHaveLength(1);
+      expect(JSON.stringify(audits)).not.toContain('Tashkent');
+      expect(await r.messages()).toBe(0);
+    });
+
+    it('Edit asks again, Cancel drops the draft, bad text keeps waiting', async () => {
+      const r = await rig();
+      await r.say(r.people.admin, '/add');
+      await r.say(r.people.admin, 'no question here');
+      expect(r.sent.at(-1)!.text).toContain('Could not read');
+      await r.say(r.people.admin, 'Is there a trial? Yes, free.');
+      await r.press(r.people.admin, r.buttonData(0, 'Edit'));
+      expect(r.sent.at(-1)!.forceReply).toBe(true);
+      await r.say(r.people.admin, 'Is there a trial?\nYes, a free week.');
+      expect(r.sent.at(-1)!.text).toContain('a free week');
+      await r.press(r.people.admin, r.buttonData(1, 'Cancel'));
+      expect(r.answers.at(-1)).toBe('Cancelled.');
+      await r.press(r.people.admin, r.buttonData(1, 'Save'));
+      expect(r.answers.at(-1)).toContain('Already handled');
+      expect(await faqDocs(r.tenantId)).toHaveLength(0);
+    });
+
+    it('is owner/admin only; customers and operators never reach it', async () => {
+      const r = await rig();
+      await r.say(r.people.operator, '/add');
+      expect(r.sent.at(-1)!.text).toContain('owner or admin');
+      await r.say(r.people.customer, '/add');
+      await r.say(r.people.customer, 'Q here? A here');
+      expect(await r.messages()).toBe(2);
+      expect(await faqDocs(r.tenantId)).toHaveLength(0);
+    });
+
+    it('a failed write keeps the draft so Save can be retried', async () => {
+      const r = await rig({ failSave: true });
+      await r.say(r.people.owner, '/add');
+      await r.say(r.people.owner, 'Is there a trial? Yes.');
+      await r.press(r.people.owner, r.buttonData(0, 'Save'));
+      expect(r.answers.at(-1)).toContain('Could not complete');
+      await r.press(r.people.owner, r.buttonData(0, 'Save'));
+      expect(r.answers.at(-1)).toContain('Could not complete');
+      expect(await faqDocs(r.tenantId)).toHaveLength(0);
+    });
   });
 });

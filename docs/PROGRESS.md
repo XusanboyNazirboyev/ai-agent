@@ -1,3 +1,8 @@
+## 2026-12-10 (feat/knowledge-ops): step C2, add knowledge from Telegram (ADR 113)
+
+- **Done.** `/add` (question + answer from the next message, preview with Save/Edit/Cancel, Redis draft, 10 minutes), `/knowledge` (counts only), `/help` extended; write through the new shared `FaqWriter.create` (web `POST /knowledge/faq` uses it too); What's new `knowledgeProposals` text extended in uz-Latn/ru/en.
+- **Checks.** See the step report. Real Telegram rendering of the add flow unverified (staging, with the owner). Free fact text without a question is not accepted (open question for the owner).
+
 ## 2026-12-10 (feat/knowledge-ops): step D, proposal notifications (ADR 112)
 
 - **Done.** One outbox notice per learning run per recipient (OWNER; ADMIN only with `learning.notifyAdmins`), sent through the tenant bot to the private chat with a `/pending` button; OWNER-only toggle (atomic jsonb update) in API and on the suggestions panel; audit by counts and codes; What's new entry covers C1 and D.
