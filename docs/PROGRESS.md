@@ -1,7 +1,8 @@
 ## 2026-12-10 (feat/knowledge-ops): step C2, add knowledge from Telegram (ADR 113)
 
 - **Done.** `/add` (question + answer from the next message, preview with Save/Edit/Cancel, Redis draft, 10 minutes), `/knowledge` (counts only), `/help` extended; write through the new shared `FaqWriter.create` (web `POST /knowledge/faq` uses it too); What's new `knowledgeProposals` text extended in uz-Latn/ru/en.
-- **Checks.** See the step report. Real Telegram rendering of the add flow unverified (staging, with the owner). Free fact text without a question is not accepted (open question for the owner).
+- **Fixes applied (this session).** `parseKnowledgeAction` now uses `Object.hasOwn` instead of `in` to block the proto-pollution vector (`'constructor' in KIND` returned true). `parseAddText` checks `question_long`/`answer_long` before the short-question format guard so the expectation order matches.
+- **Checks.** API typecheck, lint (quiet), format:check pass; unit suite 5538 passed (198 files); `knowledge-add.spec.ts` (4), `knowledge-callbacks.spec.ts` (4, was failing), `knowledge-router.integration.spec.ts` add+summary describe (5). `test:rls:strict` not run locally. Real Telegram rendering of the add flow unverified (staging, with the owner). Free fact text without a question is not accepted (open question for the owner).
 
 ## 2026-12-10 (feat/knowledge-ops): step D, proposal notifications (ADR 112)
 
