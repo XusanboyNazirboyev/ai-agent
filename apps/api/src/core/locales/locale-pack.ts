@@ -389,6 +389,7 @@ export function formatDateTime(
   locale: LocalePack,
   isoDateTime: string,
   timeZone: string,
+  dateStyle: 'long' | 'medium' = 'long',
 ): string {
   const instant = new Date(isoDateTime);
   const clockIn = (zone: string): string =>
@@ -407,7 +408,7 @@ export function formatDateTime(
       ? '00:00'
       : clockIn(timeZone);
   return new Intl.DateTimeFormat(locale.intlLocale, {
-    dateStyle: 'long',
+    dateStyle,
     ...(clock === '00:00' ? {} : { timeStyle: 'short' as const }),
     timeZone,
   }).format(instant);

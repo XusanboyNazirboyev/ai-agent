@@ -341,7 +341,12 @@ describe.each(
         });
         // A pack that collects request details and a contact first
         // (education, owner task 2026-12-07) asks the next detail instead.
-        if (pack.requireHandoverContact) {
+        // ADR 109: a pack with noResults=collect_request (travel) also
+        // collects details and hands over instead of saying "not found".
+        if (
+          pack.requireHandoverContact ||
+          pack.noResults === 'collect_request'
+        ) {
           expect(empty.handover).toBeUndefined();
           expect(empty.askedSlot).toBeDefined();
         } else expect(empty.handover).toBe('NO_DATA');
@@ -799,7 +804,7 @@ describe('the agent answers from an uploaded price list (ADR 064)', () => {
     // The same list, fresh, is quoted (previous test): only age changed.
   });
 
-  it('says nothing was found, with no price, when the destination is not in the list', async () => {
+  it('asks for missing details instead of "nothing found" when the destination is not in the list (ADR 109)', async () => {
     const tenantId = await tenantWithList();
     const connector = connectorAt(tenantId, new Date('2026-03-02T10:00:00Z'));
     const provider = new ScriptedLlmProvider([
@@ -821,26 +826,15 @@ describe('the agent answers from an uploaded price list (ADR 064)', () => {
         scope: { tenantId, conversationId: 'conversation-eval' },
       }),
     );
-    expect(result.outcome).toBe('NO_RESULTS');
-    // ADR 073: the first time, the list's titles are offered instead of a
-    // hand-over. Only the code's own searches ran (the filtered ones found
-    // nothing, the last one is the unfiltered list) and the model was never
-    // given a tool: there is no price it could quote.
+    // ADR 109: noResults=collect_request — travel collects missing request
+    // details instead of showing the catalog list or "not found".
+    // destination is given; travelMonth and partySize are still missing so
+    // the bot asks the next required-for-handover slot.
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBeDefined();
     expect(result.handover).toBeUndefined();
-    expect(result.tools.length).toBeGreaterThan(1);
-    expect(
-      result.tools.every(
-        (t) => t.origin === 'code' && t.name === 'search_catalog',
-      ),
-    ).toBe(true);
-    expect(
-      result.tools.slice(0, -1).every((t) => t.outcome === 'NOT_FOUND'),
-    ).toBe(true);
-    expect(result.tools.at(-1)?.outcome).toBe('FOUND');
+    // The bot never makes up a price.
     expect(plain(result.reply)).not.toMatch(/\d{3}/u);
-    expect(result.facts.every((fact) => fact.value.kind === 'title')).toBe(
-      true,
-    );
   });
 
   it('reports a sold-out departure as sold out', async () => {

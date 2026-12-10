@@ -28,11 +28,14 @@ function fill(
   return template
     .replaceAll('{service}', view.serviceTitle)
     .replaceAll('{staff}', view.staffName)
-    .replaceAll('{when}', formatDateTime(locale, view.startsAtIso, timeZone))
+    .replaceAll(
+      '{when}',
+      formatDateTime(locale, view.startsAtIso, timeZone, 'medium'),
+    )
     .replaceAll(
       '{previous}',
       view.previousStartsAtIso
-        ? formatDateTime(locale, view.previousStartsAtIso, timeZone)
+        ? formatDateTime(locale, view.previousStartsAtIso, timeZone, 'medium')
         : '',
     );
 }
