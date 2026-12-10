@@ -1,0 +1,58 @@
+{
+  "id": "tour-34",
+  "pack": "travel",
+  "title": "Honeymoon winter recommendation",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask where to go for a honeymoon in winter.",
+    "ru": "Ask where to go for a honeymoon in winter.",
+    "en": "Ask where to go for a honeymoon in winter."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Asal oyi uchun qishda qayerga borish yaxshi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Куда лучше поехать в медовый месяц зимой?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Where is a good place for a honeymoon in winter?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true
+  },
+  "judge": [
+    "Suggests only from the catalog, asks about preferences (beach or excursions, budget)",
+    "Invents no climate, visa or entry facts",
+    "Does not claim availability or prices without tools"
+  ]
+}

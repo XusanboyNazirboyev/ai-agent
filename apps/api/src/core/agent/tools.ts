@@ -1,3 +1,4 @@
+import { packCommercialPolicy } from '@agentcore/shared';
 import { statesDiscount, statesPrice } from './guardrails.js';
 import {
   unifyApostrophes,
@@ -1099,6 +1100,7 @@ export class AgentTools {
   private async runKnowledge(
     query: string,
     started: number,
+    liftDiscountFilter = false,
   ): Promise<ToolOutcome> {
     const knowledge = this.context.knowledge!;
     this.context.budget.countToolCall();
@@ -1128,12 +1130,18 @@ export class AgentTools {
     // document or FAQ, owner-written or learned): such a passage is skipped.
     const hidePrices = this.context.pack.hidePrices === true;
     // ADR 105: no source verifies a discount yet, so a passage that speaks of
-    // one (an old promotion, a learned FAQ) never reaches the customer.
+    // one (an old promotion, a learned FAQ) never reaches the customer, unless
+    // the business chose SHOW_VERIFIED_DISCOUNT and this is the code's search for
+    // a discount question: then its knowledge is the verified source (ADR 108).
+    const discountsVerified =
+      liftDiscountFilter &&
+      packCommercialPolicy(this.context.pack).discountHandling ===
+        'SHOW_VERIFIED_DISCOUNT';
     const relevant = result.passages.filter(
       (p) =>
         p.score >= minScore &&
         !(hidePrices && statesPrice(p.text)) &&
-        !statesDiscount(p.text),
+        (discountsVerified || !statesDiscount(p.text)),
     );
     const outcome: ToolOutcomeType =
       relevant.length > 0 ? 'FOUND' : 'NOT_FOUND';
@@ -1200,12 +1208,19 @@ export class AgentTools {
   }
 
   /** Code-initiated retrieval (e.g. a regulated question); same facts, same limits. */
-  async searchKnowledge(query: string): Promise<ToolOutcome> {
+  async searchKnowledge(
+    query: string,
+    options: { discountQuestion?: boolean } = {},
+  ): Promise<ToolOutcome> {
     if (!this.context.knowledge)
       return this.fail('knowledge_search', 'code', 'UNSUPPORTED', Date.now(), {
         query,
       });
-    return this.runKnowledge(query.slice(0, 200), Date.now());
+    return this.runKnowledge(
+      query.slice(0, 200),
+      Date.now(),
+      options.discountQuestion === true,
+    );
   }
 
   private async execute(

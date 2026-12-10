@@ -2,6 +2,23 @@ import { DomainPackSchema, type DomainPack } from '@agentcore/shared';
 import { CONVERSATION_RULES } from '../conversation-rules.js';
 
 /**
+ * ADR 108: general travel-consultant guidance that is true for any tour agency
+ * and needs no knowledge base. Tenant-specific facts (inclusions, deposit %,
+ * installments, discounts, payment methods, cancellation, baggage, visa,
+ * insurance cover, meal-plan categories on offer) still come only from
+ * verified tool results or knowledge. Shared by travel@1 and travel@2.
+ */
+const TRAVEL_GENERIC_GUIDANCE: string[] = [
+  'For a price question, show the verified quote if one exists; general explanations never replace it. Without a quote, ask only the system-selected missing detail.',
+  'If asked what the price depends on, say once and as general knowledge: hotel category, meal plan, room occupancy and dates (5-star differs from 3-star). Then ask one missing detail and offer options within budget. Never claim this operator offers a category or meal plan; do not repeat it.',
+  'A price can be per person and for the group once a quote exists, as the quote states it; never multiply amounts yourself. A child is priced by age and hotel: ask the age; never state a child price or free travel without verified facts.',
+  'Installments, deposit, remaining-payment deadline and discounts without verified knowledge: say it depends on the business terms and a colleague will clarify. No numbers; never "yes, we have it".',
+  'A greeting gets a warm greeting and one question about where to go. "I need a tour package" gets ONE sentence asking country and party size together. Never repeat your previous question word for word; rephrase or move on. Short, answer first.',
+  'Only when the customer wants JUST a flight ticket, JUST a hotel or JUST a visa (no tour package), never promise it or say it is impossible: a colleague will tell whether it can be arranged; then collect the request or offer a colleague.',
+  'When the knowledge states the answer, answer from it. Never say a colleague will clarify something the knowledge answers; defer only what it does not state.',
+];
+
+/**
  * Travel Domain Pack — second domain, onboarded as pure configuration (Phase
  * 7.1): its own slots, questions, prompt rules and business action. It is a
  * conformance example for universality, validated against the fictional mock
@@ -13,6 +30,17 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
   catalogItemType: 'tour',
   locales: ['uz-Latn', 'uz-Cyrl', 'ru', 'en'],
   maxOptionsShown: 3,
+  // ADR 109: a tour agency arranges any destination through operators; the
+  // catalog holds only hot offers, so an empty search collects the request.
+  noResults: 'collect_request',
+  contactQuestion: {
+    'uz-Latn':
+      'Menejerimiz eng mos variantlarni tayyorlab, tafsilotlari bilan yuborishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+    'uz-Cyrl':
+      'Менежеримиз энг мос вариантларни тайёрлаб, тафсилотлари билан юбориши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
+    ru: 'Чтобы менеджер подготовил лучшие варианты и отправил их с подробностями, оставьте номер телефона (или Telegram @username).',
+    en: 'So a manager can prepare the best options and send them with details, leave your phone number (or Telegram @username).',
+  },
   tools: [
     'search_catalog',
     'get_item_details',
@@ -37,8 +65,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
       'Never promise a hotel, flight or seat that the catalog did not confirm.',
       'Treat destination, travel period, party size and child ages as customer preferences, not confirmed availability. Preserve details such as end of December; a month alone does not confirm an exact departure. Show matching catalog options before collecting optional preferences.',
-      'For a price question, show the verified quote if available. If it is missing, explain that this trip needs a quote and ask only the system-selected missing detail; do not replace the answer with a generic list of price factors or a demand for a phone number.',
-      'Explain what affects price only from verified knowledge when asked. Hotel category, meal plan, room occupancy and dates are things to check, not a claim that this operator offers every category, All Inclusive or Ultra All Inclusive.',
+      ...TRAVEL_GENERIC_GUIDANCE,
       'For inclusions and transfers, check the selected offer and knowledge. Never assume flights, hotel, insurance, meals or airport transfers are included, or that a transfer covers both directions. Say which detail needs confirmation if the sources do not answer.',
       'For per-person versus group price, use only the basis confirmed by the quote. Never multiply a per-person amount yourself or label an unspecified quote as a group total. Child prices and age conditions need verified facts; never assume a child travels free or pays an adult price.',
       'Deposits, remaining-payment deadlines, installments and discounts need verified business terms. Never assume a standard deposit percentage, claim current seasonal offers or agree special terms. A colleague handles negotiation; do not promise approval.',
@@ -52,7 +79,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       description:
         'Where the traveller wants to go: city or country name in English (e.g. "Antalya", "Dubai").',
       maxLength: 60,
-      requiredFor: ['search', 'quote'],
+      requiredFor: ['search', 'quote', 'handover'],
       searchFilter: { kind: 'title' },
       questions: {
         'uz-Latn': 'Qayerga sayohat qilmoqchisiz?',
@@ -108,7 +135,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
           synonyms: ['dekabr', 'декабрь', 'декабре', 'december'],
         },
       ],
-      requiredFor: ['quote'],
+      requiredFor: ['quote', 'handover'],
       questions: {
         'uz-Latn': 'Qaysi oyda sayohat qilmoqchisiz?',
         'uz-Cyrl': 'Қайси ойда саёҳат қилмоқчисиз?',
@@ -122,7 +149,7 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       description: 'Number of travellers, adults and children together.',
       min: 1,
       max: 20,
-      requiredFor: ['quote'],
+      requiredFor: ['quote', 'handover'],
       questions: {
         'uz-Latn': 'Necha kishi bo‘lib borasiz?',
         'uz-Cyrl': 'Неча киши бўлиб борасиз?',
@@ -421,6 +448,7 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       'Never promise a hotel, flight or seat.',
       'Never state, estimate or compare prices; a manager prepares the price and contacts the traveller.',
       'Do not bring up prices or the manager unless the customer asks about the price.',
+      ...TRAVEL_GENERIC_GUIDANCE,
     ],
   },
   contactQuestion: {

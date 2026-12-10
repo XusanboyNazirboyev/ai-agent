@@ -1,5 +1,5 @@
 {
-  "description": "SYNTHETIC demo knowledge for the travel@ simulation world: an invented tour operator and package ('Antaliya oilaviy'). No real company, package, price or policy; not an AgentCore customer's data. Facts here are deliberately partial: baggage, child pricing, deposit, room types, departure airport, accessibility and insurance coverage are NOT stated, so the agent must not know them. Uzbek Latin wording is unreviewed by a native speaker.",
+  "description": "SYNTHETIC demo knowledge for the travel@ simulation world: an invented tour operator and package ('Antaliya oilaviy'). No real company, package, price or policy; not an AgentCore customer's data. Facts here are deliberately partial: baggage, child pricing, room types, departure airport, accessibility and insurance coverage are NOT stated, so the agent must not know them. Uzbek Latin wording is unreviewed by a native speaker. Added 2026-12-09 (ADR 108): invented deposit, installment, discount and meal-plan documents so KB-backed dialogue can be simulated; all values are fictional.",
   "documents": [
     {
       "id": "inclusions",
@@ -42,6 +42,24 @@
       "title": "Sana o'zgartirish va ism tuzatish",
       "lang": "uz-Latn",
       "text": "Sintetik demo ma'lumot. Sana o'zgartirish, ismni tuzatish yoki qayta bron qilish so'rovlarini menejer aviakompaniya va mehmonxona shartlari asosida har bir bron uchun alohida ko'rib chiqadi; jarima bor-yo'qligi va miqdori shu tekshiruvdan keyin aytiladi."
+    },
+    {
+      "id": "deposit",
+      "title": "Oldindan to'lov, qolgan summa va bo'lib to'lash",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Bron qilishda odatda narxning 30% oldindan to'lanadi, qolgan qismi jo'nashdan 14 kun oldin to'lanadi. Bo'lib to'lash mumkin; shartlari va muddatlari har bir bron uchun menejer bilan kelishiladi."
+    },
+    {
+      "id": "discounts",
+      "title": "Hozirgi chegirmalar",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Hozir Turkiya, Vyetnam va Shri-Lanka yo'nalishlarida chegirmalar bor; aniq miqdori sanaga qarab menejer tomonidan aytiladi."
+    },
+    {
+      "id": "meal-plans",
+      "title": "Ovqatlanish turlari",
+      "lang": "uz-Latn",
+      "text": "Sintetik demo ma'lumot. Mehmonxonalarda Standard, All Inclusive va Ultra All Inclusive ovqatlanish turlari taklif qilinadi; mavjudligi tanlangan mehmonxonaga bog'liq."
     }
   ]
 }

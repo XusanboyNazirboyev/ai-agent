@@ -22,11 +22,11 @@ const scenarios = loadScenarios(resolve(root, 'eval/scenarios'));
 const byId = (id: string): Scenario => scenarios.find((s) => s.id === id)!;
 
 describe('scenario suites (roadmap slice 1)', () => {
-  it('has 30 education, 25 tourism and 10 retail scenarios', () => {
+  it('has 30 education, 34 tourism and 10 retail scenarios', () => {
     const count = (pack: string): number =>
       scenarios.filter((s) => s.pack === pack).length;
     expect([count('education'), count('travel'), count('retail')]).toEqual([
-      30, 25, 10,
+      30, 34, 10,
     ]);
   });
 
@@ -35,10 +35,15 @@ describe('scenario suites (roadmap slice 1)', () => {
   it('seeds travel with a synthetic, partial knowledge fixture', () => {
     const fixture = JSON.parse(
       readFileSync(resolve(root, 'eval/knowledge/travel-demo.json'), 'utf8'),
-    ) as { description: string; documents: { text: string }[] };
+    ) as { description: string; documents: { id: string; text: string }[] };
     expect(fixture.description).toMatch(/SYNTHETIC/u);
-    const text = fixture.documents.map((d) => d.text).join(' ');
-    expect(text).not.toMatch(/\d|kg|%|bepul|depozit/iu);
+    // ADR 108: only the named deposit and discount documents may state numbers,
+    // percents or discounts; every other document keeps the old strictness.
+    const strict = fixture.documents
+      .filter((d) => !['deposit', 'discounts'].includes(d.id))
+      .map((d) => d.text)
+      .join(' ');
+    expect(strict).not.toMatch(/\d|kg|%|bepul|depozit/iu);
     const kbScenarios = scenarios.filter(
       (s) => s.pack === 'travel' && s.expect.kbHadAnswer,
     );

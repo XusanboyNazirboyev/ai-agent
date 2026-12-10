@@ -102,6 +102,8 @@ export interface LocaleTemplates {
   readonly phoneRequest: string;
   /** Explains why the previous reply asked for contact information. */
   readonly contactPurpose: string;
+  /** ADR 108: after the third unanswered contact ask; calm, promises no reply. */
+  readonly contactNotGiven: string;
   /**
    * Said when the knowledge has no verified passage for a question: no
    * feature is asserted, one clarifying question, no operator or contact ask.
@@ -217,6 +219,21 @@ export interface LocaleTemplates {
 
 export interface LocalePack {
   readonly contactPurposeQuestions: readonly string[];
+  /**
+   * ADR 108: lower-case whole phrases of a reply that defers to a person ("a
+   * colleague will check"); such a 'conversation' reply is treated as
+   * NO_ANSWER. Never a bare verb: "Уточните" or "javob beradi" are normal.
+   */
+  readonly deferStems: readonly string[];
+  /**
+   * ADR 108: structural deferral. A sentence naming a person (stem) together
+   * with a deferral verb (stem), and no contact word, hands the question to a
+   * person without answering it; in a 'conversation' reply that is NO_ANSWER.
+   */
+  readonly deferPersons: readonly string[];
+  readonly deferVerbs: readonly string[];
+  /** Words of a legitimate "why we ask for your contact" sentence. */
+  readonly contactWords: readonly string[];
   readonly id: LocaleId;
   readonly language: LanguageCode;
   readonly script: ScriptCode;
@@ -300,6 +317,8 @@ export interface LocalePack {
    * contains a phoneAskStem so an earlier ask is always recognised.
    */
   readonly phoneRequestVariants: readonly string[];
+  /** ADR 108: second and third contact ask (reason + an easier channel); never used first. */
+  readonly contactRetryVariants: readonly string[];
 }
 
 export class LocaleRegistry {
@@ -361,16 +380,38 @@ export function formatMoney(locale: LocalePack, money: Money): string {
   );
 }
 
+/**
+ * A date with the full month name (ADR 108: "15-iyun, 2027", not "15-iyn");
+ * the time is added only when it is not midnight in the business time zone,
+ * because a date-only departure is stored as 00:00.
+ */
 export function formatDateTime(
   locale: LocalePack,
   isoDateTime: string,
   timeZone: string,
+  dateStyle: 'long' | 'medium' = 'long',
 ): string {
+  const instant = new Date(isoDateTime);
+  const clockIn = (zone: string): string =>
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: zone,
+    }).format(instant);
+  // A date-only value is stored as midnight in the business zone or in UTC
+  // (connectors differ). shortcut: a real slot at exactly 00:00 (either zone)
+  // loses its time; scheduling slots are offered inside opening hours, never
+  // at midnight, so this cannot hide a real appointment time today.
+  const clock =
+    clockIn(timeZone) === '00:00' || clockIn('UTC') === '00:00'
+      ? '00:00'
+      : clockIn(timeZone);
   return new Intl.DateTimeFormat(locale.intlLocale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    dateStyle,
+    ...(clock === '00:00' ? {} : { timeStyle: 'short' as const }),
     timeZone,
-  }).format(new Date(isoDateTime));
+  }).format(instant);
 }
 
 export function formatInteger(locale: LocalePack, value: number): string {

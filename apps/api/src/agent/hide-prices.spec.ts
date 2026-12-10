@@ -115,6 +115,16 @@ describe('hidePrices pack (travel@2)', () => {
     );
     expect(done.result.handover).toBe('REQUEST_COMPLETE');
     expect(done.result.reply).toBe(pack.handoverMessage!['en']);
+    // ADR 109: the collected request travels with the handover for the operator.
+    expect(
+      Object.fromEntries(
+        Object.entries(done.result.slots).map(([k, v]) => [k, v.value]),
+      ),
+    ).toMatchObject({
+      destination: 'Antalya',
+      travelDate: 'July',
+      travellers: '2 adults',
+    });
     expect(done.result.facts.some((f) => f.value.kind === 'price')).toBe(false);
   });
 
@@ -135,9 +145,9 @@ describe('hidePrices pack (travel@2)', () => {
     });
     expect(result.handover).toBeUndefined();
     expect(result.askedSlot).toBe('travelDate');
-    expect(result.reply).toBe(
-      `${en.templates.noResults} ${pack.slots[1]!.questions['en']}`,
-    );
+    // ADR 109: no "nothing found" text; the request is collected.
+    expect(result.reply).toBe(pack.slots[1]!.questions['en']);
+    expect(result.reply).not.toContain(en.templates.noResults);
   });
 
   it('all details in one message: phone question, no repeat, then hand-over; a phone hands over at once', async () => {
@@ -382,5 +392,165 @@ describe('hidePrices and knowledge texts', () => {
 
   it('travel@1 keeps both passages', async () => {
     expect(await knowledgeFacts(TRAVEL_PACK)).toHaveLength(2);
+  });
+});
+
+// ADR 109: a travel pack that collects the request never says "not found".
+describe('noResults: collect_request (ADR 109)', () => {
+  const en = INITIAL_LOCALE_PACKS.find((l) => l.id === 'en')!;
+  it('an item the catalog lacks asks the next request detail, not "not found"', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Fukuoka' }, 'search', 'en', 'Latn', pack),
+      ]),
+      text: 'December, Fukuoka',
+      pack,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.outcome).not.toBe('NO_RESULTS');
+    expect(result.reply).not.toContain(en.templates.noResults);
+    expect(result.reply).not.toContain(en.templates.catalogIntro);
+    expect(result.slots.destination?.value).toBe('Fukuoka');
+  });
+
+  it('an overview request with nothing to list asks where to go and never says the catalog is empty', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'catalog_overview')]),
+      text: 'what do you have?',
+      pack: { ...pack, noResults: 'collect_request' },
+      connector: null,
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.reply).not.toContain(en.templates.catalogEmpty);
+    expect(result.reply).not.toContain(en.templates.catalogUnavailable);
+  });
+
+  it('the same text with and without a question mark takes the same route', async () => {
+    const run = (text: string): ReturnType<typeof runTurn> =>
+      runTurn({
+        provider: new ScriptedLlmProvider([
+          extraction({ destination: 'Fukuoka' }, 'search', 'en', 'Latn', pack),
+        ]),
+        text,
+        pack,
+        connector: tourismConnector(),
+        input: { conversationLocale: 'en', contact: noPhone },
+      });
+    const [a, b] = await Promise.all([
+      run('Fukuoka in December'),
+      run('Fukuoka in December?'),
+    ]);
+    expect(a.result.outcome).toBe(b.result.outcome);
+    expect(a.result.askedSlot).toBe(b.result.askedSlot);
+  });
+
+  it('the default mode keeps the old no-results text', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({ destination: 'Mars' }, 'search', 'en', 'Latn', pack),
+      ]),
+      text: 'Any tours to Mars?',
+      pack: { ...pack, noResults: undefined, slots: pack.slots },
+      connector: tourismConnector(),
+      input: { conversationLocale: 'en', contact: noPhone },
+    });
+    expect(result.reply).toContain(en.templates.noResults);
+  });
+});
+
+// ADR 109 review: collection starts only when a search finds nothing; a
+// destination that matches the catalog still searches and shows the item.
+describe('travel@1 searches before collecting (ADR 109)', () => {
+  it.each([
+    ['destination only', { destination: 'Antalya' }],
+    ['destination and month', { destination: 'Antalya', travelMonth: 'july' }],
+  ])('%s: the matching item is shown', async (_name, given) => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(given, 'search', 'uz', 'Latn', TRAVEL_PACK),
+        { kind: 'tools', text: '{{F1}} bor.' },
+      ]),
+      text: 'Antalyaga',
+      pack: TRAVEL_PACK,
+      connector: tourismConnector(),
+      input: { conversationLocale: 'uz-Latn', contact: noPhone },
+    });
+    expect(result.reply).toContain('Antalya 7 nights');
+    expect(result.outcome).not.toBe('NO_RESULTS');
+  });
+});
+
+// ADR 109 / owner contact policy: a decline never ends request collection and
+// never produces "your details were sent" without a contact (live sim tour-30).
+describe('collect_request with a contact decline', () => {
+  const uz = INITIAL_LOCALE_PACKS.find((l) => l.id === 'uz-Latn')!;
+  const slots = {
+    destination: { value: 'Dubay', source: 'customer' as const },
+  };
+  const turn = (
+    text: string,
+    askedMonth: number,
+    history: { role: 'customer' | 'agent'; text: string }[],
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, 'other')]),
+      text,
+      pack: TRAVEL_PACK,
+      connector: tourismConnector(),
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: noPhone,
+        slots,
+        history,
+        progress: {
+          priorTurns: Array.from({ length: askedMonth }, () => ({
+            outcome: 'ASKED_SLOT' as const,
+            askedSlot: 'travelMonth',
+            slotsFilled: 1,
+            textFingerprint: 'x',
+          })),
+        },
+      },
+    });
+  const history = [
+    { role: 'customer' as const, text: 'Dubayga tur kerak.' },
+    { role: 'agent' as const, text: 'Qaysi oyda sayohat qilmoqchisiz?' },
+    { role: 'customer' as const, text: 'Telefon raqamimni bermayman.' },
+  ];
+
+  it('keeps asking the missing details after a decline', async () => {
+    const { result } = await turn(
+      'Telegramim ham yo‘q, shu yerda yozaman.',
+      1,
+      history,
+    );
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('travelMonth');
+    expect(result.reply).not.toContain('yuborildi');
+  });
+
+  it('a decline after two asks is not STUCK: it is acknowledged and the detail asked again', async () => {
+    const { result } = await turn(
+      "Telegramim ham yo'q, shu yerda yozaman.",
+      2,
+      history,
+    );
+    expect(result.handover).toBeUndefined();
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('travelMonth');
+    expect(result.reply).not.toBe('Qaysi oyda sayohat qilmoqchisiz?');
+  });
+
+  it('after the detail was asked three times a person continues here, with no claim of success', async () => {
+    const { result } = await turn(
+      'Telegramim ham yo‘q, shu yerda yozaman.',
+      3,
+      history,
+    );
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).not.toBe('REQUEST_COMPLETE');
+    expect(result.reply).toBe(uz.templates.contactNotGiven);
+    expect(result.reply).not.toContain('yuborildi');
   });
 });

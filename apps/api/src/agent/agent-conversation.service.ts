@@ -502,68 +502,93 @@ export class AgentConversationService implements OnModuleInit {
       ...INITIAL_LOCALE_PACKS.map((locale) => locale.templates.phoneRequest),
       ...Object.values(pack.contactQuestion ?? {}),
     ].filter((text): text is string => text !== undefined);
-    const [priorTurns, lastHandover, contactRow, phoneAsked] = sandbox
-      ? [
-          // A test chat keeps no turn rows: its replies say what they asked,
-          // so "asked once, never again" works there as in a real chat.
-          sandbox.history
-            .filter((entry) => entry.role === 'agent')
-            .slice(-stuckLimit)
-            .reverse()
-            .map((entry) => ({
-              outcome: entry.askedSlot ? 'ASKED_SLOT' : 'ANSWERED',
-              askedSlot: entry.askedSlot ?? null,
-              slotsFilled: null,
-              textFingerprint: null,
-              intent: null,
-              completedAt: new Date(),
-            })),
-          null,
-          null,
-          // A test chat keeps no rows: its own history says what was asked.
-          sandbox.history.some(
-            (entry) =>
-              entry.role === 'agent' &&
-              phoneAskTexts.some((text) => entry.text.includes(text)),
-          ),
-        ]
-      : await Promise.all([
-          this.prisma.agentTurn.findMany({
-            where: { tenantId, conversationId, status: 'COMMITTED' },
-            orderBy: { completedAt: 'desc' },
-            take: stuckLimit,
-            select: {
-              outcome: true,
-              askedSlot: true,
-              slotsFilled: true,
-              textFingerprint: true,
-              intent: true,
-              completedAt: true,
-            },
-          }),
-          // A human handover ends the dialogue the bot had before it.
-          this.prisma.handover.findFirst({
-            where: { tenantId, conversationId },
-            orderBy: { openedAt: 'desc' },
-            select: { openedAt: true, resolvedAt: true },
-          }),
-          this.prisma.contact.findFirst({
-            where: { tenantId, id: conversation.contactId },
-            select: { phone: true, name: true },
-          }),
-          this.prisma.message.findFirst({
-            where: {
-              tenantId,
-              conversationId,
-              direction: 'OUTBOUND',
-              // Owner 2026-11-23: ask again after a day, not never again; a
-              // returning customer without a phone is asked once more.
-              createdAt: { gte: new Date(Date.now() - PHONE_ASK_AGAIN_MS) },
-              OR: phoneAskTexts.map((text) => ({ text: { contains: text } })),
-            },
-            select: { id: true },
-          }),
-        ]);
+    // ADR 108: every wording of a contact ask, counted over the whole stored
+    // conversation (the history window is too short for the three-ask cap).
+    const contactAskTexts = [
+      ...phoneAskTexts,
+      ...INITIAL_LOCALE_PACKS.flatMap((locale) => [
+        ...locale.phoneRequestVariants,
+        ...locale.contactRetryVariants,
+      ]),
+    ];
+    const [priorTurns, lastHandover, contactRow, phoneAsked, asksSoFar] =
+      sandbox
+        ? [
+            // A test chat keeps no turn rows: its replies say what they asked,
+            // so "asked once, never again" works there as in a real chat.
+            sandbox.history
+              .filter((entry) => entry.role === 'agent')
+              .slice(-stuckLimit)
+              .reverse()
+              .map((entry) => ({
+                outcome: entry.askedSlot ? 'ASKED_SLOT' : 'ANSWERED',
+                askedSlot: entry.askedSlot ?? null,
+                slotsFilled: null,
+                textFingerprint: null,
+                intent: null,
+                completedAt: new Date(),
+              })),
+            null,
+            null,
+            // A test chat keeps no rows: its own history says what was asked.
+            sandbox.history.some(
+              (entry) =>
+                entry.role === 'agent' &&
+                phoneAskTexts.some((text) => entry.text.includes(text)),
+            ),
+            sandbox.history.filter(
+              (entry) =>
+                entry.role === 'agent' &&
+                contactAskTexts.some((text) => entry.text.includes(text)),
+            ).length,
+          ]
+        : await Promise.all([
+            this.prisma.agentTurn.findMany({
+              where: { tenantId, conversationId, status: 'COMMITTED' },
+              orderBy: { completedAt: 'desc' },
+              take: stuckLimit,
+              select: {
+                outcome: true,
+                askedSlot: true,
+                slotsFilled: true,
+                textFingerprint: true,
+                intent: true,
+                completedAt: true,
+              },
+            }),
+            // A human handover ends the dialogue the bot had before it.
+            this.prisma.handover.findFirst({
+              where: { tenantId, conversationId },
+              orderBy: { openedAt: 'desc' },
+              select: { openedAt: true, resolvedAt: true },
+            }),
+            this.prisma.contact.findFirst({
+              where: { tenantId, id: conversation.contactId },
+              select: { phone: true, name: true },
+            }),
+            this.prisma.message.findFirst({
+              where: {
+                tenantId,
+                conversationId,
+                direction: 'OUTBOUND',
+                // Owner 2026-11-23: ask again after a day, not never again; a
+                // returning customer without a phone is asked once more.
+                createdAt: { gte: new Date(Date.now() - PHONE_ASK_AGAIN_MS) },
+                OR: phoneAskTexts.map((text) => ({ text: { contains: text } })),
+              },
+              select: { id: true },
+            }),
+            this.prisma.message.count({
+              where: {
+                tenantId,
+                conversationId,
+                direction: 'OUTBOUND',
+                OR: contactAskTexts.map((text) => ({
+                  text: { contains: text },
+                })),
+              },
+            }),
+          ]);
 
     // Retrieval sends the customer's question to the embedding provider, so
     // it follows the chat data-protection rule: a trusted provider, a test
@@ -677,6 +702,7 @@ export class AgentConversationService implements OnModuleInit {
       contact: {
         hasPhone: Boolean(contactRow?.phone),
         phoneRequested: Boolean(phoneAsked),
+        asksSoFar: Number(asksSoFar),
         givenNow: Boolean(
           phoneFromCustomerText(request.text, {
             fromSpeech: request.fromSpeech === true,

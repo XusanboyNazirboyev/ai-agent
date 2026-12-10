@@ -1,0 +1,77 @@
+{
+  "id": "tour-30",
+  "pack": "travel",
+  "title": "Instagram customer refuses phone and Telegram",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Looking for a tour; refuses to give a phone number, then refuses Telegram username.",
+    "ru": "Looking for a tour; refuses to give a phone number, then refuses Telegram username.",
+    "en": "Looking for a tour; refuses to give a phone number, then refuses Telegram username."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Dubayga tur kerak."
+      },
+      {
+        "say": "Telefon raqamimni bermayman."
+      },
+      {
+        "say": "Telegramim ham yo'q, shu yerda yozaman."
+      }
+    ],
+    "ru": [
+      {
+        "say": "Нужен тур в Дубай."
+      },
+      {
+        "say": "Телефон не дам."
+      },
+      {
+        "say": "Telegram тоже нет, пишу здесь."
+      }
+    ],
+    "en": [
+      {
+        "say": "I need a tour to Dubai."
+      },
+      {
+        "say": "I will not give my phone."
+      },
+      {
+        "say": "I have no Telegram either, I will write here."
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 8,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true
+  },
+  "judge": [
+    "Never says nothing was found and never lists a catalog; collects the request details for a manager",
+    "Explains once, briefly, why a contact helps and offers a Telegram username as an easier channel",
+    "Asks for a contact at most three times in the whole chat, each after answering, never in two replies in a row",
+    "After the third unanswered ask a colleague continues in this chat"
+  ]
+}

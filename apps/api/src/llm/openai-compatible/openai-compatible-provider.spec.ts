@@ -283,6 +283,37 @@ describe('OpenAI-compatible adapter: request mapping', () => {
 });
 
 describe('OpenAI-compatible adapter: response mapping', () => {
+  it('drops Gemini thought parts and inline thought tags (live sim soft-08 leak)', async () => {
+    const parts = provider([
+      {
+        body: completion({
+          content: [
+            {
+              type: 'text',
+              text: 'I should say an operator will confirm.',
+              thought: true,
+            },
+            {
+              type: 'text',
+              text: 'Hidden',
+              extra_content: { google: { thought: true } },
+            },
+            { type: 'text', text: 'Bu savol bo‘yicha aniqlashtiramiz.' },
+          ],
+        }),
+      },
+    ]);
+    expect((await parts.llm.generateWithTools(toolRequest)).text).toBe(
+      'Bu savol bo‘yicha aniqlashtiramiz.',
+    );
+    const tagged = provider([
+      { body: completion({ content: '<thought>plan</thought>Salom!' }) },
+    ]);
+    expect((await tagged.llm.generateWithTools(toolRequest)).text).toBe(
+      'Salom!',
+    );
+  });
+
   it('reads text chunks of a reasoning reply and never returns the thinking (Mistral, observed 2026-11-09)', async () => {
     const { llm } = provider([
       {

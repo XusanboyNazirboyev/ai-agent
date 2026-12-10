@@ -4,6 +4,7 @@ import { PLAIN_EDUCATION_PACK } from './testing/plain-education-pack.js';
 import { LlmError } from '../core/llm/llm-provider.js';
 import { usdToNano } from '../core/llm/pricing.js';
 import { EN, RU, UZ_CYRL, UZ_LATN } from '../locales/locale-packs.js';
+import { INTENT_HELP } from '../core/agent/prompts.js';
 import {
   ScriptedLlmProvider,
   type ScriptStep,
@@ -983,24 +984,168 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
       { role: 'agent', text: 'Marhamat, yana savol bo‘lsa yozing.' },
     ]);
     expect(later.result.phoneRequested).toBe(true);
-    const variant = UZ_LATN.phoneRequestVariants.find((v) =>
+    // ADR 108: a repeated ask offers the reason and an easier channel.
+    const variant = UZ_LATN.contactRetryVariants.find((v) =>
       later.result.reply.includes(v),
     );
     expect(variant).toBeDefined();
     expect(later.result.reply).not.toContain(UZ_LATN.templates.phoneRequest);
   });
 
-  it('never asks after a decline', async () => {
-    const { result } = await valueTurn(
-      [
-        { role: 'customer', text: 'yo‘q bermayman' },
-        { role: 'agent', text: 'Xo‘p, shu yerda davom etamiz.' },
-      ],
-      'Oflayn IELTS narxi qancha?',
-    );
+  it('a bare decline gets no ask; a later value reply asks again after the answer (ADR 108)', async () => {
+    const decline = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: 'yo‘q bermayman',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true },
+        history: [{ role: 'agent', text: UZ_LATN.templates.phoneRequest }],
+      },
+    });
+    expect(decline.result.phoneRequested).toBeUndefined();
+    const { result } = await valueTurn([
+      { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+      { role: 'customer', text: 'yo‘q bermayman' },
+      { role: 'agent', text: 'Xo‘p, shu yerda davom etamiz.' },
+    ]);
     expect(result.outcome).toBe('ANSWERED');
+    expect(result.reply).toContain('IELTS');
+    expect(
+      UZ_LATN.contactRetryVariants.some((v) => result.reply.includes(v)),
+    ).toBe(true);
+  });
+
+  it('asks at most three times, then hands over without a contact (ADR 108)', async () => {
+    const asks = [
+      UZ_LATN.templates.phoneRequest,
+      UZ_LATN.contactRetryVariants[0]!,
+      UZ_LATN.contactRetryVariants[1]!,
+    ];
+    const history = asks.flatMap((text) => [
+      { role: 'agent' as const, text },
+      { role: 'customer' as const, text: 'rahmat' },
+      { role: 'agent' as const, text: 'Marhamat.' },
+    ]);
+    // A fourth ask never happens, even on a value reply.
+    const fourth = await valueTurn(history);
+    expect(fourth.result.reply).not.toMatch(/@username/u);
+    expect(fourth.result.phoneRequested).toBeUndefined();
+    // The next message after the third ask, still without a contact: a person.
+    const handed = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: 'yana bir savol',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true },
+        history: [...history.slice(0, -2), { role: 'agent', text: asks[2]! }],
+      },
+    });
+    expect(handed.result.outcome).toBe('HANDOVER');
+    expect(
+      handed.result.reply.endsWith(UZ_LATN.templates.contactNotGiven),
+    ).toBe(true);
+  });
+
+  const askHistory = (
+    ...asks: string[]
+  ): { role: 'customer' | 'agent'; text: string }[] =>
+    asks.flatMap((text) => [
+      { role: 'agent' as const, text },
+      { role: 'customer' as const, text: 'rahmat' },
+      { role: 'agent' as const, text: 'Marhamat.' },
+    ]);
+  const closing = (
+    text: string,
+    history: { role: 'customer' | 'agent'; text: string }[],
+    pack = PLAIN_EDUCATION_PACK,
+    extra: ScriptStep[] = [],
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: script(extraction({}, 'other'), ...extra),
+      text,
+      pack,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history,
+      },
+    });
+
+  it('the cap is durable: three stored asks stop a fourth with an empty history window (ADR 108)', async () => {
+    const { result } = await runTurn({
+      provider: script(...quoteScript('{{F1}} narxi {{F10}}.')),
+      text: 'Oflayn IELTS narxi qancha?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history: [],
+      },
+    });
     expect(result.phoneRequested).toBeUndefined();
-    expect(result.reply).not.toMatch(/telefon raqam/iu);
+    expect(result.reply).toContain('IELTS');
+  });
+
+  it('after the third ask a bare decline gets the closing line; a pack message wins (ADR 108)', async () => {
+    const lastAsk = askHistory(
+      UZ_LATN.templates.phoneRequest,
+      UZ_LATN.contactRetryVariants[0]!,
+    ).concat([{ role: 'agent', text: UZ_LATN.contactRetryVariants[1]! }]);
+    const bare = await closing('yo‘q bermayman', lastAsk);
+    expect(bare.result.outcome).toBe('HANDOVER');
+    expect(bare.result.reply).toBe(UZ_LATN.templates.contactNotGiven);
+    expect(UZ_LATN.templates.contactNotGiven).not.toMatch(/davom ettir/u);
+    const own = await closing('yo‘q bermayman', lastAsk, {
+      ...PLAIN_EDUCATION_PACK,
+      handoverMessage: { 'uz-Latn': 'Pack matni.' },
+    });
+    expect(own.result.reply).toBe('Pack matni.');
+  });
+
+  it('after the third ask a real question is answered first, then the closing line (ADR 108)', async () => {
+    const lastAsk = [
+      { role: 'agent' as const, text: UZ_LATN.contactRetryVariants[1]! },
+    ];
+    const { result } = await runTurn({
+      provider: script(...quoteScript('{{F1}} narxi {{F10}}.')),
+      text: 'Oflayn IELTS narxi qancha?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history: lastAsk,
+      },
+    });
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.reply).toContain('IELTS');
+    expect(result.reply.endsWith(UZ_LATN.templates.contactNotGiven)).toBe(true);
+  });
+
+  it('a language switch between asks still counts and varies the wording (ADR 108)', async () => {
+    const { result } = await valueTurn(askHistory(EN.templates.phoneRequest));
+    expect(
+      UZ_LATN.contactRetryVariants.some((v) => result.reply.includes(v)),
+    ).toBe(true);
+  });
+
+  it('a contact given after the second ask goes on as usual (ADR 108)', async () => {
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'other')),
+      text: '+998 90 123 45 67',
+      pack: PLAIN_EDUCATION_PACK,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, givenNow: true },
+        history: [
+          { role: 'agent', text: UZ_LATN.templates.phoneRequest },
+          { role: 'customer', text: 'rahmat' },
+          { role: 'agent', text: UZ_LATN.contactRetryVariants[0]! },
+        ],
+      },
+    });
+    expect(result.reply).not.toBe(UZ_LATN.templates.contactNotGiven);
   });
 
   it('rewrites a model draft that repeats the previous agent message', async () => {
@@ -1037,4 +1182,52 @@ describe('agent turn: contact asks and repeats (owner 2026-12-07)', () => {
       }
     },
   );
+});
+
+// ADR 108 review: the deferral check is for 'conversation' replies only and
+// matches whole phrases, never a bare verb.
+describe('deferral replies', () => {
+  it('a capabilities reply with "javob beradi" is sent unchanged', async () => {
+    const reply =
+      'Savollaringizga javob beradi va kurs tanlashga yordam beraman.';
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'capabilities'), {
+        kind: 'tools',
+        text: reply,
+      }),
+      text: 'Nima qila olasiz?',
+      pack: PLAIN_EDUCATION_PACK,
+      input: { conversationLocale: 'uz-Latn' },
+    });
+    expect(result.reply).toContain('javob beradi');
+  });
+});
+
+describe('deferral check scope', () => {
+  it('an ask_detail reply with "Уточните" is sent unchanged', async () => {
+    const reply =
+      'Понятно. Уточните, пожалуйста, какой предмет вас интересует?';
+    const { result } = await runTurn({
+      provider: script(extraction({}, 'search', 'ru', 'Cyrl'), {
+        kind: 'tools',
+        text: reply,
+      }),
+      text: 'Хочу курс',
+      pack: PLAIN_EDUCATION_PACK,
+      input: { conversationLocale: 'ru' },
+    });
+    expect(result.reply).toContain('Уточните');
+  });
+});
+
+describe('intent help (ADR 108 review)', () => {
+  it('regulated_info is state rules only; the business terms are details', () => {
+    expect(INTENT_HELP.regulated_info).toMatch(/state authority/u);
+    expect(INTENT_HELP.regulated_info).toMatch(/payment methods/u);
+    expect(INTENT_HELP.details).toMatch(/changed or cancelled/u);
+    expect(INTENT_HELP.regulated_info).toMatch(
+      /insurance, guarantee or inclusions/u,
+    );
+    expect(INTENT_HELP.booking_interest).toMatch(/THEIR OWN/u);
+  });
 });

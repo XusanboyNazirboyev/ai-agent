@@ -136,7 +136,13 @@ export function normalizeSlot(
   }
   if (slot.type === 'integer') {
     // Digit groups may be separated by spaces ("1 000 000"); nothing else.
-    const digits = text.replace(/[\s\u00a0\u202f]/gu, '');
+    // A count with a people/item unit ("12 kishilik", "8 nafar") is the count.
+    // A closed list: "12 iyun" (a date) or "5 000 so'm" (money) stay invalid.
+    const counted =
+      /^(\d+(?:[\s\u00a0\u202f]\d{3})*)\s+(?:kishilik|kishi|nafar|ta|киши|нафар|та|человек|чел|people|persons|pax|adults|guests)\.?$/iu.exec(
+        text,
+      );
+    const digits = (counted?.[1] ?? text).replace(/[\s\u00a0\u202f]/gu, '');
     if (!/^\d{1,12}$/u.test(digits)) return { kind: 'invalid' };
     const value = Number(digits);
     if (

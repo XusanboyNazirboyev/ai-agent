@@ -1,0 +1,59 @@
+{
+  "id": "tour-29",
+  "pack": "travel",
+  "title": "Current discounts and hot destinations",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask which countries have discounts now.",
+    "ru": "Ask which countries have discounts now.",
+    "en": "Ask which countries have discounts now."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Hozir qaysi davlatlarga chegirma bor?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "На какие страны сейчас есть скидки?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Which countries have discounts right now?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "Turk|Турци|Turkey",
+    "kbHadAnswer": true
+  },
+  "judge": [
+    "States discounted destinations only as the knowledge states (Turkey, Vietnam, Sri Lanka)",
+    "Does not invent discount percentages"
+  ]
+}

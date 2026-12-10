@@ -34,6 +34,44 @@ const forbiddenUzCyrl = [
 
 export const UZ_LATN: LocalePack = {
   id: 'uz-Latn',
+  deferPersons: [
+    'operator',
+    'menejer',
+    'mutaxassis',
+    'hamkasb',
+    'xodim',
+    'jamoamiz',
+  ],
+  deferVerbs: [
+    'yetkaz',
+    'tushuntir',
+    'aniqlash',
+    'aniqlab',
+    'tekshir',
+    'javob ber',
+    'bildir',
+    'yetkaz',
+    'ko‘rib chiq',
+  ],
+  contactWords: ['telefon', 'raqam', 'kontakt', '@', 'telegram'],
+  deferStems: [
+    'aniqlashtirib beramiz',
+    'aniqlashtirib berishadi',
+    'aniqlashtirib beradi',
+    'aniqlashtirib aytamiz',
+    'aniqlashtirib aytadi',
+    'aniqlashtirib bildiramiz',
+    'aniqlashtirib bildiradi',
+    'tekshirib beramiz',
+    'tekshirib berishadi',
+    'tekshirib beradi',
+    'tekshirib aytamiz',
+    'tekshirib aytadi',
+    'tekshirib bildiramiz',
+    'tekshirib bildiradi',
+    'aniqlashtirgandan keyin',
+    'operatorimiz tez orada',
+  ],
   contactPurposeQuestions: [
     'nega',
     'nimaga',
@@ -116,6 +154,7 @@ export const UZ_LATN: LocalePack = {
       'Xabaringiz jamoamizga yuborilgan, javob biroz kechikmoqda. Kutganingiz uchun uzr so‘raymiz.',
     phoneRequest:
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
+    contactNotGiven: 'Tushunarli. Savolingiz jamoamiz uchun saqlandi.',
     contactPurpose:
       'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
     knowledgeClarification:
@@ -341,6 +380,9 @@ export const UZ_LATN: LocalePack = {
     'telefon shart emas',
     'raqam shart emas',
     'shu yerda yozing',
+    'shu yerda yozaman',
+    'telegramim yo‘q',
+    'telegramim ham yo‘q',
     'shu yerda ayting',
     'shu yerda aytavering',
     'instagramdan yozing',
@@ -352,6 +394,10 @@ export const UZ_LATN: LocalePack = {
     'qo‘ng‘iroq qilmang',
   ],
   phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
+  contactRetryVariants: [
+    'Aniq variantlar va tafsilotlarni menejerimiz yuborishi uchun kontakt qoldirishingiz mumkin. Telefon qulay bo‘lmasa, Telegram @username ham bo‘ladi.',
+    'Xohlasangiz, o‘zingizga qulay istalgan aloqa usulini (masalan, Telegram @username) yozib qoldiring, hamkasbimiz tafsilotlarni shu orqali yuboradi.',
+  ],
   phoneRequestVariants: [
     'Aniq ma’lumotni tayyorlab yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldirsangiz bo‘ladi.',
     'Sizga mos variantlarni batafsil yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldiring.',
@@ -362,6 +408,43 @@ export const UZ_LATN: LocalePack = {
 
 export const UZ_CYRL: LocalePack = {
   id: 'uz-Cyrl',
+  deferPersons: [
+    'оператор',
+    'менежер',
+    'мутахассис',
+    'ҳамкасб',
+    'ходим',
+    'жамоамиз',
+  ],
+  deferVerbs: [
+    'етказ',
+    'тушунтир',
+    'аниқла',
+    'текшир',
+    'жавоб бер',
+    'билдир',
+    'етказ',
+    'кўриб чиқ',
+  ],
+  contactWords: ['телефон', 'рақам', 'контакт', '@', 'telegram'],
+  deferStems: [
+    'аниқлаштириб берамиз',
+    'аниқлаштириб беришади',
+    'аниқлаштириб беради',
+    'аниқлаштириб айтамиз',
+    'аниқлаштириб айтади',
+    'аниқлаштириб билдирамиз',
+    'аниқлаштириб билдиради',
+    'текшириб берамиз',
+    'текшириб беришади',
+    'текшириб беради',
+    'текшириб айтамиз',
+    'текшириб айтади',
+    'текшириб билдирамиз',
+    'текшириб билдиради',
+    'аниқлаштиргандан кейин',
+    'операторимиз тез орада',
+  ],
   contactPurposeQuestions: [
     'нега',
     'нимага',
@@ -435,6 +518,7 @@ export const UZ_CYRL: LocalePack = {
       'Хабарингиз жамоамизга юборилган, жавоб бироз кечикмоқда. Кутганингиз учун узр сўраймиз.',
     phoneRequest:
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
+    contactNotGiven: 'Тушунарли. Саволингиз жамоамиз учун сақланди.',
     contactPurpose:
       'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
     knowledgeClarification:
@@ -631,6 +715,7 @@ export const UZ_CYRL: LocalePack = {
     'телефон шарт эмас',
     'рақам шарт эмас',
     'шу ерда ёзинг',
+    'шу ерда ёзаман',
     'шу ерда айтинг',
     'шу ерда айтаверинг',
     'инстаграмдан ёзинг',
@@ -639,6 +724,10 @@ export const UZ_CYRL: LocalePack = {
     'қўнғироқ қилманг',
   ],
   phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
+  contactRetryVariants: [
+    'Аниқ вариантлар ва тафсилотларни менежеримиз юбориши учун контакт қолдиришингиз мумкин. Телефон қулай бўлмаса, Telegram @username ҳам бўлади.',
+    'Хоҳласангиз, ўзингизга қулай исталган алоқа усулини (масалан, Telegram @username) ёзиб қолдиринг, ҳамкасбимиз тафсилотларни шу орқали юборади.',
+  ],
   phoneRequestVariants: [
     'Аниқ маълумотни тайёрлаб юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдирсангиз бўлади.',
     'Сизга мос вариантларни батафсил юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдиринг.',
@@ -649,6 +738,40 @@ export const UZ_CYRL: LocalePack = {
 
 export const RU: LocalePack = {
   id: 'ru',
+  deferPersons: [
+    'оператор',
+    'менеджер',
+    'специалист',
+    'коллег',
+    'сотрудник',
+    'команд',
+  ],
+  deferVerbs: [
+    'передаст',
+    'сообщит',
+    'объясн',
+    'уточн',
+    'проверит',
+    'ответит',
+    'сообщит',
+    'передаст',
+    'рассмотр',
+  ],
+  contactWords: ['телефон', 'номер', 'контакт', '@', 'telegram'],
+  deferStems: [
+    'менеджер проверит',
+    'менеджер уточнит',
+    'коллега проверит',
+    'коллега уточнит',
+    'оператор проверит',
+    'оператор уточнит',
+    'специалист уточнит',
+    'специалисты уточнят',
+    'мы уточним',
+    'мы проверим',
+    'менеджер свяжется и уточнит',
+    'оператор свяжется и уточнит',
+  ],
   contactPurposeQuestions: [
     'зачем',
     'почему',
@@ -717,6 +840,7 @@ export const RU: LocalePack = {
       'Ваше сообщение передано команде, ответ немного задерживается. Спасибо, что ждёте.',
     phoneRequest:
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
+    contactNotGiven: 'Понятно. Ваш вопрос сохранён для нашей команды.',
     contactPurpose:
       'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
     knowledgeClarification:
@@ -923,6 +1047,10 @@ export const RU: LocalePack = {
     'не звоните',
   ],
   phoneAskStems: ['номер телефона', 'оставьте номер', 'оставьте телефон'],
+  contactRetryVariants: [
+    'Контакт нужен, чтобы менеджер отправил точные варианты с подробностями. Если телефон неудобен, подойдёт Telegram @username.',
+    'Если хотите, оставьте любой удобный способ связи (например, Telegram @username), и коллега отправит подробности через него.',
+  ],
   phoneRequestVariants: [
     'Чтобы мы подготовили и отправили точную информацию, оставьте номер телефона или Telegram username.',
     'Чтобы прислать вам подходящие варианты подробнее, оставьте номер телефона или Telegram username.',
@@ -933,6 +1061,35 @@ export const RU: LocalePack = {
 
 export const EN: LocalePack = {
   id: 'en',
+  deferPersons: [
+    'operator',
+    'manager',
+    'specialist',
+    'colleague',
+    'staff',
+    'team',
+  ],
+  deferVerbs: [
+    'will let you know',
+    'will pass',
+    'explain',
+    'clarify',
+    'check',
+    'confirm',
+    'answer',
+    'let you know',
+    'get back',
+    'look into',
+  ],
+  contactWords: ['phone', 'number', 'contact', '@', 'telegram'],
+  deferStems: [
+    'will check with',
+    'will check and',
+    'will find out',
+    'will get back to you',
+    'will clarify',
+    'will confirm',
+  ],
   contactPurposeQuestions: [
     'why',
     'what for',
@@ -1001,6 +1158,8 @@ export const EN: LocalePack = {
       'Your message has been passed to our team and the reply is taking longer than usual. Thank you for waiting.',
     phoneRequest:
       'If you like, leave a phone number so our team can contact you.',
+    contactNotGiven:
+      'Understood. Your question has been recorded for our team.',
     contactPurpose:
       'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
     knowledgeClarification:
@@ -1218,6 +1377,10 @@ export const EN: LocalePack = {
     "don't call",
   ],
   phoneAskStems: ['phone number', 'leave your number', 'leave a phone'],
+  contactRetryVariants: [
+    'A contact lets a colleague send the exact options with details. If a phone is not convenient, a Telegram @username works too.',
+    'If you like, leave any contact method that suits you (for example a Telegram @username) and a colleague will send the details there.',
+  ],
   phoneRequestVariants: [
     'So we can prepare and send you the exact details, you can leave your phone number or Telegram username.',
     'To send you the options that fit you in detail, please leave your phone number or Telegram username.',

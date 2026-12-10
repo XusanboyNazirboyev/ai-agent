@@ -61,3 +61,6 @@ Behaviour change for all tenants: knowledge passages that mention a discount or 
 - No trusted discount source exists (canonical model, connectors, fact kind).
 - No separate payment-terms policy: installments stay a NEGOTIATION handover.
 - Discount requests are handed over at once, as negotiation was before. No contact is asked first.
+
+## Amendment 2026-12-09 (ADR 108)
+`SHOW_VERIFIED_DISCOUNT` no longer always acts as HANDOVER: a knowledge answer counts as the verified discount (knowledge passages that state a discount are kept only in this mode). Without a knowledge answer it still hands over. HANDOVER and DISALLOW are unchanged; the bot never offers or negotiates a discount.

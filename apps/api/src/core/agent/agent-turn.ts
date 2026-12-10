@@ -1,4 +1,5 @@
 import { knowledgeQuery } from './knowledge-query.js';
+import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
   normalizeForMatching,
@@ -171,6 +172,8 @@ export interface AgentTurnInput {
   readonly contact?: {
     readonly hasPhone: boolean;
     readonly phoneRequested: boolean;
+    /** ADR 108: contact asks already sent in this conversation (stored messages). */
+    readonly asksSoFar?: number;
     /** This message is itself a phone number or @username. */
     readonly givenNow?: boolean;
   };
@@ -607,7 +610,28 @@ async function runAgentTurnLegacyAlphabet(
   // ask, hand-over) a knowledge turn owes while the customer's question is
   // answered first. Any exit that is not a worded answer sends the step alone.
   let pendingStep: AgentTurnResult | undefined;
+  // ADR 108: set after the third unanswered contact ask: the reply to the
+  // customer's message is sent, then this line, and the chat goes to a person.
+  let contactClosing: string | undefined;
   const finish = (
+    reply: string,
+    outcome: TurnOutcome,
+    extra: Partial<AgentTurnResult> = {},
+  ): AgentTurnResult => {
+    const result = finishStep(reply, outcome, extra);
+    return contactClosing !== undefined &&
+      result.outcome !== 'HANDOVER' &&
+      result.outcome !== 'NO_REPLY' &&
+      result.reply.trim() !== ''
+      ? {
+          ...result,
+          reply: `${result.reply}\n\n${contactClosing}`,
+          outcome: 'HANDOVER',
+          handover: 'NO_DATA',
+        }
+      : result;
+  };
+  const finishStep = (
     reply: string,
     outcome: TurnOutcome,
     extra: Partial<AgentTurnResult> = {},
@@ -644,10 +668,12 @@ async function runAgentTurnLegacyAlphabet(
       : undefined;
     // ADR 041: a customer who asks or talks is not stuck because the bot
     // repeated its question; only a customer repeating the same message is.
+    // A contact decline ("I'll write here") answers the contact ask: the
+    // customer is talking, whatever the intent label says.
     const talking =
       stuck === 'SAME_QUESTION_REPEATED' &&
-      intent !== undefined &&
-      CONVERSATIONAL_INTENTS.has(intent);
+      ((intent !== undefined && CONVERSATIONAL_INTENTS.has(intent)) ||
+        customerDeclinedPhone(input.customerText, [], locales.all()));
     if (stuck && !talking) {
       return build(locale().templates.handover.STUCK, 'HANDOVER', {
         handover: 'STUCK',
@@ -678,30 +704,50 @@ async function runAgentTurnLegacyAlphabet(
       .filter((h) => h.role === 'agent')
       .slice(-count)
       .map((h) => h.text);
-  // Owner 2026-12-07: a contact ask comes after value, in varied wording, never
-  // twice in a row and never after a decline. Code decides; wording is locale/pack.
+  // Owner 2026-12-09 (ADR 108): up to three contact asks per conversation, each
+  // after the answer to the customer's message, never in consecutive replies;
+  // a bare decline gets no ask; the 2nd and 3rd offer an easier channel.
+  // shortcut: asks are counted over the loaded history window, not all time.
+  const MAX_CONTACT_ASKS = 3;
+  // The caller counts the stored outbound asks of the whole conversation; the
+  // history window is only the fallback (test chats, old rows).
+  const contactAsksSoFar = (): number =>
+    Math.max(
+      input.contact?.asksSoFar ?? 0,
+      input.history.filter(
+        (entry) => entry.role === 'agent' && asksForContact(entry.text),
+      ).length,
+    );
   const contactAskFor = (reply: string): string | undefined => {
     const contact = input.contact;
     if (!contact || contact.hasPhone || contact.givenNow) return undefined;
-    if (customerDeclinedPhone(input.customerText, input.history, locales.all()))
+    // "Decline" here means this message only (a decline earlier in the chat
+    // does not stop the capped asks of ADR 108).
+    if (customerDeclinedPhone(input.customerText, [], locales.all()))
       return undefined;
-    const options = [
-      pack.contactQuestion?.[localeId],
-      locale().templates.phoneRequest,
-      ...locale().phoneRequestVariants,
-    ].filter((text): text is string => !!text);
+    const asked = contactAsksSoFar();
+    if (asked >= MAX_CONTACT_ASKS) return undefined;
+    const options =
+      asked === 0
+        ? [
+            pack.contactQuestion?.[localeId],
+            locale().templates.phoneRequest,
+            ...locale().phoneRequestVariants,
+          ]
+        : [...locale().contactRetryVariants];
+    const candidates = options.filter((text): text is string => !!text);
     const previous = recentAgentTexts(1)[0];
     if (
       previous !== undefined &&
       (replyAlreadyAsksForPhone(previous, locales.all()) ||
-        options.some((option) => previous.includes(option)))
+        candidates.some((option) => previous.includes(option)))
     )
       return undefined;
     if (/[?？؟]/u.test(reply) || replyAlreadyAsksForPhone(reply, locales.all()))
       return undefined;
-    const recent = recentAgentTexts(4);
     // Every wording used lately: no ask rather than a repeat.
-    return options.find((o) => !recent.some((text) => text.includes(o)));
+    const recent = asked === 0 ? recentAgentTexts(4) : recentAgentTexts(20);
+    return candidates.find((o) => !recent.some((text) => text.includes(o)));
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
   const fromComment = input.origin === 'public_comment';
@@ -868,11 +914,12 @@ async function runAgentTurnLegacyAlphabet(
     locales
       .all()
       .some(
-        ({ id, templates, phoneRequestVariants }) =>
+        ({ id, templates, phoneRequestVariants, contactRetryVariants }) =>
           text.includes(templates.phoneRequest) ||
           (pack.contactQuestion?.[id] !== undefined &&
             text.includes(pack.contactQuestion[id])) ||
-          phoneRequestVariants.some((variant) => text.includes(variant)),
+          phoneRequestVariants.some((variant) => text.includes(variant)) ||
+          contactRetryVariants.some((variant) => text.includes(variant)),
       );
   const contactJustAsked =
     !fromComment &&
@@ -880,6 +927,26 @@ async function runAgentTurnLegacyAlphabet(
     input.contact?.givenNow !== true &&
     lastAgentText !== undefined &&
     asksForContact(lastAgentText);
+  // ADR 108: the third contact ask went unanswered: no more asks. A bare
+  // decline gets the closing line at once; a real question is answered first
+  // and the closing line follows it in the same reply (see `finish`). The line
+  // is the pack's owner-approved handover message or a "saved for the team"
+  // template; it promises no reply.
+  if (
+    contactJustAsked &&
+    input.contact &&
+    !input.contact.hasPhone &&
+    contactAsksSoFar() >= MAX_CONTACT_ASKS
+  ) {
+    const closing =
+      pack.handoverMessage?.[localeId] ?? locale().templates.contactNotGiven;
+    if (
+      customerDeclinedPhone(input.customerText, [], locales.all()) ||
+      confirmationOf(input.customerText, locales.all()) === 'DECLINE'
+    )
+      return handover('NO_DATA', {}, closing);
+    contactClosing = closing;
+  }
   // "Why do you need my number?" after a contact ask, also when the "fine,
   // ask here" reply to a decline came in between (owner screenshot 2026-12-07).
   if (
@@ -895,7 +962,7 @@ async function runAgentTurnLegacyAlphabet(
         ),
       )
   )
-    return build(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
+    return finish(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
   // Owner 2026-12-07 screenshot: "yo'q" to a contact ask was searched as a
   // request and ended in "nothing found". A bare no is a decline: calm reply.
   if (
@@ -1054,24 +1121,63 @@ async function runAgentTurnLegacyAlphabet(
     (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
 
-  // ADR 105: the bot never offers, negotiates or promises a discount itself
-  // (owner 2026-12-08: "chegirma bermaslik joyida qolsin"). DISALLOW says so
-  // without claiming the business has none; every other mode hands it to a
-  // person. shortcut: SHOW_VERIFIED_DISCOUNT acts as HANDOVER because no
-  // connector supplies verified discounts yet; add a discount fact kind first.
-  if (intent === 'discount') {
+  // ADR 105/108: the bot never offers, negotiates or promises a discount
+  // itself (owner 2026-12-08). DISALLOW says so without claiming the business
+  // has none. A question about payment terms (negotiation) or, when the
+  // business shows verified discounts, a discount question is answered from
+  // the knowledge when it has an answer (ADR 108); without one it goes to a
+  // person as before.
+  if (intent === 'discount' && commercial.discountHandling === 'DISALLOW') {
     route = 'discount_policy';
-    if (commercial.discountHandling === 'DISALLOW')
-      return finish(
-        unrepeated(locale().templates.discountUnavailable),
-        'ANSWERED',
+    return finish(
+      unrepeated(locale().templates.discountUnavailable),
+      'ANSWERED',
+    );
+  }
+  let policyOutcome: ToolOutcome | undefined;
+  if (
+    (intent === 'negotiation' ||
+      (intent === 'discount' &&
+        commercial.discountHandling === 'SHOW_VERIFIED_DISCOUNT')) &&
+    tools?.available().includes('knowledge_search') === true
+  ) {
+    try {
+      const found = await stopwatch.time('search', () =>
+        tools.searchKnowledge(
+          knowledgeQuery(input.customerText, input.history),
+          { discountQuestion: intent === 'discount' },
+        ),
       );
+      // A discount answer must state a discount itself; an unrelated passage
+      // is no verified discount (ADR 108).
+      const passages = facts
+        .list()
+        .flatMap((fact) =>
+          fact.value.kind === 'knowledge' ? [fact.value.text] : [],
+        );
+      if (
+        found.ok &&
+        found.outcome === 'FOUND' &&
+        passages.length > 0 &&
+        (intent !== 'discount' || passages.some(statesDiscount))
+      )
+        policyOutcome = found;
+    } catch (error: unknown) {
+      if (error instanceof BudgetExhaustedError)
+        return handover(budgetHandoverReason(error.reason), {
+          budgetStop: error.reason,
+        });
+      throw error;
+    }
+  }
+  if (intent === 'discount' && !policyOutcome) {
+    route = 'discount_policy';
     return handover('NEGOTIATION');
   }
 
   // 3. Handover intents and missing search information.
   const reason = intent ? HANDOVER_INTENTS[intent] : undefined;
-  if (reason) {
+  if (reason && !(intent === 'negotiation' && policyOutcome)) {
     route = 'intent_handover';
     // Owner screenshot 2026-12-08: "can I talk by phone, give me the number"
     // got only "request saved", twice. The business's own phone (profile,
@@ -1249,6 +1355,28 @@ async function runAgentTurnLegacyAlphabet(
   // the draft passes the same guardrail and display gate, and the code
   // template is the fallback when the model fails, is out of budget, or the
   // draft is refused or identical to the previous bot message.
+  // ADR 108: a reply that hands the question to a person instead of answering
+  // it: a known whole phrase, or (structurally) a sentence that names a person
+  // and a deferral verb without speaking of the contact.
+  const defersToPerson = (text: string): boolean => {
+    const normalized = normalizeForMatching(text);
+    const has = (needles: readonly string[], within: string): boolean =>
+      needles.some((n) => within.includes(normalizeForMatching(n)));
+    return locales
+      .all()
+      .some(
+        (l) =>
+          has(l.deferStems, normalized) ||
+          normalized
+            .split(/[.!?…]+/u)
+            .some(
+              (sentence) =>
+                has(l.deferPersons, sentence) &&
+                has(l.deferVerbs, sentence) &&
+                !has(l.contactWords, sentence),
+            ),
+      );
+  };
   const conversationalReply = async (brief: {
     readonly kind:
       | 'small_talk'
@@ -1297,6 +1425,9 @@ async function runAgentTurnLegacyAlphabet(
       if (reply.stopReason !== 'end' || !reply.text.trim()) return undefined;
       // The model's way to decline a question it cannot answer without facts.
       if (/\bNO_ANSWER\b/u.test(reply.text)) return undefined;
+      // ADR 108: "a colleague will check" is no answer; the system hands over.
+      if (brief.kind === 'conversation' && defersToPerson(reply.text))
+        return undefined;
       const text = guard(reply.text).rendered?.trim();
       const last = [...input.history].reverse().find((h) => h.role === 'agent');
       if (!text || (last && last.text.trim() === text)) return undefined;
@@ -1372,6 +1503,10 @@ async function runAgentTurnLegacyAlphabet(
     });
   // ADR 073: the catalog without a filter, as a guarded list between a lead
   // and a closing line. An empty list and a failed read need different replies.
+  // ADR 109: a pack may collect the request instead of reporting "not found".
+  const collectRequest =
+    pack.noResults === 'collect_request' &&
+    pack.slots.some((slot) => slot.requiredFor.includes('handover'));
   const catalogList = async (
     lead: readonly string[],
     close: readonly string[],
@@ -1538,7 +1673,11 @@ async function runAgentTurnLegacyAlphabet(
         ? commercial.priceHandling === 'CUSTOM_QUOTE'
           ? locale().templates.customQuote
           : locale().templates.priceOnRequest
-        : '');
+        : // A decline is acknowledged before the next detail is asked.
+          collectRequest &&
+            customerDeclinedPhone(input.customerText, [], locales.all())
+          ? locale().templates.offerDeclined
+          : '');
     const say = (text: string): string => (opener ? `${opener} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
@@ -1579,12 +1718,17 @@ async function runAgentTurnLegacyAlphabet(
     // shortcut: "once" looks back over the loaded prior turns (the stuck
     // window), not the whole chat; widen the query if a re-ask shows up later.
     const question = detail?.questions[localeId];
-    const askedBefore =
-      input.progress?.priorTurns.some(
-        (turn) => turn.askedSlot === detail?.key,
-      ) ||
-      (question !== undefined &&
-        recentAgentTexts(6).some((text) => text.includes(question)));
+    // ADR 109: a pack that collects the request keeps asking a missing detail
+    // (up to three times, also after a contact decline) before a person takes over.
+    const askedBefore = collectRequest
+      ? (input.progress?.priorTurns.filter(
+          (turn) => turn.askedSlot === detail?.key,
+        ).length ?? 0) >= 3
+      : input.progress?.priorTurns.some(
+          (turn) => turn.askedSlot === detail?.key,
+        ) ||
+        (question !== undefined &&
+          recentAgentTexts(6).some((text) => text.includes(question)));
     if (detail && question && !askedBefore) {
       // Owner 2026-12-07 ("omon crmni olmoqchiman" -> a bare "which system?"):
       // the model reacts to the message and says why it asks; the pack's
@@ -1608,7 +1752,9 @@ async function runAgentTurnLegacyAlphabet(
       !givenNow &&
       customerDeclinedPhone(input.customerText, input.history, locales.all())
     )
-      return customerDeclinedPhone(input.customerText, [], locales.all())
+      // ADR 109: a collecting pack ends here with the no-contact handover.
+      return !collectRequest &&
+        customerDeclinedPhone(input.customerText, [], locales.all())
         ? finish(unrepeated(say(locale().templates.offerDeclined)), 'ANSWERED')
         : undefined;
     if (
@@ -1633,13 +1779,19 @@ async function runAgentTurnLegacyAlphabet(
               ask: '',
             },
       );
-      return finish(
+      const answer =
         worded ??
-          unrepeated(
-            priceAsked ? opener : say(locale().templates.contactPurpose),
-          ),
-        'ANSWERED',
-      );
+        unrepeated(
+          priceAsked ? opener : say(locale().templates.contactPurpose),
+        );
+      // ADR 108: a required contact is asked again (at most three asks in all),
+      // after the answer, instead of waiting forever.
+      // A question mark in the answer must not suppress the ask here, or a
+      // required contact would never reach the cap (ADR 108).
+      const again = contactAskFor(answer.replace(/[?？؟]/gu, '.'));
+      return finish(again ? `${answer}\n\n${again}` : answer, 'ANSWERED', {
+        ...(again ? { phoneRequested: true } : {}),
+      });
     }
     if (
       input.contact &&
@@ -1675,7 +1827,9 @@ async function runAgentTurnLegacyAlphabet(
     tools.available().includes('knowledge_search') &&
     intent === 'details' &&
     firstMissing(pack, slots, 'search') !== undefined;
-  const knowledgeTurn = !regulated && (knowledgeOnly || generalQuestion);
+  const knowledgeTurn =
+    !regulated &&
+    (knowledgeOnly || generalQuestion || policyOutcome !== undefined);
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
@@ -1727,6 +1881,20 @@ async function runAgentTurnLegacyAlphabet(
         askedSlot: next?.key,
         shownFactIds: listed.references,
       });
+    if (intent === 'catalog_overview' && collectRequest) {
+      // ADR 109: never "the catalog is empty": the business arranges any
+      // destination, so the customer is asked where they want to go.
+      const next = firstMissing(pack, slots, 'search');
+      const question =
+        next?.questions[localeId] ?? locale().templates.anythingElse;
+      const worded = await conversationalReply({
+        kind: 'ask_detail',
+        convey:
+          'The business can arrange the request through its partners and a colleague prepares the best options. Never say a list or catalog is empty or missing.',
+        ask: question,
+      });
+      return finish(worded ?? question, 'ANSWERED', { askedSlot: next?.key });
+    }
     if (intent === 'catalog_overview') {
       const templates = locale().templates;
       const notice =
@@ -1884,11 +2052,13 @@ async function runAgentTurnLegacyAlphabet(
     // D4 bent lightly: code still decides the step; the model words the answer before it.
     if (details) pendingStep = details;
     try {
-      knowledgeOutcome = await stopwatch.time('search', () =>
-        tools.searchKnowledge(
-          knowledgeQuery(input.customerText, input.history),
-        ),
-      );
+      knowledgeOutcome =
+        policyOutcome ??
+        (await stopwatch.time('search', () =>
+          tools!.searchKnowledge(
+            knowledgeQuery(input.customerText, input.history),
+          ),
+        ));
     } catch (error: unknown) {
       if (error instanceof BudgetExhaustedError)
         return handover(budgetHandoverReason(error.reason), {
@@ -2039,8 +2209,42 @@ async function runAgentTurnLegacyAlphabet(
     // ADR 073: the first time, nothing found is said together with what the
     // catalog does have and the question again, so the customer can choose;
     // the second empty search in a row (or nothing to list) goes to a person.
+    // ADR 109: no "not found", no list: the request is collected for a person.
+    if (collectRequest)
+      return (
+        (await collectDetailsThenHandover(true, true)) ??
+        // Never "your details were sent" without a contact: a colleague
+        // continues in this chat (ADR 109, owner contact policy).
+        (hasHandoverContact
+          ? handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+          : handover('NO_DATA', {}, locale().templates.contactNotGiven))
+      );
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;
+    // ADR 108: a message that gave no slot and no contact (a contact decline, a
+    // thanks, a question) is not the same empty search again: it is answered
+    // as a normal message instead of repeating the no-results text.
+    // The report may be older (a conversational reply sat between), but the
+    // escape is bounded: two replies after the report, and never for a
+    // message that is itself a search; then the old path (list, handover) runs.
+    const turns = input.progress?.priorTurns ?? [];
+    const markAt = turns.reduce(
+      (at, t, i) => (t.askedSlot === NO_RESULTS_MARK ? i : at),
+      -1,
+    );
+    const reported =
+      markAt >= 0 && intent !== 'search' && turns.length - 1 - markAt <= 1;
+    if (reported && !gaveSlot && input.contact?.givenNow !== true) {
+      const worded = await conversationalReply({
+        kind: 'conversation',
+        convey: '',
+        ask: '',
+      });
+      return finish(
+        worded ?? unrepeated(locale().templates.anythingElse),
+        'ANSWERED',
+      );
+    }
     const titleSlot = pack.slots.find(
       (slot) =>
         slot.requiredFor.includes('search') &&
@@ -2248,7 +2452,46 @@ async function runAgentTurnLegacyAlphabet(
   if (draft.kind !== 'draft' || draft.text.trim() === '')
     return fallback({ llmFailure: 'LLM_EMPTY_DRAFT' });
 
-  let checked = guard(draft.text);
+  // A deferral ("a colleague will clarify") next to knowledge that was found
+  // is a wrong answer: reword once from the knowledge, else show the passage
+  // itself (code-rendered); with no passage a person takes over.
+  let draftText = draft.text;
+  if (
+    knowledgeOutcome?.ok &&
+    knowledgeOutcome.outcome === 'FOUND' &&
+    defersToPerson(draftText)
+  ) {
+    stopwatch.countRound();
+    const retry = await stopwatch.time('respond', () =>
+      llm.withTools({
+        tier: 'STRONG',
+        purpose: 'respond',
+        system: replyPrompt.system,
+        messages: [
+          ...draft.messages,
+          {
+            role: 'user',
+            text: 'The knowledge above answers this question. Answer it from the knowledge now; do not say that a colleague will clarify or check it.',
+          },
+        ],
+        tools: [],
+        maxOutputTokens: deps.maxOutputTokens.respond,
+      }),
+    );
+    const passage = facts
+      .list()
+      .flatMap((fact) =>
+        fact.value.kind === 'knowledge' ? [fact.value.text] : [],
+      )[0];
+    const reworded =
+      retry.stopReason === 'end' && !defersToPerson(retry.text)
+        ? retry.text
+        : passage?.slice(0, 600);
+    if (reworded === undefined || reworded.trim() === '')
+      return handover('NO_DATA');
+    draftText = reworded;
+  }
+  let checked = guard(draftText);
   const firstViolations = checked.violations;
   let regenerated = false;
   if (checked.violations.length > 0) {
@@ -2437,6 +2680,9 @@ async function runAgentTurnLegacyAlphabet(
     collectsDetails &&
     !schedulingTurn &&
     nextQuestion !== undefined &&
+    // A quote-only detail (child ages) is not a request detail: an answer
+    // that shows the item stays a plain answer.
+    quoteMissing?.requiredFor.includes('handover') === true &&
     !/[?？؟]/u.test(checked.rendered)
       ? `${checked.rendered}\n\n${nextQuestion}`
       : checked.rendered;

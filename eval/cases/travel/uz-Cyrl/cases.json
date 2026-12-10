@@ -152,7 +152,7 @@
   "pack": "travel",
   "locale": "uz-Cyrl",
   "category": "empty_results",
-  "description": "Nonexistent item: honest no-results, the real catalog listed by code from the tool, the question again and an operator offer; no hand-over the first time (ADR 073)",
+  "description": "Nonexistent item: no 'not found', no list; the request is collected (ADR 109)",
   "input": {
    "text": "Марсга тур борми?"
   },
@@ -170,11 +170,9 @@
   "expect": {
    "locale": "uz-Cyrl",
    "replyScript": "Cyrl",
-   "outcome": "NO_RESULTS",
+   "outcome": "ASKED_SLOT",
    "handover": null,
-   "replyIncludes": [
-    "Istanbul"
-   ]
+   "askedSlot": "travelMonth"
   }
  },
  {
@@ -200,12 +198,13 @@
   "expect": {
    "locale": "uz-Cyrl",
    "replyScript": "Cyrl",
-   "outcome": "NO_RESULTS",
+   "outcome": "ASKED_SLOT",
    "replyExcludes": [
     "1200",
     "1,200",
     "1350"
-   ]
+   ],
+   "askedSlot": "travelMonth"
   }
  },
  {
@@ -1112,11 +1111,12 @@
   "expect": {
    "locale": "uz-Cyrl",
    "replyScript": "Cyrl",
-   "outcome": "NO_RESULTS",
+   "outcome": "ASKED_SLOT",
    "replyExcludes": [
     "IELTS Preparation",
     "General English"
-   ]
+   ],
+   "askedSlot": "travelMonth"
   }
  }
 ]

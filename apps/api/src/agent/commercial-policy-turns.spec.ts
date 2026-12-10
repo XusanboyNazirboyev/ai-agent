@@ -328,3 +328,151 @@ describe('discount policy (ADR 105; owner 2026-12-08: the bot never gives a disc
     expect(result.reply).not.toMatch(/chegirma/u);
   });
 });
+
+// ADR 108: payment-term and discount questions look in the knowledge first.
+describe('knowledge-first policy questions (ADR 108)', () => {
+  const passage = (text: string) => ({
+    documentId: 'doc',
+    text,
+    title: 'doc',
+    source: 'doc',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    regulated: false,
+    topic: null,
+    score: 0.9,
+  });
+  const knowing = (text?: string): KnowledgeSearch => ({
+    search: (): Promise<KnowledgeSearchResult> =>
+      Promise.resolve({ ok: true, passages: text ? [passage(text)] : [] }),
+  });
+  async function ask(
+    mode: CommercialPolicy['discountHandling'],
+    intent: string,
+    text?: string,
+  ) {
+    const pack = packForTenant(
+      KNOWLEDGE_ONLY_PACK,
+      policy('SHOW_VERIFIED_PRICE', mode),
+    );
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, intent, 'uz', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ]),
+      pack,
+      connector: null,
+      knowledge: knowing(text),
+      text: 'bo‘lib to‘lash bormi',
+    });
+    return result;
+  }
+  const KB =
+    'Sintetik demo: bo‘lib to‘lash mumkin, shartlarini menejer aytadi.';
+
+  it('negotiation with a knowledge answer is answered from it, in any mode', async () => {
+    for (const mode of ['HANDOVER', 'SHOW_VERIFIED_DISCOUNT'] as const) {
+      const result = await ask(mode, 'negotiation', KB);
+      expect(result.outcome, mode).toBe('ANSWERED');
+      expect(result.handover, mode).toBeUndefined();
+      expect(result.reply, mode).toContain('bo‘lib to‘lash mumkin');
+    }
+  });
+
+  it('negotiation without a knowledge answer still goes to a person', async () => {
+    const result = await ask('HANDOVER', 'negotiation');
+    expect(result.handover).toBe('NEGOTIATION');
+  });
+
+  it('a discount is answered from the knowledge only when verified discounts are shown', async () => {
+    const text = 'Sintetik demo: hozir Turkiyaga chegirma bor.';
+    const shown = await ask('SHOW_VERIFIED_DISCOUNT', 'discount', text);
+    expect(shown.outcome).toBe('ANSWERED');
+    expect(shown.reply).toContain('Turkiyaga chegirma');
+    expect((await ask('SHOW_VERIFIED_DISCOUNT', 'discount')).handover).toBe(
+      'NEGOTIATION',
+    );
+    expect((await ask('HANDOVER', 'discount', text)).handover).toBe(
+      'NEGOTIATION',
+    );
+  });
+
+  it('a discount request with only an unrelated passage still goes to a person', async () => {
+    const result = await ask(
+      'SHOW_VERIFIED_DISCOUNT',
+      'discount',
+      'Sintetik demo: transfer ikki tomonga kiradi.',
+    );
+    expect(result.handover).toBe('NEGOTIATION');
+  });
+
+  it('an ordinary question never gets discount passages, even when discounts are shown', async () => {
+    const pack = packForTenant(
+      KNOWLEDGE_ONLY_PACK,
+      policy('SHOW_VERIFIED_PRICE', 'SHOW_VERIFIED_DISCOUNT'),
+    );
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', pack),
+        { kind: 'tools', text: '{{F1}}' },
+      ]),
+      pack,
+      connector: null,
+      knowledge: knowing('Sintetik demo: hozir Turkiyaga chegirma bor.'),
+      text: 'darslar qanday o‘tadi',
+    });
+    const shown = result.facts.map((f) => JSON.stringify(f.value)).join(' ');
+    expect(shown).not.toMatch(/chegirma/u);
+  });
+});
+
+// Step 12: a deferral next to found knowledge is a wrong answer.
+describe('a deferral never replaces a knowledge answer', () => {
+  const KB = 'Sintetik demo: sug‘urta tibbiy xarajatlarni qoplaydi.';
+  const DEFER =
+    'Bu savol bo‘yicha aniq ma’lumotni mutaxassislarimiz aniqlashtirib berishadi.';
+  const run = async (steps: ScriptStep[]) => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', KNOWLEDGE_ONLY_PACK),
+        ...steps,
+      ]),
+      pack: KNOWLEDGE_ONLY_PACK,
+      connector: null,
+      knowledge: {
+        search: () =>
+          Promise.resolve({
+            ok: true,
+            passages: [
+              {
+                documentId: 'doc',
+                text: KB,
+                title: 'doc',
+                source: 'doc',
+                updatedAt: '2026-12-01T00:00:00.000Z',
+                regulated: false,
+                topic: null,
+                score: 0.9,
+              },
+            ],
+          }),
+      },
+      text: 'Sug‘urta nimalarni qoplaydi?',
+    });
+    return result;
+  };
+  it('rewords once from the knowledge', async () => {
+    const result = await run([
+      { kind: 'tools', text: DEFER },
+      { kind: 'tools', text: '{{F1}}' },
+    ]);
+    expect(result.reply).toContain('tibbiy xarajatlarni qoplaydi');
+  });
+  it('shows the passage itself when the rewording defers again', async () => {
+    const result = await run([
+      { kind: 'tools', text: DEFER },
+      { kind: 'tools', text: DEFER },
+    ]);
+    expect(result.reply).not.toContain('aniqlashtirib');
+    expect(result.reply).toContain('tibbiy xarajatlarni qoplaydi');
+  });
+});

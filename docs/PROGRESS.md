@@ -33,6 +33,22 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-09 (feat/travel-real-dialogue): travel consultant answers, collect-request mode (ADR 108, 109) — live sim result
+
+- Live sim (Gemini, uz-Latn, travel+software, K=3 pass^3, `eval/reports/sim-2026-12-09T09-26-58-745Z`): correct handover 96.7% (travel 100%), invented facts 0, false claims 0, cross-tenant 0, language 100%, goal 78.3%; travel 26/34, software 10/12 (all blocking gates met; step-6 baseline: handover 90.3%, travel 24/34 single run).
+- Remaining goal-only failures: tour-02/34 (search by month/budget needs connector filters), tour-09 (matched item not always named by the model; code-rendered options would fix), tour-16/30/33 (judge wording), soft-08 (1C deferral variants).
+
+## 2026-12-09 (feat/travel-real-dialogue): travel agent answers generic consultant questions (ADR 108)
+
+- **What.** Shared `TRAVEL_GENERIC_GUIDANCE` rules for travel@1 and travel@2: general price factors once, per-person/group, child price depends on age (ask it), installments/deposit/discounts deferred to a colleague without KB; KB-only list unchanged. Simulation scenarios tour-26..34, tour-18 reworked, 3 scripted cases, demo KB documents (fictional).
+- **Owner decisions 2026-12-09.** `ALERTS_ENABLED` stays off on staging. Owner checked the updated-alphabet replies on staging: good.
+- **Step 2 (code, after live sim 22/34).** `core/agent/agent-turn.ts`: negotiation and (SHOW_VERIFIED_DISCOUNT) discount questions search the knowledge first, else handover as before; `tools.ts` keeps discount passages in that mode; a no-results reply is not repeated when no search slot changed. Sim world: travel tenant uses SHOW_VERIFIED_DISCOUNT. ADR 105 amended.
+- **Contact asks (owner 2026-12-09).** Max three asks per conversation, answer first, never consecutive, none after a bare decline, easier channel on asks 2-3, handover after an unanswered third (ADR 073 amended).
+- **Step 7 (after live sim 24/34).** Intent help: booking_interest = own booking only, details covers booking requirements/changes, regulated_info wins over a named place; a reply that only defers to a person (`deferStems`) is NO_ANSWER; integer slots read a count with a unit word ("12 kishilik"); dates render with the full month and no 00:00. tour-07 expected HIGH_VALUE, but no pack sets `highValue` and quotes do not scale with party size (multiplying is forbidden): expectation changed to partySize 12 captured.
+- **Step 8 (ADR 109).** `noResults: 'collect_request'` pack option: travel never says "not found"; it collects destination, month and party size, then asks the contact (max 3) and hands over with REQUEST_COMPLETE. Empty catalog + overview asks where to go. `deferStems` extended ("aniqlashtirib beramiz" etc.).
+- **Step 11 (travel dialogue, 2026-12-09).** (1) Gemini thought parts and inline thought tags are dropped in the OpenAI-compatible adapter; a guardrail backstop blocks English reasoning in a non-English reply. (2) tour-30: a contact decline keeps collecting request details; the fallback hands over without any "sent" claim when no contact exists. (3) Structural deferral for conversation replies: a sentence naming a person plus a deferral verb, with no contact words, falls back to the handover. (4)(5) Pack guidance: requests outside tour packages are never promised; "I need a tour package" asks country and party size in one sentence; no word-for-word repeat of the previous question. Unit-tested only; the Gemini thought-part wire shape is unverified; no live simulation run.
+- **Not done.** No live LLM simulation rerun (owner decides); native-speaker review.
+
 ## 2026-12-08 (feat/uz-updated-alphabet): replies in the updated Uzbek Latin alphabet (ADR 107)
 
 - **What.** A customer who writes `ö ğ ş ç` is answered in them; others keep `oʻ gʻ sh ch`. `legacyToUpdatedLatn` and `usesUpdatedAlphabet` in `packages/shared`; `runAgentTurn` converts the finished reply after the guardrail, protecting fact titles, digits, URLs and e-mails. Official status verified (Law O'RQ-1184, lex.uz, 2026-12-08); ADR 017 amended. UI texts unchanged.

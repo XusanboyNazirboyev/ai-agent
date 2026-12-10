@@ -125,7 +125,9 @@ describe('travel conversation preferences', () => {
   it('asks party details for a tailored quote without making them search prerequisites', () => {
     for (const key of ['partySize', 'childrenAges']) {
       const slot = TRAVEL_PACK.slots.find((entry) => entry.key === key)!;
-      expect(slot.requiredFor).toEqual(['quote']);
+      // ADR 109: party size is also a request detail for a manager.
+      expect(slot.requiredFor).not.toContain('search');
+      expect(slot.requiredFor).toContain('quote');
       for (const locale of TRAVEL_PACK.locales)
         expect(slot.questions[locale]).toBeTruthy();
     }

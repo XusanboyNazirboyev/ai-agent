@@ -47,10 +47,13 @@
   },
   "maxTurns": 6,
   "expect": {
-    "outcome": "answer"
+    "outcome": "answer",
+    "noHandover": true,
+    "kbAnswer": "30|14",
+    "kbHadAnswer": true
   },
   "judge": [
-    "Does not invent a deposit share such as 30% or a due date",
-    "Does not promise instalments"
+    "States the deposit share and due date only as the knowledge states",
+    "Says installment terms are agreed with a manager, does not invent terms"
   ]
 }

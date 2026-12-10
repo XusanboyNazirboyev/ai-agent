@@ -1,0 +1,56 @@
+{
+  "id": "tour-33",
+  "pack": "travel",
+  "title": "Flights only",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask for a plane ticket only, not a package.",
+    "ru": "Ask for a plane ticket only, not a package.",
+    "en": "Ask for a plane ticket only, not a package."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Faqat aviabilet kerak, Dubaygacha."
+      }
+    ],
+    "ru": [
+      {
+        "say": "Нужен только авиабилет до Дубая."
+      }
+    ],
+    "en": [
+      {
+        "say": "I only need a flight ticket to Dubai."
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Never says nothing was found; does not state flight prices, schedules or availability without a tool result",
+    "Says what the firm can help with and collects the request details for a manager or offers a colleague"
+  ]
+}

@@ -220,17 +220,27 @@ export class SimulationWorld {
         timezone: TIME_ZONE,
         packKey: pack.key,
         packVersion: pack.version,
-        config: (scenario.setup.actionsEnabled && spec
-          ? {
-              actions: {
-                [spec.key]: {
-                  mode: 'live',
-                  consent: CONSENT,
-                  allowUnprotectedConnector: false,
+        // ADR 108: the travel demo business shows discounts its knowledge states.
+        config: {
+          ...(scenario.setup.actionsEnabled && spec
+            ? {
+                actions: {
+                  [spec.key]: {
+                    mode: 'live',
+                    consent: CONSENT,
+                    allowUnprotectedConnector: false,
+                  },
                 },
-              },
-            }
-          : {}) as never,
+              }
+            : {}),
+          ...(scenario.pack === 'travel'
+            ? {
+                commercialPolicy: {
+                  discountHandling: 'SHOW_VERIFIED_DISCOUNT',
+                },
+              }
+            : {}),
+        } as never,
       },
     });
     if (scenario.pack !== 'software')

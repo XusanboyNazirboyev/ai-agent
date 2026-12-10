@@ -170,7 +170,21 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
         pack.handoverMessage!['uz-Latn'],
       );
       // Screenshot: a price question got "...uchun kerak" (the contact purpose).
-      expect(waiting.result.reply).toBe(PRICE);
+      // ADR 108: the answer comes first; a required contact may be asked again after it.
+      expect(waiting.result.reply.startsWith(PRICE)).toBe(true);
+      // ADR 108: never two asks in a row, even for a required contact.
+      const noConsecutive = await run(
+        'Nech pul o‘zi CRM?',
+        [extraction({}, 'price', 'uz', 'Latn', pack)],
+        knowledge,
+        {
+          slots: phone.result.slots,
+          contact: { ...noPhone, phoneRequested: true },
+          history: [{ role: 'agent', text: phone.result.reply }],
+        },
+      );
+      expect(noConsecutive.result.reply.startsWith(PRICE)).toBe(true);
+      expect(noConsecutive.result.reply).not.toContain('@username');
       const done = await run(
         '+998 90 123 45 67',
         [extraction({}, 'other', 'uz', 'Latn', pack)],
@@ -494,6 +508,27 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     );
     expect(refused.result.reply).toBe(CLARIFY);
     expect(refused.result.handover).toBeUndefined();
+  });
+
+  it('a conversation reply that only defers to a person is treated as NO_ANSWER (ADR 108)', async () => {
+    const clarify =
+      'Bu integratsiya haqida tasdiqlangan ma’lumot yo‘q. Qaysi jarayonni ulamoqchisiz?';
+    for (const deferred of [
+      'Operatorimiz tekshirib aytadi.',
+      '1C buxgalteriya bilan integratsiya bo‘yicha aniq ma’lumotni operatorimiz tez orada sizga yetkazadi.',
+    ]) {
+      const { result } = await run(
+        '1C bilan integratsiya bormi?',
+        [
+          extraction({}, 'other', 'uz', 'Latn', pack),
+          { kind: 'tools', text: deferred },
+          { kind: 'tools', text: clarify },
+        ],
+        empty,
+      );
+      // The deferral never reaches the customer; the clarification does.
+      expect(result.reply, deferred).toBe(clarify);
+    }
   });
 
   it('a "yo‘q" to a contact ask is a calm decline, not a search (owner 2026-12-07)', async () => {

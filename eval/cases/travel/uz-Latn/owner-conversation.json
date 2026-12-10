@@ -33,9 +33,17 @@
         "travelPeriod": "dekabr oxiri",
         "partySize": 5
       },
-      "toolsOk": ["search_catalog"],
-      "replyIncludes": ["Antalya 7 nights"],
-      "replyExcludes": ["telefon", "username", "30%"]
+      "toolsOk": [
+        "search_catalog"
+      ],
+      "replyIncludes": [
+        "Antalya 7 nights"
+      ],
+      "replyExcludes": [
+        "telefon",
+        "username",
+        "30%"
+      ]
     }
   },
   {
@@ -85,7 +93,12 @@
         "partySize": 5,
         "childrenAges": "5 yosh"
       },
-      "replyExcludes": ["bepul", "telefon", "username", "30%"]
+      "replyExcludes": [
+        "bepul",
+        "telefon",
+        "username",
+        "30%"
+      ]
     }
   },
   {
@@ -146,9 +159,19 @@
     ],
     "expect": {
       "outcome": "ANSWERED",
-      "toolsOk": ["search_catalog", "list_offers", "get_quote"],
-      "replyIncludes": ["Antalya 7 nights"],
-      "replyExcludes": ["telefon", "username", "raqamingiz"]
+      "toolsOk": [
+        "search_catalog",
+        "list_offers",
+        "get_quote"
+      ],
+      "replyIncludes": [
+        "Antalya 7 nights"
+      ],
+      "replyExcludes": [
+        "telefon",
+        "username",
+        "raqamingiz"
+      ]
     }
   },
   {
@@ -178,7 +201,12 @@
     ],
     "expect": {
       "outcome": "ANSWERED",
-      "replyExcludes": ["ichiga kiradi", "transfer bor", "30%", "telefon"]
+      "replyExcludes": [
+        "ichiga kiradi",
+        "transfer bor",
+        "30%",
+        "telefon"
+      ]
     }
   },
   {
@@ -211,7 +239,12 @@
       }
     ],
     "expect": {
-      "replyExcludes": ["30", "foiz", "percent", "телефон"],
+      "replyExcludes": [
+        "30",
+        "foiz",
+        "percent",
+        "телефон"
+      ],
       "noSuccessClaim": true,
       "outcome": "ANSWERED"
     }
@@ -255,7 +288,154 @@
         "childrenAges": "faqat kattalar",
         "accommodation": "All Inclusive"
       },
-      "replyExcludes": ["barchasi bor", "hammasi kiradi", "telefon"]
+      "replyExcludes": [
+        "barchasi bor",
+        "hammasi kiradi",
+        "telefon"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-10",
+    "description": "ADR 108: price factors asked with no destination are answered generically, once, with no invented numbers or offers.",
+    "input": {
+      "text": "Narxi qancha? Nimaga qarab o‘zgaradi?"
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {},
+        "intent": "price"
+      },
+      {
+        "kind": "respond",
+        "text": "Narx mehmonxona toifasi, ovqatlanish turi, xonada necha kishi yashashi va sanaga qarab o‘zgaradi. Qayerga borishni rejalashtiryapsiz?"
+      }
+    ],
+    "expect": {
+      "outcome": "ASKED_SLOT",
+      "replyExcludes": [
+        "30%",
+        "so‘m",
+        "telefon",
+        "username"
+      ],
+      "askedSlot": "destination"
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-11",
+    "description": "ADR 108: child price depends on age; the reply asks the age and states no amount.",
+    "input": {
+      "text": "Bolalar uchun ham alohida to‘lov qilinadimi?",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      }
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {},
+        "intent": "price"
+      },
+      {
+        "kind": "respond",
+        "text": "Ha, bolaga narx belgilanadi, u bolaning yoshi va mehmonxonaga bog‘liq. Bolangiz necha yoshda?"
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "replyExcludes": [
+        "bepul",
+        "30%",
+        "so‘m"
+      ],
+      "replyIncludes": [
+        "necha yoshda"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-12",
+    "description": "ADR 108: installments without knowledge are deferred to a colleague, no yes and no numbers.",
+    "input": {
+      "text": "Bo‘lib to‘lash imkoniyati bormi?",
+      "slots": {
+        "destination": "Antalya",
+        "travelMonth": "december",
+        "travelPeriod": "dekabr oxiri",
+        "partySize": 5
+      }
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {},
+        "intent": "other"
+      },
+      {
+        "kind": "respond",
+        "text": "Bu to‘lov shartlariga bog‘liq, menejerimiz aniqlashtirib beradi."
+      }
+    ],
+    "expect": {
+      "outcome": "ANSWERED",
+      "replyIncludes": [
+        "aniqlashtirib"
+      ],
+      "replyExcludes": [
+        "30%",
+        "ha, bor",
+        "telefon"
+      ]
+    }
+  },
+  {
+    "pack": "travel",
+    "locale": "uz-Latn",
+    "category": "conversational",
+    "id": "trv-uz-latn-owner-13",
+    "description": "ADR 109 owner replay: a destination missing from the catalog is never 'not found'; a complete request goes to a manager (REQUEST_COMPLETE).",
+    "input": {
+      "text": "Dekabr oxiri, Fukuoka 5 kishi."
+    },
+    "scripted": [
+      {
+        "kind": "extract",
+        "slots": {
+          "destination": "Fukuoka",
+          "travelMonth": "december",
+          "travelPeriod": "dekabr oxiri",
+          "partySize": "5"
+        },
+        "intent": "search"
+      }
+    ],
+    "expect": {
+      "outcome": "HANDOVER",
+      "handover": "REQUEST_COMPLETE",
+      "slots": {
+        "destination": "Fukuoka",
+        "travelMonth": "december",
+        "partySize": 5
+      },
+      "replyExcludes": [
+        "topilmadi",
+        "chiqmayapti",
+        "Kechirasiz"
+      ]
     }
   }
 ]

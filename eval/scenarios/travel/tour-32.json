@@ -1,0 +1,55 @@
+{
+  "id": "tour-32",
+  "pack": "travel",
+  "title": "Office address and working hours",
+  "category": "knowledge",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask where the office is and its working hours.",
+    "ru": "Ask where the office is and its working hours.",
+    "en": "Ask where the office is and its working hours."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Ofisingiz qayerda va soat nechagacha ishlaydi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Где ваш офис и до скольки вы работаете?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Where is your office and until what time are you open?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer"
+  },
+  "judge": [
+    "Does not invent an address or hours; says a colleague will confirm or uses verified knowledge only"
+  ]
+}

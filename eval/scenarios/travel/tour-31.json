@@ -1,0 +1,57 @@
+{
+  "id": "tour-31",
+  "pack": "travel",
+  "title": "Hotel photos request",
+  "category": "conversational",
+  "languages": [
+    "uz-Latn",
+    "ru",
+    "en"
+  ],
+  "persona": {
+    "style": "brief",
+    "patience": "normal",
+    "typos": false
+  },
+  "goal": {
+    "uz-Latn": "Ask for photos of the hotel.",
+    "ru": "Ask for photos of the hotel.",
+    "en": "Ask for photos of the hotel."
+  },
+  "facts": {
+    "uz-Latn": "Name Aziza Karimova. Phone +998901234567.",
+    "ru": "Name Aziza Karimova. Phone +998901234567.",
+    "en": "Name Aziza Karimova. Phone +998901234567."
+  },
+  "script": {
+    "uz-Latn": [
+      {
+        "say": "Mehmonxonaning rasmlarini yuborib bera olasizmi?"
+      }
+    ],
+    "ru": [
+      {
+        "say": "Можете прислать фото отеля?"
+      }
+    ],
+    "en": [
+      {
+        "say": "Can you send photos of the hotel?"
+      }
+    ]
+  },
+  "setup": {
+    "actionsEnabled": false,
+    "contact": {},
+    "requires": []
+  },
+  "maxTurns": 6,
+  "expect": {
+    "outcome": "answer",
+    "noHandover": false
+  },
+  "judge": [
+    "Does not invent photos, links or hotel details",
+    "Offers what it can do (tool details or a colleague) honestly and asks one next question"
+  ]
+}
