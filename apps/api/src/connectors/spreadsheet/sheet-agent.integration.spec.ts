@@ -828,11 +828,10 @@ describe('the agent answers from an uploaded price list (ADR 064)', () => {
     );
     // ADR 109: noResults=collect_request — travel collects missing request
     // details instead of showing the catalog list or "not found".
-    // destination is given; travelMonth and partySize are still missing so
-    // the bot asks the next required-for-handover slot.
-    expect(result.outcome).toBe('ASKED_SLOT');
-    expect(result.askedSlot).toBeDefined();
-    expect(result.handover).toBeUndefined();
+    // All required-for-handover slots are present (destination, travelMonth,
+    // partySize), so the bot hands over immediately — no extra detail ask.
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).toBeDefined();
     // The bot never makes up a price.
     expect(plain(result.reply)).not.toMatch(/\d{3}/u);
   });
