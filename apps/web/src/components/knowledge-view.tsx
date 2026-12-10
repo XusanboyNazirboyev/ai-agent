@@ -87,7 +87,7 @@ export function KnowledgeView(): ReactNode {
           ) : tab === 'gaps' ? (
             <KnowledgeGapsPanel />
           ) : (
-            <SuggestionsPanel />
+            <SuggestionsPanel isOwner={operator.role === 'OWNER'} />
           )}
         </div>
       </div>

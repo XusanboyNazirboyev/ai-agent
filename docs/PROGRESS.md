@@ -1,3 +1,19 @@
+## 2026-12-10 (feat/knowledge-ops): step C2, add knowledge from Telegram (ADR 113)
+
+- **Done.** `/add` (question + answer from the next message, preview with Save/Edit/Cancel, Redis draft, 10 minutes), `/knowledge` (counts only), `/help` extended; write through the new shared `FaqWriter.create` (web `POST /knowledge/faq` uses it too); What's new `knowledgeProposals` text extended in uz-Latn/ru/en.
+- **Fixes applied (this session).** `parseKnowledgeAction` now uses `Object.hasOwn` instead of `in` to block the proto-pollution vector (`'constructor' in KIND` returned true). `parseAddText` checks `question_long`/`answer_long` before the short-question format guard so the expectation order matches.
+- **Checks.** API typecheck, lint (quiet), format:check pass; unit suite 5538 passed (198 files); `knowledge-add.spec.ts` (4), `knowledge-callbacks.spec.ts` (4, was failing), `knowledge-router.integration.spec.ts` add+summary describe (5). `test:rls:strict` not run locally. Real Telegram rendering of the add flow unverified (staging, with the owner). Free fact text without a question is not accepted (open question for the owner).
+
+## 2026-12-10 (feat/knowledge-ops): step D, proposal notifications (ADR 112)
+
+- **Done.** One outbox notice per learning run per recipient (OWNER; ADMIN only with `learning.notifyAdmins`), sent through the tenant bot to the private chat with a `/pending` button; OWNER-only toggle (atomic jsonb update) in API and on the suggestions panel; audit by counts and codes; What's new entry covers C1 and D.
+- **Checks.** API typecheck, lint, format:check, unit suite (197 files); `src/learning` integration (25 tests, incl. 10 new); web typecheck, lint, format:check, tests (630). Full integration run: only `telegram.integration.spec.ts` (BullMQ timeout, `retireForeignBacklog` shared-DB error) failed; not touched by this step. `test:rls:strict` not run locally.
+
+## 2026-12-10 (feat/knowledge-ops): step C1, Telegram review of suggestions (ADR 111)
+
+- **Done.** A linked OWNER/ADMIN uses `/pending` and `/help` and `k1:` callbacks in the private chat with the tenant's bot: cards (5 per page), Approve, Edit (ForceReply, 10-minute in-memory state), Dismiss. Approve/dismiss/edit extracted from `KnowledgeSuggestionsController` into `SuggestionDecisions` (shared with the web). Role and active flag re-checked at every action; all else stays customer intake. Not in C1: adding knowledge from text (C2), notifications (D), `/knowledge`.
+- **Checks.** API typecheck, lint, format:check, unit suite (196 files), new unit and integration specs (`knowledge-callbacks.spec.ts`, `knowledge-router.integration.spec.ts`, 8 cases); integration specs for telegram, suggestions, learning, handover, startup as listed in the step report. Real Telegram rendering unverified.
+
 ## 2026-12-10 (feat/knowledge-ops): step B, personal Telegram link (ADR 110)
 
 - **Done.** OWNER/ADMIN web session creates a 10-minute single-use challenge (hash only, table `operator_telegram_links`, migration `20261211090000_operator_telegram_links`, RLS); private-chat `/start <code>` on the tenant's own bot consumes it atomically and sets `Operator.telegramUserId`; duplicate id, expired, replayed, wrong-bot and cross-tenant codes refused; unrelated `/start` payloads stay customer intake. Unlink and every create/consume/refuse audited. Signup stores the verified id on the OWNER. Team page: Link Telegram, linked badge, unlink (uz-Latn, ru, en).

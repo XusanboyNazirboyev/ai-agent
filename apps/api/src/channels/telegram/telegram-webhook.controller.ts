@@ -23,6 +23,7 @@ import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
 export const GROUP_LINKED_TEXT =
   '✅ Operatorlar guruhi ulandi. Группа операторов подключена. Operator group connected.';
 import { linkReplyText } from '../../team/telegram-link.js';
+import { TelegramKnowledgeRouter } from './knowledge-router.js';
 import { TelegramWebhookService } from './telegram-webhook.service.js';
 
 @Controller('webhooks/telegram')
@@ -33,6 +34,7 @@ export class TelegramWebhookController {
     private readonly webhook: TelegramWebhookService,
     @Optional() private readonly operators?: OperatorUpdateHandler,
     @Optional() private readonly bot?: TelegramBotApi,
+    @Optional() private readonly knowledge?: TelegramKnowledgeRouter,
   ) {}
 
   @Post(':channelAccountId')
@@ -115,6 +117,9 @@ export class TelegramWebhookController {
       }
       return { accepted: false, ignored: true };
     }
+    // ADR 111: a linked OWNER/ADMIN's commands and callbacks of our own.
+    if (this.knowledge && (await this.knowledge.handle(channel, update)))
+      return { accepted: false, ignored: true };
     if (update.kind === 'callback') return { accepted: false, ignored: true };
     // Groups are never customer conversations; the only thing a group can do
     // is link itself as the operator group with a one-click code.

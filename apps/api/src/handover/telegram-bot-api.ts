@@ -102,6 +102,8 @@ export class TelegramBotApi {
     text: string;
     replyToMessageId?: string;
     buttons?: readonly (readonly InlineButton[])[];
+    /** Asks the client to open a reply to this message (Bot API ForceReply). */
+    forceReply?: boolean;
     /** The account whose bot posts; without it the environment bot is used. */
     channelAccountId?: string;
   }): Promise<{ messageId: string }> {
@@ -122,7 +124,9 @@ export class TelegramBotApi {
           : {}),
         ...(options.buttons
           ? { reply_markup: inlineKeyboard(options.buttons) }
-          : {}),
+          : options.forceReply
+            ? { reply_markup: { force_reply: true } }
+            : {}),
       },
       options.channelAccountId,
     )) as { message_id?: unknown } | null;

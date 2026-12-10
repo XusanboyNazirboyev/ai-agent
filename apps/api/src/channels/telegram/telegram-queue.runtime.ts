@@ -201,6 +201,7 @@ export class TelegramQueueRuntime implements OnModuleInit, OnModuleDestroy {
               'action.execute',
               'digest.morning',
               'alert.operator',
+              'knowledge.proposals',
             ],
           },
           status: 'PENDING',

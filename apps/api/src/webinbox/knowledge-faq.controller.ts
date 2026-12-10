@@ -31,10 +31,10 @@ import {
   FAQ_ANSWER_MAX,
   FAQ_QUESTION_MAX,
   FAQ_SOURCE_PREFIX,
+  MAX_FAQ,
 } from './faq-writer.service.js';
 
 export { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX, FAQ_SOURCE_PREFIX };
-const MAX_FAQ = 500;
 
 const FaqEntry = z.object({
   question: z
@@ -161,26 +161,7 @@ export class KnowledgeFaqController {
   ): Promise<{ id: string }> {
     this.requireWriter(request);
     const faq = this.parse(body);
-    const count = await this.prisma.knowledgeDocument.count({
-      where: {
-        tenantId: request.principal!.tenantId,
-        status: 'ACTIVE',
-        source: { startsWith: FAQ_SOURCE_PREFIX },
-      },
-    });
-    if (count >= MAX_FAQ)
-      throw new BadRequestException({
-        code: 'FAQ_LIMIT',
-        message: 'Too many entries',
-        i18nKey: 'errors.faqLimit',
-      });
-    const id = randomUUID();
-    await this.writer.save(
-      request.principal!,
-      id,
-      faq,
-      'knowledge.faq_created',
-    );
+    const id = await this.writer.create(request.principal!, faq);
     return { id };
   }
 

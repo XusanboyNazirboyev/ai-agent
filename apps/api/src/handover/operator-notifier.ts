@@ -39,6 +39,7 @@ export interface OperatorNotifier {
     userId: string,
     text: string,
     channelAccountId?: string,
+    buttons?: readonly (readonly InlineButton[])[],
   ): Promise<PostedCard>;
   /** Replaces the card's buttons (e.g. after take-over). */
   updateButtons(

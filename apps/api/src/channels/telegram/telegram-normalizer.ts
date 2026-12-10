@@ -100,7 +100,12 @@ const updateSchema = z
     callback_query: z
       .object({
         id: z.string().min(1).max(200),
-        from: z.object({ id: telegramId }).passthrough(),
+        from: z
+          .object({
+            id: telegramId,
+            language_code: z.string().max(35).optional(),
+          })
+          .passthrough(),
         message: z
           .object({
             message_id: z.number().int().positive().safe(),
@@ -157,6 +162,7 @@ export type NormalizedTelegramCallback = {
   chatId: string;
   messageId: string;
   data: string;
+  languageCode?: string;
 };
 
 export type NormalizedTelegramUpdate =
@@ -191,6 +197,9 @@ export function normalizeTelegramUpdate(
       chatId: callback.message.chat.id,
       messageId: String(callback.message.message_id),
       data: callback.data,
+      ...(callback.from.language_code
+        ? { languageCode: callback.from.language_code }
+        : {}),
     };
   }
   const voiceParsed = voiceSchema.safeParse(message?.voice);

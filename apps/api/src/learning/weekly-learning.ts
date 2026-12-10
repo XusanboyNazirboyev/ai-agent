@@ -12,7 +12,8 @@ import {
   runWithoutTenant,
   runWithTenant,
 } from '../persistence/tenant-context.js';
-import { storeSuggestions } from './faq-suggestion-store.js';
+import { storeSuggestionsReport } from './faq-suggestion-store.js';
+import { enqueueProposalNotices } from './knowledge-proposals.js';
 import type { LearningState } from './learning-state.js';
 import {
   MAX_CONVERSATIONS,
@@ -131,12 +132,21 @@ export class WeeklyLearning {
         tenant.supportedLocales,
       );
       if (calls > 0 && skippedBatches === calls) return 0; // retried on the next tick
-      stored = await storeSuggestions(
+      const report = await storeSuggestionsReport(
         this.prisma,
         tenantId,
         null,
         'CONVERSATIONS',
         candidates,
+      );
+      stored = report.stored;
+      await enqueueProposalNotices(
+        this.prisma,
+        this.state,
+        tenantId,
+        `weekly:${now.toISOString()}`,
+        'CONVERSATIONS',
+        report.fresh,
       );
     }
     await this.state.markWeekly(tenantId, now);

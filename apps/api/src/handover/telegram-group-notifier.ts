@@ -46,10 +46,12 @@ export class TelegramGroupNotifier implements OperatorNotifier {
     userId: string,
     text: string,
     channelAccountId?: string,
+    buttons?: readonly (readonly InlineButton[])[],
   ): Promise<PostedCard> {
     return this.api.sendMessage({
       chatId: userId,
       text,
+      ...(buttons ? { buttons } : {}),
       ...(channelAccountId ? { channelAccountId } : {}),
     });
   }
