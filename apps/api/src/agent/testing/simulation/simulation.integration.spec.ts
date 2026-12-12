@@ -190,7 +190,7 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
     const WORDED_STAFF_ASK =
       'Excel bilan ishlash tanish. Tizimdan nechta xodimingiz foydalanadi?';
     const WORDED_PRICE_ASK =
-      'Aniq narxni menejerimiz hisoblab beradi. Hozir qaysi tizimdan foydalanasiz?';
+      'Aniq narx so‘rovingiz tafsilotlariga qarab belgilanadi. Hozir qaysi tizimdan foydalanasiz?';
     const soft = EVAL_PACKS.software;
     const base = byId('soft-05');
     const phone = '+998901234567';
@@ -230,7 +230,7 @@ describe('simulation harness on the v1 pipeline (scripted model)', () => {
       WORDED_PRICE_ASK,
       WORDED_STAFF_ASK,
       `${UZ_LATN.templates.priceOnRequest} ${soft.contactQuestion?.['uz-Latn']}`,
-      expect.stringContaining('bog‘lanib, aniq ma’lumot va taklif'),
+      expect.stringContaining('aniq javob va taklif yuborish'),
       soft.handoverMessage?.['uz-Latn'],
     ]);
     expect(result.tenantId).toBeDefined();

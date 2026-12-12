@@ -1489,19 +1489,23 @@ describe('travel@2 lead capture (ADR 102)', () => {
     travelDate: 'iyul',
     travellers: '2 kattalar, 1 bola',
   };
-  const step = (slots: Record<string, string | null>): ScriptStep =>
-    extraction(slots, 'other', 'uz', 'Latn', TRAVEL_PACK_V2);
+  const step = (
+    slots: Record<string, string | null>,
+    intent = 'other',
+  ): ScriptStep => extraction(slots, intent, 'uz', 'Latn', TRAVEL_PACK_V2);
   const q = (key: string): string =>
     TRAVEL_PACK_V2.slots.find((s) => s.key === key)!.questions['uz-Latn']!;
   const contactQ = TRAVEL_PACK_V2.contactQuestion!['uz-Latn']!;
 
   async function run(last: string): Promise<{ f: Fixture; texts: string[] }> {
-    const script: Record<string, string>[] = [
-      {},
-      { destination: ALL.destination },
-      { destination: ALL.destination, travelDate: ALL.travelDate },
-      ALL,
-      ALL,
+    const script: Array<{
+      slots: Record<string, string | null>;
+      intent: string;
+    }> = [
+      { slots: {}, intent: 'greeting' },
+      { slots: { destination: ALL.destination }, intent: 'price' },
+      { slots: ALL, intent: 'price' },
+      { slots: ALL, intent: 'other' },
     ];
     let turn = -1;
     const f = await fixture({
@@ -1512,16 +1516,18 @@ describe('travel@2 lead capture (ADR 102)', () => {
       responder: (call) => {
         if (call.type === 'structured') turn += 1;
         return call.type === 'structured'
-          ? step(script[Math.min(turn, 4)])
+          ? step(
+              script[Math.min(turn, 3)]!.slots,
+              script[Math.min(turn, 3)]!.intent,
+            )
           : { kind: 'tools', text: '' };
       },
     });
     const texts: string[] = [];
     for (const text of [
       'Salom',
-      'Antalya',
-      'iyul',
-      '2 kattalar, 1 bola',
+      'Antalya narxi qancha?',
+      'iyul, 2 kattalar, 1 bola',
       last,
     ]) {
       await f.processor.process(await receive(f, text));
@@ -1543,9 +1549,9 @@ describe('travel@2 lead capture (ADR 102)', () => {
       const { f, texts } = await run(last);
       expect(texts[0]).toContain(q('destination'));
       expect(texts[1]).toContain(q('travelDate'));
-      expect(texts[2]).toContain(q('travellers'));
-      expect(texts[3]).toBe(contactQ);
-      expect(texts[4]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
+      expect(texts[1]).toContain('necha kishi');
+      expect(texts[2]).toBe(contactQ);
+      expect(texts[3]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
       for (const t of texts) expect(t).not.toMatch(/\$|USD|UZS|so['‘’]?m\b/iu);
       expect(texts.filter((t) => t === contactQ)).toHaveLength(1);
       expect(
