@@ -1815,17 +1815,17 @@ async function runAgentTurnLegacyAlphabet(
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog
   // search to ask search slots for.
-  // A catalog pack with knowledge: general detail questions are answered
-  // from knowledge whether or not the catalog search slots are already
-  // filled. Otherwise the same question is misrouted to catalog search once
-  // the destination is known, and the no-results path asks for a contact
-  // without ever querying the knowledge base.
+  // A catalog pack with knowledge normally checks it first while a search
+  // detail is missing. A pack may also opt in to a code-driven search after
+  // those slots are filled, when its detail questions should prefer KB text.
   const generalQuestion =
     !knowledgeOnly &&
     !schedulingTurn &&
     tools !== undefined &&
     tools.available().includes('knowledge_search') &&
-    intent === 'details';
+    intent === 'details' &&
+    (firstMissing(pack, slots, 'search') !== undefined ||
+      pack.knowledge.searchDetailsBeforeCatalog === true);
   const knowledgeTurn =
     !regulated &&
     (knowledgeOnly || generalQuestion || policyOutcome !== undefined);

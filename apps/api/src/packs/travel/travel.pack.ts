@@ -425,6 +425,10 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   version: '2',
   hidePrices: true,
   requireHandoverContact: true,
+  knowledge: {
+    ...TRAVEL_PACK.knowledge,
+    searchDetailsBeforeCatalog: true,
+  },
   tools: [
     'search_catalog',
     'get_item_details',
