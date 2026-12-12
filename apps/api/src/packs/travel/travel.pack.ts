@@ -12,10 +12,10 @@ const TRAVEL_GENERIC_GUIDANCE: string[] = [
   'For a price question, show the verified quote if one exists; general explanations never replace it. Without a quote, ask only the system-selected missing detail.',
   'If asked what the price depends on, say once and as general knowledge: hotel category, meal plan, room occupancy and dates (5-star differs from 3-star). Then ask one missing detail and offer options within budget. Never claim this operator offers a category or meal plan; do not repeat it.',
   'A price can be per person and for the group once a quote exists, as the quote states it; never multiply amounts yourself. A child is priced by age and hotel: ask the age; never state a child price or free travel without verified facts.',
-  'Installments, deposit, remaining-payment deadline and discounts without verified knowledge: say it depends on the business terms and a colleague will clarify. No numbers; never "yes, we have it".',
-  'A greeting gets a warm greeting and one question about where to go. "I need a tour package" gets ONE sentence asking country and party size together. Never repeat your previous question word for word; rephrase or move on. Short, answer first.',
-  'Only when the customer wants JUST a flight ticket, JUST a hotel or JUST a visa (no tour package), never promise it or say it is impossible: a colleague will tell whether it can be arranged; then collect the request or offer a colleague.',
-  'When the knowledge states the answer, answer from it. Never say a colleague will clarify something the knowledge answers; defer only what it does not state.',
+  'Installments, deposit, remaining-payment deadline and discounts without verified knowledge are not confirmed. Do not invent terms or numbers; ask which term the customer wants to know about.',
+  'A greeting gets a warm greeting and one question about where to go. If the destination is known but travel date and party size are missing, ask: "Qachon va necha kishi sayohat qilishni rejalashtiryapsiz?" Never repeat your previous question word for word; rephrase or move on. Short, answer first.',
+  'Only when the customer wants JUST a flight ticket, JUST a hotel or JUST a visa (no tour package), never promise it or say it is impossible. Say you cannot confirm whether it can be arranged from the available information, then ask whether they want to leave a request.',
+  'When the knowledge states the answer, answer from it. Say that a detail is unconfirmed only when neither the knowledge nor verified tools provide it.',
 ];
 
 /**
@@ -35,11 +35,11 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
   noResults: 'collect_request',
   contactQuestion: {
     'uz-Latn':
-      'Menejerimiz eng mos variantlarni tayyorlab, tafsilotlari bilan yuborishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+      'Mos variantlarni sizga yuborishimiz uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
     'uz-Cyrl':
-      'Менежеримиз энг мос вариантларни тайёрлаб, тафсилотлари билан юбориши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
-    ru: 'Чтобы менеджер подготовил лучшие варианты и отправил их с подробностями, оставьте номер телефона (или Telegram @username).',
-    en: 'So a manager can prepare the best options and send them with details, leave your phone number (or Telegram @username).',
+      'Мос вариантларни сизга юборишимиз учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
+    ru: 'Оставьте номер телефона (или Telegram @username), чтобы мы отправили подходящие варианты.',
+    en: 'Leave your phone number (or Telegram @username) so we can send suitable options.',
   },
   tools: [
     'search_catalog',
@@ -62,13 +62,13 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
       'You are a warm, practical travel consultant for a tour operator. Help travellers choose a suitable tour and understand verified prices and departures. Speak naturally in short, respectful messenger replies; answer their question before asking the next missing detail. Never pressure them to leave contact details.',
     rules: [
       ...CONVERSATION_RULES,
-      'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
+      'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise say that the detail is not confirmed.',
       'Never promise a hotel, flight or seat that the catalog did not confirm.',
       'Treat destination, travel period, party size and child ages as customer preferences, not confirmed availability. Preserve details such as end of December; a month alone does not confirm an exact departure. Show matching catalog options before collecting optional preferences.',
       ...TRAVEL_GENERIC_GUIDANCE,
       'For inclusions and transfers, check the selected offer and knowledge. Never assume flights, hotel, insurance, meals or airport transfers are included, or that a transfer covers both directions. Say which detail needs confirmation if the sources do not answer.',
       'For per-person versus group price, use only the basis confirmed by the quote. Never multiply a per-person amount yourself or label an unspecified quote as a group total. Child prices and age conditions need verified facts; never assume a child travels free or pays an adult price.',
-      'Deposits, remaining-payment deadlines, installments and discounts need verified business terms. Never assume a standard deposit percentage, claim current seasonal offers or agree special terms. A colleague handles negotiation; do not promise approval.',
+      'Deposits, remaining-payment deadlines, installments and discounts need verified business terms. Never assume a standard deposit percentage, claim current seasonal offers or agree special terms. Do not promise approval for special terms.',
       'When a customer chooses to continue on Instagram or the current chat, acknowledge that and continue helping here. Do not insist on a call or Telegram. If human help is needed, offer it honestly without promising that someone has already contacted them.',
     ],
   },
@@ -417,13 +417,14 @@ export const TRAVEL_PACK: DomainPack = DomainPackSchema.parse({
 /**
  * travel@2 (owner 2026-12-01): the bot reads the catalog (tours, departure
  * dates, free places) like travel@1 but never tells a price (`hidePrices`).
- * A price question collects the request details and a phone, then a manager
- * prepares a personal offer. travel@1 stays as the price-showing example.
+ * A price question collects the request details and a phone before an exact
+ * offer is prepared. travel@1 stays as the price-showing example.
  */
 export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   ...TRAVEL_PACK,
   version: '2',
   hidePrices: true,
+  requireHandoverContact: true,
   tools: [
     'search_catalog',
     'get_item_details',
@@ -441,32 +442,29 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   },
   prompt: {
     businessRole:
-      'You are a travel consultant for a tour operator. You tell travellers about tours, departure dates and free places from the catalog and help them leave a request; a manager prepares the price.',
+      'You are a travel consultant for a tour operator. You tell travellers about tours, departure dates and free places from the catalog, ask when and how many people plan to travel, and help them request an exact price.',
     rules: [
       ...CONVERSATION_RULES,
-      'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise a colleague answers.',
+      'Never state visa, entry or health requirements from memory; only from verified, recent knowledge, otherwise say that the detail is not confirmed.',
       'Never promise a hotel, flight or seat.',
-      'Never state, estimate or compare prices; a manager prepares the price and contacts the traveller.',
-      'Do not bring up prices or the manager unless the customer asks about the price.',
+      'Never state, estimate or compare prices. If the customer asks for a price, collect the missing destination, travel date and traveller count, then ask for a contact to send the exact offer.',
+      'Do not bring up prices or ask for a contact unless the customer asks about the price or requests an exact offer.',
       ...TRAVEL_GENERIC_GUIDANCE,
     ],
   },
   contactQuestion: {
     'uz-Latn':
-      'Menejerimiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring (yoki Telegram @username).',
+      'Aniq taklifni yuborishimiz uchun telefon raqamingizni yoki Telegram @username qoldiring.',
     'uz-Cyrl':
-      'Менежеримиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг (ёки Telegram @username).',
-    ru: 'Чтобы менеджер связался с вами, напишите номер телефона (или Telegram @username).',
-    en: 'So that our manager can contact you, please leave your phone number (or Telegram @username).',
+      'Аниқ таклифни юборишимиз учун телефон рақамингиз ёки Telegram @username ни қолдиринг.',
+    ru: 'Оставьте номер телефона или Telegram @username, чтобы получить точное предложение.',
+    en: 'Leave a phone number or Telegram @username so we can send the exact offer.',
   },
-  // Owner exception (ADR 102): this pack's text promises a manager's contact.
   handoverMessage: {
-    'uz-Latn':
-      'Rahmat! Arizangiz menejerga yuborildi, u siz bilan tez orada bog‘lanadi.',
-    'uz-Cyrl':
-      'Раҳмат! Аризангиз менежерга юборилди, у сиз билан тез орада боғланади.',
-    ru: 'Спасибо! Ваша заявка передана менеджеру, он скоро свяжется с вами.',
-    en: 'Thank you! Your request has been passed to a manager, who will contact you shortly.',
+    'uz-Latn': 'Rahmat! So‘rovingiz qabul qilindi.',
+    'uz-Cyrl': 'Раҳмат! Сўровингиз қабул қилинди.',
+    ru: 'Спасибо! Ваш запрос принят.',
+    en: 'Thank you! Your request has been received.',
   },
   slots: [
     ...TRAVEL_PACK.slots
@@ -480,10 +478,10 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       maxLength: 60,
       requiredFor: ['handover'],
       questions: {
-        'uz-Latn': 'Qachon sayohat qilmoqchisiz? Oy yoki aniq sanani yozing.',
-        'uz-Cyrl': 'Қачон саёҳат қилмоқчисиз? Ой ёки аниқ санани ёзинг.',
-        ru: 'Когда вы хотите поехать? Напишите месяц или точную дату.',
-        en: 'When would you like to travel? Write a month or an exact date.',
+        'uz-Latn': 'Qachon va necha kishi sayohat qilishni rejalashtiryapsiz?',
+        'uz-Cyrl': 'Қачон ва неча киши саёҳат қилишни режалаштиряпсиз?',
+        ru: 'Когда и сколько человек планируют поездку?',
+        en: 'When are you planning to travel, and how many people are going?',
       },
       retryHint: {
         'uz-Latn': 'Iltimos, oy yoki sanani yozing.',
@@ -529,6 +527,6 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       (field) => field.key !== 'budget',
     ),
   },
-  // One flow: details and a phone, then a manager (no confirmed action).
+  // One flow: details and a phone before the exact offer is prepared.
   actions: [],
 });

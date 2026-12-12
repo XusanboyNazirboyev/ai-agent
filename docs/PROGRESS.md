@@ -33,6 +33,14 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-12 (fix/travel-v2-catalog-flow)
+
+- travel@2 now routes non-price requests through the catalog before requesting contact, so tours, dates and seats can be shown while prices remain hidden.
+- A travel@2 request cannot be marked complete without a phone number or Telegram username. Its confirmation and contact wording no longer promises a manager callback.
+- Replaced manager/colleague wording in shared contact and price explanations with neutral wording. Travel now asks: “Qachon va necha kishi sayohat qilishni rejalashtiryapsiz?” when those details are missing.
+- Updated existing expectations in the travel hide-price and sandbox specs and the travel@2 scripted eval cases.
+- **Checks.** Typecheck, lint and format:check passed. Focused suites for hide-prices, scripted eval, core architecture and software wording: 2,639/2,639 passed. API build passed; web build stopped because sandbox denied Turbopack's local port bind. Full unit suite was started but stopped after unrelated HTTP/process tests timed out; integration/e2e not run locally because Docker is unavailable. CI remains the release gate.
+
 ## 2026-12-09 (feat/travel-real-dialogue): travel consultant answers, collect-request mode (ADR 108, 109) — live sim result
 
 - Live sim (Gemini, uz-Latn, travel+software, K=3 pass^3, `eval/reports/sim-2026-12-09T09-26-58-745Z`): correct handover 96.7% (travel 100%), invented facts 0, false claims 0, cross-tenant 0, language 100%, goal 78.3%; travel 26/34, software 10/12 (all blocking gates met; step-6 baseline: handover 90.3%, travel 24/34 single run).

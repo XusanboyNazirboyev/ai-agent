@@ -156,11 +156,10 @@ export const UZ_LATN: LocalePack = {
       'Xohlasangiz, jamoamiz siz bilan bog‘lanishi uchun telefon raqamingizni yozib qoldiring.',
     contactNotGiven: 'Tushunarli. Savolingiz jamoamiz uchun saqlandi.',
     contactPurpose:
-      'Menejerimiz siz bilan bog‘lanib, aniq ma’lumot va taklifni yuborishi uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
+      'Bu ma’lumot sizga aniq javob va taklif yuborish uchun kerak. Xohlasangiz, savollaringizni shu yerda yozishda davom eting.',
     knowledgeClarification:
       'Bu haqida hozircha tasdiqlangan ma’lumot topmadim. Aynan nimani nazarda tutganingizni biroz batafsilroq yozib bera olasizmi?',
-    priceOnRequest:
-      'Aniq narx so‘rovingizga qarab hisoblanadi, uni menejerimiz tayyorlab beradi.',
+    priceOnRequest: 'Aniq narx so‘rovingiz tafsilotlariga qarab belgilanadi.',
     customQuote:
       'Narx sizning talablaringizga qarab alohida tayyorlanadi: buning uchun bir-ikki ma’lumot so‘rayman.',
     discountUnavailable:
@@ -395,13 +394,13 @@ export const UZ_LATN: LocalePack = {
   ],
   phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
   contactRetryVariants: [
-    'Aniq variantlar va tafsilotlarni menejerimiz yuborishi uchun kontakt qoldirishingiz mumkin. Telefon qulay bo‘lmasa, Telegram @username ham bo‘ladi.',
-    'Xohlasangiz, o‘zingizga qulay istalgan aloqa usulini (masalan, Telegram @username) yozib qoldiring, hamkasbimiz tafsilotlarni shu orqali yuboradi.',
+    'Aniq variantlar va tafsilotlarni yuborishimiz uchun kontakt qoldirishingiz mumkin. Telefon qulay bo‘lmasa, Telegram @username ham bo‘ladi.',
+    'Xohlasangiz, o‘zingizga qulay aloqa usulini (masalan, Telegram @username) qoldiring, tafsilotlarni shu yerga yuboramiz.',
   ],
   phoneRequestVariants: [
     'Aniq ma’lumotni tayyorlab yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldirsangiz bo‘ladi.',
     'Sizga mos variantlarni batafsil yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldiring.',
-    'Hamkasbimiz qulay vaqtda aniqlashtirib bera olishi uchun telefon raqamingizni qoldirsangiz, juda yaxshi bo‘lardi.',
+    'Aniq tafsilotlarni yuborishimiz uchun telefon raqamingizni qoldirsangiz, yaxshi bo‘lardi.',
     'Savollaringizga to‘liq javob berishimiz uchun telefon raqamingiz yoki Telegram username’ingizni yozib qoldiring.',
   ],
 };
@@ -520,11 +519,10 @@ export const UZ_CYRL: LocalePack = {
       'Хоҳласангиз, жамоамиз сиз билан боғланиши учун телефон рақамингизни ёзиб қолдиринг.',
     contactNotGiven: 'Тушунарли. Саволингиз жамоамиз учун сақланди.',
     contactPurpose:
-      'Менежеримиз сиз билан боғланиб, аниқ маълумот ва таклифни юбориши учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
+      'Бу маълумот сизга аниқ жавоб ва таклиф юбориш учун керак. Хоҳласангиз, саволларингизни шу ерда ёзишда давом этинг.',
     knowledgeClarification:
       'Бу ҳақида ҳозирча тасдиқланган маълумот топмадим. Айнан нимани назарда тутганингизни бироз батафсилроқ ёзиб бера оласизми?',
-    priceOnRequest:
-      'Аниқ нарх сўровингизга қараб ҳисобланади, уни менежеримиз тайёрлаб беради.',
+    priceOnRequest: 'Аниқ нарх сўровингиз тафсилотларига қараб белгиланади.',
     customQuote:
       'Нарх сизнинг талабларингизга қараб алоҳида тайёрланади: бунинг учун бир-икки маълумот сўрайман.',
     discountUnavailable:
@@ -725,13 +723,13 @@ export const UZ_CYRL: LocalePack = {
   ],
   phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
   contactRetryVariants: [
-    'Аниқ вариантлар ва тафсилотларни менежеримиз юбориши учун контакт қолдиришингиз мумкин. Телефон қулай бўлмаса, Telegram @username ҳам бўлади.',
-    'Хоҳласангиз, ўзингизга қулай исталган алоқа усулини (масалан, Telegram @username) ёзиб қолдиринг, ҳамкасбимиз тафсилотларни шу орқали юборади.',
+    'Аниқ вариантлар ва тафсилотларни юборишимиз учун контакт қолдиришингиз мумкин. Телефон қулай бўлмаса, Telegram @username ҳам бўлади.',
+    'Хоҳласангиз, ўзингизга қулай алоқа усулини (масалан, Telegram @username) қолдиринг, тафсилотларни шу ерга юборамиз.',
   ],
   phoneRequestVariants: [
     'Аниқ маълумотни тайёрлаб юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдирсангиз бўлади.',
     'Сизга мос вариантларни батафсил юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдиринг.',
-    'Ҳамкасбимиз қулай вақтда аниқлаштириб бера олиши учун телефон рақамингизни қолдирсангиз, жуда яхши бўларди.',
+    'Аниқ тафсилотларни юборишимиз учун телефон рақамингизни қолдирсангиз, яхши бўларди.',
     'Саволларингизга тўлиқ жавоб беришимиз учун телефон рақамингиз ёки Telegram username’ингизни ёзиб қолдиринг.',
   ],
 };
@@ -842,11 +840,10 @@ export const RU: LocalePack = {
       'Если хотите, оставьте номер телефона, чтобы команда могла с вами связаться.',
     contactNotGiven: 'Понятно. Ваш вопрос сохранён для нашей команды.',
     contactPurpose:
-      'Чтобы наш менеджер связался с вами и отправил точную информацию и предложение. Вопросы можно задавать и здесь.',
+      'Это нужно, чтобы отправить вам точную информацию и предложение. Вы можете продолжать задавать вопросы здесь.',
     knowledgeClarification:
       'У меня пока нет подтверждённой информации об этом. Подскажите чуть подробнее, что именно вас интересует?',
-    priceOnRequest:
-      'Точная цена зависит от вашего запроса, её подготовит наш менеджер.',
+    priceOnRequest: 'Точная цена зависит от деталей вашего запроса.',
     customQuote:
       'Цену подготовят индивидуально под ваши требования: для этого я уточню пару деталей.',
     discountUnavailable:
@@ -1048,13 +1045,13 @@ export const RU: LocalePack = {
   ],
   phoneAskStems: ['номер телефона', 'оставьте номер', 'оставьте телефон'],
   contactRetryVariants: [
-    'Контакт нужен, чтобы менеджер отправил точные варианты с подробностями. Если телефон неудобен, подойдёт Telegram @username.',
-    'Если хотите, оставьте любой удобный способ связи (например, Telegram @username), и коллега отправит подробности через него.',
+    'Оставьте контакт, чтобы мы отправили точные варианты с подробностями. Если телефон неудобен, подойдёт Telegram @username.',
+    'Если хотите, оставьте любой удобный способ связи (например, Telegram @username), и мы отправим подробности туда.',
   ],
   phoneRequestVariants: [
     'Чтобы мы подготовили и отправили точную информацию, оставьте номер телефона или Telegram username.',
     'Чтобы прислать вам подходящие варианты подробнее, оставьте номер телефона или Telegram username.',
-    'Коллега уточнит детали в удобное время, оставьте номер телефона, пожалуйста.',
+    'Оставьте номер телефона, пожалуйста, чтобы мы отправили точные детали.',
     'Чтобы ответить на все вопросы подробно, оставьте номер телефона или Telegram username.',
   ],
 };
@@ -1161,11 +1158,10 @@ export const EN: LocalePack = {
     contactNotGiven:
       'Understood. Your question has been recorded for our team.',
     contactPurpose:
-      'So our team can contact you and send the exact details and an offer. You can keep asking questions here.',
+      'This lets the business send you the exact details and offer. You can keep asking questions here.',
     knowledgeClarification:
       "I don't have verified information about that yet. Could you tell me a bit more about what exactly you need?",
-    priceOnRequest:
-      'The exact price depends on your request; our manager will prepare it for you.',
+    priceOnRequest: 'The exact price depends on the details of your request.',
     customQuote:
       'The price is prepared individually for your requirements, so I will ask for a couple of details.',
     discountUnavailable:
@@ -1378,13 +1374,13 @@ export const EN: LocalePack = {
   ],
   phoneAskStems: ['phone number', 'leave your number', 'leave a phone'],
   contactRetryVariants: [
-    'A contact lets a colleague send the exact options with details. If a phone is not convenient, a Telegram @username works too.',
-    'If you like, leave any contact method that suits you (for example a Telegram @username) and a colleague will send the details there.',
+    'Leave a contact so we can send the exact options with details. If a phone is not convenient, a Telegram @username works too.',
+    'If you like, leave any contact method that suits you (for example a Telegram @username) and we will send the details there.',
   ],
   phoneRequestVariants: [
     'So we can prepare and send you the exact details, you can leave your phone number or Telegram username.',
     'To send you the options that fit you in detail, please leave your phone number or Telegram username.',
-    'A colleague can follow up at a convenient time if you leave a phone number.',
+    'We can follow up at a convenient time if you leave a phone number.',
     'To answer everything in full, feel free to leave your phone number or Telegram username.',
   ],
 };
