@@ -99,6 +99,93 @@ describe('travel@1: a general question before the destination', () => {
 });
 
 describe('travel@2: knowledge questions after trip details are known', () => {
+  it('searches an exact FAQ when the customer gives all handover details together', async () => {
+    const question = 'Dekabr oxiri, Fukuokka 5 kishi.';
+    const answer =
+      'Dekabr oxiriga bizda tanlovlar ko‘p. Standart, All Inclusive, Ultra All Inclusive — barchasidan variantlarimiz bor.';
+    const knowledge = port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-travel-request',
+          text: answer,
+          title: 'Fukuoka, dekabr oxiri',
+          source: 'travel@2 FAQ',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9,
+        },
+      ],
+    });
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Fukuokka',
+            travelDate: 'Dekabr oxiri',
+            travellers: '5 kishi',
+          },
+          'other',
+          'uz',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+        { kind: 'tools', text: '{{F1}}' },
+      ]),
+      text: question,
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+
+    expect(knowledge.queries).toEqual(['dekabr oxiri, fukuokka 5 kishi']);
+    expect(result.tools.map((tool) => tool.name)).toContain('knowledge_search');
+    expect(result.tools.map((tool) => tool.name)).not.toContain(
+      'search_catalog',
+    );
+    expect(result.reply).toContain(answer);
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('asks for contact when the completed-request FAQ has no match', async () => {
+    const knowledge = port({ ok: true, passages: [] });
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Antalya',
+            travelDate: 'July',
+            travellers: '2 adults',
+          },
+          'other',
+          'en',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+      ]),
+      text: 'Antalya in July, 2 adults',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge,
+      input: {
+        conversationLocale: 'en',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+
+    expect(result.tools.map((tool) => tool.name)).toContain('knowledge_search');
+    expect(result.tools.map((tool) => tool.name)).not.toContain(
+      'search_catalog',
+    );
+    expect(result.reply).toBe(TRAVEL_PACK_V2.contactQuestion?.en);
+    expect(result.phoneRequested).toBe(true);
+  });
+
   it('searches the knowledge base instead of the catalog', async () => {
     const knowledge = port({
       ok: true,
@@ -150,7 +237,7 @@ describe('travel@2: knowledge questions after trip details are known', () => {
   });
 
   it('asks for contact after the customer gives date and party size', async () => {
-    const knowledge = transfer();
+    const knowledge = port({ ok: true, passages: [] });
     const { result } = await runTurn({
       provider: new ScriptedLlmProvider([
         extraction(
@@ -175,7 +262,7 @@ describe('travel@2: knowledge questions after trip details are known', () => {
       },
     });
 
-    expect(knowledge.queries).toEqual([]);
+    expect(knowledge.queries).toEqual(['antaliyaga 10-yanvarda 4 kishi']);
     expect(result.reply).toBe(TRAVEL_PACK_V2.contactQuestion?.['uz-Latn']);
   });
 });

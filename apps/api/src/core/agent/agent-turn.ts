@@ -1818,14 +1818,21 @@ async function runAgentTurnLegacyAlphabet(
   // A catalog pack with knowledge normally checks it first while a search
   // detail is missing. A pack may also opt in to a code-driven search after
   // those slots are filled, when its detail questions should prefer KB text.
+  const completedHandoverDetailsWithKnowledge =
+    pack.knowledge.searchDetailsBeforeCatalog === true &&
+    gaveSlot &&
+    intent !== 'price' &&
+    intent !== 'booking_interest' &&
+    firstMissing(pack, slots, 'handover') === undefined;
   const generalQuestion =
     !knowledgeOnly &&
     !schedulingTurn &&
     tools !== undefined &&
     tools.available().includes('knowledge_search') &&
-    intent === 'details' &&
-    (firstMissing(pack, slots, 'search') !== undefined ||
-      pack.knowledge.searchDetailsBeforeCatalog === true);
+    ((intent === 'details' &&
+      (firstMissing(pack, slots, 'search') !== undefined ||
+        pack.knowledge.searchDetailsBeforeCatalog === true)) ||
+      completedHandoverDetailsWithKnowledge);
   const knowledgeTurn =
     !regulated &&
     (knowledgeOnly || generalQuestion || policyOutcome !== undefined);
@@ -2057,10 +2064,11 @@ async function runAgentTurnLegacyAlphabet(
     // buy it" hears a detail ask). Prices never come from knowledge (D1).
     // A bare phone or detail is a step: its text is never sent to a search.
     const answerFirst =
-      intent !== 'price' &&
-      intent !== 'booking_interest' &&
-      ((intent !== undefined && QUESTION_INTENTS.has(intent)) ||
-        (!gaveSlot && input.contact?.givenNow !== true));
+      completedHandoverDetailsWithKnowledge ||
+      (intent !== 'price' &&
+        intent !== 'booking_interest' &&
+        ((intent !== undefined && QUESTION_INTENTS.has(intent)) ||
+          (!gaveSlot && input.contact?.givenNow !== true)));
     route = answerFirst ? 'answer_first' : 'detail_step';
     const details = await collectDetailsThenHandover(
       intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
@@ -2080,19 +2088,33 @@ async function runAgentTurnLegacyAlphabet(
           ),
         ));
     } catch (error: unknown) {
-      if (error instanceof BudgetExhaustedError)
+      if (error instanceof BudgetExhaustedError) {
+        if (completedHandoverDetailsWithKnowledge)
+          return (
+            pendingStep ??
+            (await collectDetailsThenHandover(true, true)) ??
+            handover('NO_DATA')
+          );
         return handover(budgetHandoverReason(error.reason), {
           budgetStop: error.reason,
         });
+      }
       throw error;
     }
     // Nothing to answer from: a pack that collects request details still
     // asks them and the phone first, so the person who answers can call back.
-    if (
-      !knowledgeOutcome.ok ||
-      knowledgeOutcome.outcome !== 'FOUND' ||
-      !facts.list().some((fact) => fact.value.kind === 'knowledge')
-    ) {
+    const knowledgeFound =
+      knowledgeOutcome?.ok === true &&
+      knowledgeOutcome.outcome === 'FOUND' &&
+      facts.list().some((fact) => fact.value.kind === 'knowledge');
+    if (completedHandoverDetailsWithKnowledge && !knowledgeFound) {
+      return (
+        pendingStep ??
+        (await collectDetailsThenHandover(true, true)) ??
+        handover('NO_DATA')
+      );
+    }
+    if (!completedHandoverDetailsWithKnowledge && !knowledgeFound) {
       if (intent === 'capabilities' || intent === 'catalog_overview')
         return talkReply('capabilities');
       // Rule (owner 2026-12-02): nothing found is not yet "no data". The model
