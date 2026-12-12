@@ -33,6 +33,13 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-12 (fix/travel-kb-routing)
+
+- **Root cause (owner staging screenshots).** `generalQuestion` only routed `details` questions to `knowledge_search` while a catalog search slot was missing. After destination was known, the same package/inclusion question skipped the knowledge base, searched the catalog and could end in the contact request.
+- **Fix.** Route `details` questions to knowledge whenever the pack has an available retrieval tool, including after the destination and trip details are known. After date and party size are supplied, travel@2 asks for a phone or Telegram username to provide detailed information; it no longer promises an “exact offer”.
+- **Health counter meaning.** `searches24h` counts `knowledge_search` tool calls; `unavailable24h` counts failed/unavailable calls among them. Both are 0 when no knowledge search was invoked, so the 0 did not mean retrieval succeeded. The screenshot's catalog badge is consistent with this routing bug.
+- **Checks.** API typecheck, changed-file lint/format, and agent-turn/travel unit suites passed (74 tests). The Telegram integration suite ran but all cases failed during fixture creation at `prisma.tenant.create`; the local database failure remains unresolved. Staging provider trust for real customer messages is still controlled by `LLM_TRUSTED_PROVIDERS` / explicit consent and has not been checked or changed.
+
 ## 2026-12-12 (fix/travel-v2-catalog-flow)
 
 - travel@2 now routes non-price requests through the catalog before requesting contact, so tours, dates and seats can be shown while prices remain hidden.

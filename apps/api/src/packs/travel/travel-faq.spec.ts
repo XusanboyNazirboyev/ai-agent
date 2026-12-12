@@ -9,7 +9,7 @@ import {
   runTurn,
   tourismConnector,
 } from '../../agent/testing/agent-harness.js';
-import { TRAVEL_PACK as pack } from './travel.pack.js';
+import { TRAVEL_PACK as pack, TRAVEL_PACK_V2 } from './travel.pack.js';
 
 // Live simulation 2026-12-08: with no destination yet, a general question
 // went to the destination ask, and the model invented hotel stars and guide
@@ -95,5 +95,87 @@ describe('travel@1: a general question before the destination', () => {
     const { result } = await ask('tur kerak', 'search', knowledge);
     expect(knowledge.queries).toEqual([]);
     expect(result.askedSlot).toBe('destination');
+  });
+});
+
+describe('travel@2: knowledge questions after trip details are known', () => {
+  it('searches the knowledge base instead of the catalog', async () => {
+    const knowledge = port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-all-inclusive',
+          text: 'Sintetik demo: All Inclusive tarifida nonushta, tushlik va kechki ovqat bor.',
+          title: 'All Inclusive',
+          source: 'All Inclusive',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9,
+        },
+      ],
+    });
+    const result = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Antaliya',
+            travelDate: '10-yanvar',
+            travellers: '4 kishi',
+          },
+          'details',
+          'uz',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+        { kind: 'tools', text: '{{F1}}' },
+      ]),
+      text: 'All Inclusive tarifida nimalar bor?',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: {
+          destination: { value: 'Antaliya', source: 'customer' },
+          travelDate: { value: '10-yanvar', source: 'customer' },
+          travellers: { value: '4 kishi', source: 'customer' },
+        },
+      },
+    });
+
+    expect(knowledge.queries).toHaveLength(1);
+    expect(result.result.reply).toContain('nonushta, tushlik va kechki ovqat');
+    expect(result.result.reply).not.toContain('Katalogdan qidirdi');
+  });
+
+  it('asks for contact after the customer gives date and party size', async () => {
+    const knowledge = transfer();
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Antaliya',
+            travelDate: '10-yanvar',
+            travellers: '4 kishi',
+          },
+          'search',
+          'uz',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+      ]),
+      text: 'Antaliyaga 10-yanvarda 4 kishi',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+      },
+    });
+
+    expect(knowledge.queries).toEqual([]);
+    expect(result.reply).toBe(TRAVEL_PACK_V2.contactQuestion?.['uz-Latn']);
   });
 });
