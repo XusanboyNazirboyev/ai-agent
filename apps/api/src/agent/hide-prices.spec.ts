@@ -251,6 +251,39 @@ describe('hidePrices pack (travel@2)', () => {
     expect(ready.result.handover).toBe('REQUEST_COMPLETE');
   });
 
+  it('hands over a requested contact even when matching catalog options exist', async () => {
+    const { result } = await runTurn({
+      text: '@travel_customer',
+      pack,
+      connector: tourismConnector(),
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Antalya',
+            travelDate: 'iyul',
+            travellers: '2 kattalar, 1 bola',
+          },
+          'other',
+          'uz',
+          'Latn',
+          pack,
+        ),
+      ]),
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: {
+          destination: { value: 'Antalya', source: 'customer' },
+          travelDate: { value: 'iyul', source: 'customer' },
+          travellers: { value: '2 kattalar, 1 bola', source: 'customer' },
+        },
+        contact: { hasPhone: false, phoneRequested: true, givenNow: true },
+      },
+    });
+
+    expect(result.handover).toBe('REQUEST_COMPLETE');
+    expect(result.reply).toBe(pack.handoverMessage!['uz-Latn']);
+  });
+
   it('a greeting asks the destination first', async () => {
     const { result } = await runTurn({
       provider: new ScriptedLlmProvider([

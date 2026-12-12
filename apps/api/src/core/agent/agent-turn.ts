@@ -1830,6 +1830,20 @@ async function runAgentTurnLegacyAlphabet(
   const knowledgeTurn =
     !regulated &&
     (knowledgeOnly || generalQuestion || policyOutcome !== undefined);
+  // A contact supplied in response to an earlier request completes the
+  // handover even when the catalog has options and the latest intent is no
+  // longer classified as a price question.
+  if (
+    pack.requireHandoverContact &&
+    input.contact?.phoneRequested === true &&
+    input.contact.givenNow === true &&
+    !knowledgeTurn &&
+    !regulated &&
+    !schedulingTurn
+  ) {
+    const completed = await collectDetailsThenHandover(false, true);
+    if (completed) return completed;
+  }
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
