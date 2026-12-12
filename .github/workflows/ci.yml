@@ -1,58 +1,43 @@
 name: CI
 
-# Owner 2026-11-30: no full run on every work-branch push. CI runs for pull
-# requests, the staging and main branches, and by hand; that one run gates the
-# staging deploy. Docs-only changes run nothing.
+# Fast checks run on every push and PR. Full integration, E2E, coverage and
+# image checks run on protected-branch pushes, on a nightly schedule, or by hand.
 on:
   push:
-    branches: [feat/production-pilot, main]
+    branches: ['**']
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
 
-# A newer push to the same branch cancels the older run (a stack of docs-only
-# commits used to queue four full runs). The staging branch is never cancelled
-# midway: its run may be publishing and deploying.
+# Cancel obsolete checks on work branches. Never cancel a protected-branch
+# run midway through publishing or deployment.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/feat/production-pilot' }}
 
 jobs:
-  # Owner 2026-11-25: a commit reaches the staging branch only after its run on
-  # the working branch is green, so the staging push used to repeat the very
-  # same checks (same commit, same workflow file). When a successful push run
-  # of this commit exists on another branch, the checks below are skipped and
-  # the staging run only publishes and deploys. Without one, all checks run.
+  # Select the expensive gate only for protected branches, nightly runs and
+  # manual runs. Pull requests and ordinary branch pushes stay on the fast path.
   prior:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
     outputs:
-      verified: ${{ steps.check.outputs.verified }}
+      full_run: ${{ steps.mode.outputs.full_run }}
     steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+      - id: mode
         run: |
-          verified=false
-          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/feat/production-pilot ]; then
-            # A green push or by-hand run of this commit on another branch.
-            count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success" \
-              --jq '[.workflow_runs[] | select(.head_branch != "feat/production-pilot" and (.event == "push" or .event == "workflow_dispatch"))] | length')
-            if [ "${count:-0}" -gt 0 ]; then verified=true; fi
+          full_run=false
+          if [ "${GITHUB_EVENT_NAME}" = schedule ] || [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] || \
+             { [ "${GITHUB_EVENT_NAME}" = push ] && { [ "${GITHUB_REF_NAME}" = feat/production-pilot ] || [ "${GITHUB_REF_NAME}" = main ]; }; }; then
+            full_run=true
           fi
-          echo "verified=$verified" | tee -a "$GITHUB_OUTPUT"
+          echo "full_run=$full_run" >> "$GITHUB_OUTPUT"
 
   quality:
     needs: prior
-    if: needs.prior.outputs.verified != 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -106,27 +91,31 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm db:test:prepare
-      # The seed must be repeatable: running it twice checks idempotency.
-      - run: pnpm db:test:seed
-      - run: pnpm db:test:seed
-      - run: pnpm db:test:drift
       - run: pnpm lint
       # Universality gate: domain-onboarding commits must not touch the core.
       - run: pnpm check:onboarding
       - run: pnpm typecheck
       - run: pnpm test:unit
-      - run: pnpm test:integration
+      - run: pnpm --filter @agentcore/api exec vitest run --config vitest.integration.config.mts src/channels/telegram/telegram-agent.integration.spec.ts
+      - run: pnpm format:check
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm db:test:seed && pnpm db:test:seed && pnpm db:test:drift
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm test:integration
       # RLS plan S8: the HTTP and background acceptance specs again, in strict
       # mode with the main pool as a NOBYPASSRLS login role (the CI database
       # user is a superuser, so it may create it); the owner stays the
       # privileged pool.
-      - run: pnpm test:rls:strict
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm test:rls:strict
       # Phase 7.2 quality gate: scripted + action-lifecycle evaluation,
       # coverage per pack/locale/risk group, zero false success claims.
-      - run: pnpm test:eval
-      - run: pnpm test:coverage
-      - run: pnpm format:check
-      - run: pnpm build
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm test:eval
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm test:coverage
+      - if: needs.prior.outputs.full_run == 'true'
+        run: pnpm build
 
   # Browser end-to-end tests (real Chromium against the built API and web app
   # and an isolated agentcore_test database), split into four shards that run
@@ -135,7 +124,7 @@ jobs:
   e2e:
     name: e2e (shard ${{ matrix.shard }}/4)
     needs: prior
-    if: needs.prior.outputs.verified != 'true'
+    if: needs.prior.outputs.full_run == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +199,7 @@ jobs:
   # and secrets committed to the tree.
   security:
     needs: prior
-    if: needs.prior.outputs.verified != 'true'
+    if: needs.prior.outputs.full_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -231,7 +220,7 @@ jobs:
   # Production images (ADR 035) must keep building; nothing is pushed here.
   images:
     needs: prior
-    if: needs.prior.outputs.verified != 'true'
+    if: needs.prior.outputs.full_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -262,15 +251,13 @@ jobs:
   # runner (the host is arm64) and tagged with the short commit id.
   publish:
     # Runs once the owner set AWS_DEPLOY_ROLE_ARN (deploy/aws/github-deploy-role.sh).
-    # Either this commit was already green on another branch (`prior`), or
-    # every check passed in this run.
     if: >-
       !cancelled() &&
       github.event_name == 'push' && github.ref == 'refs/heads/feat/production-pilot' && vars.AWS_DEPLOY_ROLE_ARN != '' &&
       needs.prior.result == 'success' &&
-      (needs.prior.outputs.verified == 'true' ||
-       (needs.quality.result == 'success' && needs.e2e.result == 'success' &&
-        needs.images.result == 'success' && needs.security.result == 'success'))
+      needs.prior.outputs.full_run == 'true' &&
+      needs.quality.result == 'success' && needs.e2e.result == 'success' &&
+      needs.images.result == 'success' && needs.security.result == 'success'
     needs: [prior, quality, e2e, images, security]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40

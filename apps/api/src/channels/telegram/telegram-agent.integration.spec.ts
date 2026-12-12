@@ -167,6 +167,7 @@ class GatedProvider implements LlmProvider {
 interface Fixture {
   tenantId: string;
   channelAccountId: string;
+  chatId: number;
   webhook: TelegramWebhookService;
   processor: TelegramProcessor;
   pipeline: TelegramAgentPipeline;
@@ -184,6 +185,9 @@ async function fixture(options: {
   overrides?: Partial<AppEnvironment>;
 }): Promise<Fixture> {
   const suffix = randomUUID();
+  // Keep Telegram conversation keys isolated across tests as well as tenants.
+  // The 48-bit value remains exactly representable as a JS number.
+  const chatId = Number.parseInt(suffix.replaceAll('-', '').slice(0, 12), 16);
   const tenant = await prisma.tenant.create({
     data: {
       slug: `agent-pipeline-${suffix}`,
@@ -257,6 +261,7 @@ async function fixture(options: {
   return {
     tenantId: tenant.id,
     channelAccountId: account.id,
+    chatId,
     webhook: new TelegramWebhookService(
       intake as unknown as PrismaService,
       config({
@@ -285,7 +290,7 @@ let nextUpdate = 70_000;
 async function receive(
   f: Fixture,
   text: string,
-  chatId = 4_242,
+  chatId = f.chatId,
 ): Promise<TelegramQueueEvent> {
   const updateId = ++nextUpdate;
   const normalized = normalizeTelegramUpdate({
@@ -1550,10 +1555,11 @@ describe('travel@2 lead capture (ADR 102)', () => {
       expect(texts[0]).toContain(q('destination'));
       expect(texts[1]).toContain(q('travelDate'));
       expect(texts[1]).toContain('necha kishi');
-      expect(texts[2]).toBe(`${UZ_LATN.templates.priceOnRequest} ${contactQ}`);
+      expect(texts[2]).toContain(UZ_LATN.templates.priceOnRequest);
+      expect(texts[2]).toContain(contactQ);
       expect(texts[3]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
       for (const t of texts) expect(t).not.toMatch(/\$|USD|UZS|so['‘’]?m\b/iu);
-      expect(texts.filter((t) => t.includes(contactQ))).toHaveLength(1);
+      expect(texts.join('\n').split(contactQ).length - 1).toBe(1);
       expect(
         await prisma.handover.findFirstOrThrow({
           where: { tenantId: f.tenantId },

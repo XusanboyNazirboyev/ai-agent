@@ -28,8 +28,7 @@ function base32Decode(text: string): Buffer {
 }
 
 /** TOTP (SHA-1, 6 digits, 30 s) for the step `stepsAhead` after now. */
-function code(secret: string, stepsAhead = 0): string {
-  const counter = Math.floor(Date.now() / 30_000) + stepsAhead;
+function codeAtStep(secret: string, counter: number): string {
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
   const hmac = createHmac('sha1', base32Decode(secret))
@@ -42,6 +41,15 @@ function code(secret: string, stepsAhead = 0): string {
     (hmac[offset + 2]! << 8) |
     hmac[offset + 3]!;
   return String(binary % 1_000_000).padStart(6, '0');
+}
+
+function currentStep(): number {
+  return Math.floor(Date.now() / 30_000);
+}
+
+/** TOTP (SHA-1, 6 digits, 30 s) for a step relative to now. */
+function code(secret: string, stepsAhead = 0): string {
+  return codeAtStep(secret, currentStep() + stepsAhead);
 }
 
 async function context(browser: Browser): Promise<Page> {
@@ -73,7 +81,10 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   await expect(page.getByTestId('mfa-uri')).toHaveValue(
     new RegExp(`^otpauth://totp/tezda:.+secret=${secret}&issuer=tezda$`, 'u'),
   );
-  await page.getByTestId('mfa-enroll-code').fill(code(secret, -1));
+  const enrollmentStep = currentStep();
+  await page
+    .getByTestId('mfa-enroll-code')
+    .fill(codeAtStep(secret, enrollmentStep));
   await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.getByTestId('mfa-recovery')).toBeVisible();
   await expect(
@@ -100,8 +111,9 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   await expect(other.getByTestId('mfa-form').getByRole('alert')).toContainText(
     'not valid',
   );
-  // The previous step used to enrol is spent (replay); the current code is valid.
-  await other.getByTestId('mfa-code').fill(code(secret));
+  // A later step is valid after the enrollment code has been consumed.
+  const loginStep = Math.max(currentStep(), enrollmentStep + 1);
+  await other.getByTestId('mfa-code').fill(codeAtStep(secret, loginStep));
   await other.getByRole('button', { name: 'Verify' }).click();
   await other.waitForURL(/\/today/u);
   await other.goto('/inbox');
@@ -109,7 +121,10 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   // The original session can turn MFA off only with the current password and a
   // fresh authenticator code. A later password-only login must then succeed.
   await page.goto('/settings/security');
-  await page.getByTestId('mfa-manage-code').fill(code(secret, 1));
+  const manageStep = Math.max(currentStep(), loginStep + 1);
+  await page
+    .getByTestId('mfa-manage-code')
+    .fill(codeAtStep(secret, manageStep));
   await page.getByTestId('mfa-manage-password').fill(f.password);
   await page.getByTestId('mfa-disable').click();
   await expect(page.getByTestId('mfa-state')).toContainText('is off');
