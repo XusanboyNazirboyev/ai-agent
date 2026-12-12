@@ -1738,7 +1738,7 @@ async function runAgentTurnLegacyAlphabet(
             kind: 'ask_detail',
             convey:
               opener ||
-              'This detail helps a colleague prepare an offer that fits the customer.',
+              'This detail helps prepare an offer that fits the customer.',
             ask: question,
           })
         : undefined;
@@ -1769,13 +1769,13 @@ async function runAgentTurnLegacyAlphabet(
         priceAsked
           ? {
               kind: 'price_policy',
-              convey: `${opener} Once the customer leaves a contact, a colleague sends it; meanwhile they may keep asking questions here.`,
+              convey: `${opener} Once the customer leaves a contact, we can send the exact offer; meanwhile they may keep asking questions here.`,
               ask: '',
             }
           : {
               kind: 'conversation',
               convey:
-                'A contact lets a colleague send the exact offer. The customer may keep asking questions here meanwhile.',
+                'A contact lets us send the exact offer. The customer may keep asking questions here meanwhile.',
               ask: '',
             },
       );
@@ -1830,6 +1830,20 @@ async function runAgentTurnLegacyAlphabet(
   const knowledgeTurn =
     !regulated &&
     (knowledgeOnly || generalQuestion || policyOutcome !== undefined);
+  // A contact supplied in response to an earlier request completes the
+  // handover even when the catalog has options and the latest intent is no
+  // longer classified as a price question.
+  if (
+    pack.requireHandoverContact &&
+    input.contact?.phoneRequested === true &&
+    input.contact.givenNow === true &&
+    !knowledgeTurn &&
+    !regulated &&
+    !schedulingTurn
+  ) {
+    const completed = await collectDetailsThenHandover(false, true);
+    if (completed) return completed;
+  }
   // ADR 073: "what do you have?" lists the catalog (titles rendered by code)
   // and then asks the next question, instead of asking for a detail the
   // customer just said they do not know yet. A message that named an item
@@ -1890,7 +1904,7 @@ async function runAgentTurnLegacyAlphabet(
       const worded = await conversationalReply({
         kind: 'ask_detail',
         convey:
-          'The business can arrange the request through its partners and a colleague prepares the best options. Never say a list or catalog is empty or missing.',
+          'The business can arrange the request through its partners and prepare suitable options. Never say a list or catalog is empty or missing.',
         ask: question,
       });
       return finish(worded ?? question, 'ANSWERED', { askedSlot: next?.key });
@@ -1905,9 +1919,16 @@ async function runAgentTurnLegacyAlphabet(
     }
   }
 
-  // A pack that hides prices never reaches search, quote or the model with a
-  // price question: it collects the request details and a phone, then hands over.
-  if (pack.hidePrices && !knowledgeTurn && !regulated && !schedulingTurn) {
+  // A pack that hides prices collects details and contact for a price request.
+  // Other requests must still reach the catalog so available options and
+  // dates can be shown without a price.
+  if (
+    pack.hidePrices &&
+    intent === 'price' &&
+    !knowledgeTurn &&
+    !regulated &&
+    !schedulingTurn
+  ) {
     // An answered detail is not a trigger here: the catalog answer comes
     // first and the next detail is asked after it (nextQuestion).
     const details = await collectDetailsThenHandover(intent === 'price', false);
@@ -2471,7 +2492,7 @@ async function runAgentTurnLegacyAlphabet(
           ...draft.messages,
           {
             role: 'user',
-            text: 'The knowledge above answers this question. Answer it from the knowledge now; do not say that a colleague will clarify or check it.',
+            text: 'The knowledge above answers this question. Answer it from the knowledge now; do not defer or promise a later answer.',
           },
         ],
         tools: [],

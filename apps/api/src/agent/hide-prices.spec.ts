@@ -80,7 +80,7 @@ describe('hidePrices pack (travel@2)', () => {
     expect(out.ok).toBe(false);
   });
 
-  it('a price question collects details, then a phone, then hands over without the model replying', async () => {
+  it('a price question collects details and contact without revealing a price', async () => {
     const run = (
       slots: Record<string, string | null>,
       input: Record<string, unknown>,
@@ -107,14 +107,14 @@ describe('hidePrices pack (travel@2)', () => {
     expect(phone.result.phoneRequested).toBe(true);
     // Owner 2026-12-07: the price question hears why no number comes first.
     expect(phone.result.reply).toBe(
-      `The exact price depends on your request; our manager will prepare it for you. ${pack.contactQuestion!['en']}`,
+      `The exact price depends on the details of your request. ${pack.contactQuestion!['en']}`,
     );
     const done = await run(
       { destination: 'Antalya', travelDate: 'July', travellers: '2 adults' },
       { contact: { hasPhone: false, phoneRequested: true } },
     );
-    expect(done.result.handover).toBe('REQUEST_COMPLETE');
-    expect(done.result.reply).toBe(pack.handoverMessage!['en']);
+    expect(done.result.handover).toBeUndefined();
+    expect(done.result.outcome).toBe('ANSWERED');
     // ADR 109: the collected request travels with the handover for the operator.
     expect(
       Object.fromEntries(
@@ -150,7 +150,7 @@ describe('hidePrices pack (travel@2)', () => {
     expect(result.reply).not.toContain(en.templates.noResults);
   });
 
-  it('all details in one message: phone question, no repeat, then hand-over; a phone hands over at once', async () => {
+  it('shows catalog results for a non-price request instead of asking for contact', async () => {
     const all = {
       destination: 'Antalya',
       travelDate: 'July',
@@ -163,23 +163,26 @@ describe('hidePrices pack (travel@2)', () => {
       runTurn({
         provider: new ScriptedLlmProvider([
           extraction(slots, 'other', 'en', 'Latn', pack),
+          { kind: 'tools', text: 'There are Antalya options available.' },
         ]),
         text: 'Antalya in July, 2 adults',
         pack,
         connector: tourismConnector(),
         input: { conversationLocale: 'en', ...input },
       });
-    const first = await run(all, { contact: noPhone });
-    expect(first.result.phoneRequested).toBe(true);
-    expect(first.result.reply).toBe(pack.contactQuestion!['en']);
-    const second = await run(all, {
-      contact: { hasPhone: false, phoneRequested: true },
-    });
-    expect(second.result.handover).toBe('REQUEST_COMPLETE');
+    const withoutPhone = await run(all, { contact: noPhone });
+    expect(withoutPhone.result.phoneRequested).toBeUndefined();
+    expect(withoutPhone.result.tools.map(({ name }) => name)).toContain(
+      'search_catalog',
+    );
+    expect(withoutPhone.result.handover).toBeUndefined();
     const withPhone = await run(all, {
       contact: { hasPhone: true, phoneRequested: false },
     });
-    expect(withPhone.result.handover).toBe('REQUEST_COMPLETE');
+    expect(withPhone.result.tools.map(({ name }) => name)).toContain(
+      'search_catalog',
+    );
+    expect(withPhone.result.handover).toBeUndefined();
   });
 
   it('explains a contact request on "nega" and hands over when the customer then gives a contact', async () => {
@@ -225,7 +228,7 @@ describe('hidePrices pack (travel@2)', () => {
     expect(why.result.handover).toBeUndefined();
     expect(why.result.outcome).toBe('ANSWERED');
     expect(why.result.tools).toEqual([]);
-    expect(why.result.reply).toMatch(/bog[‘’'ʻʼ`]?lan|aloqa/iu);
+    expect(why.result.reply).toMatch(/taklif/iu);
     expect(why.result.reply).not.toBe(details.result.reply);
     const ready = await runTurn({
       text: '@travel_customer',
@@ -246,6 +249,39 @@ describe('hidePrices pack (travel@2)', () => {
       },
     });
     expect(ready.result.handover).toBe('REQUEST_COMPLETE');
+  });
+
+  it('hands over a requested contact even when matching catalog options exist', async () => {
+    const { result } = await runTurn({
+      text: '@travel_customer',
+      pack,
+      connector: tourismConnector(),
+      provider: new ScriptedLlmProvider([
+        extraction(
+          {
+            destination: 'Antalya',
+            travelDate: 'iyul',
+            travellers: '2 kattalar, 1 bola',
+          },
+          'other',
+          'uz',
+          'Latn',
+          pack,
+        ),
+      ]),
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: {
+          destination: { value: 'Antalya', source: 'customer' },
+          travelDate: { value: 'iyul', source: 'customer' },
+          travellers: { value: '2 kattalar, 1 bola', source: 'customer' },
+        },
+        contact: { hasPhone: false, phoneRequested: true, givenNow: true },
+      },
+    });
+
+    expect(result.handover).toBe('REQUEST_COMPLETE');
+    expect(result.reply).toBe(pack.handoverMessage!['uz-Latn']);
   });
 
   it('a greeting asks the destination first', async () => {

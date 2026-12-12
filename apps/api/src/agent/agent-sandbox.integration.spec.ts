@@ -290,11 +290,12 @@ describe('test chat sandbox (ADR 065)', () => {
     const asked = TRAVEL_PACK_V2.contactQuestion!['en']!;
     const first = await turn([]);
     expect(first.result.reply).toBe(
-      `The exact price depends on your request; our manager will prepare it for you. ${asked}`,
+      `The exact price depends on the details of your request. ${asked}`,
     );
     expect(first.result.phoneRequested).toBe(true);
     const again = await turn([{ role: 'agent', text: asked }]);
-    expect(again.result.handover).toBe('REQUEST_COMPLETE');
+    expect(again.result.handover).toBeUndefined();
+    expect(again.result.outcome).toBe('ANSWERED');
   });
 
   it('a test chat sends back what a reply asked, so a worded question is not asked again (owner 2026-12-07)', async () => {

@@ -318,7 +318,7 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     const nega = await run('nega', [], empty, known);
     expect(nega.result.outcome).toBe('ANSWERED');
     expect(nega.result.handover).toBeUndefined();
-    expect(nega.result.reply).toContain('bog‘lanib, aniq ma’lumot va taklif');
+    expect(nega.result.reply).toContain('aniq javob va taklif yuborish');
     expect(nega.usage).toEqual([]);
     const second = await run(
       'nega raqamim kerak',
