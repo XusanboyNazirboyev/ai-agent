@@ -81,12 +81,30 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   await expect(page.getByTestId('mfa-uri')).toHaveValue(
     new RegExp(`^otpauth://totp/tezda:.+secret=${secret}&issuer=tezda$`, 'u'),
   );
-  const enrollmentStep = currentStep();
+  // Consume a prior step so the later login can use the current step without
+  // depending on whether this browser run crosses a 30-second boundary.
+  let enrollmentStep = currentStep() - 1;
   await page
     .getByTestId('mfa-enroll-code')
     .fill(codeAtStep(secret, enrollmentStep));
   await page.getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByTestId('mfa-recovery')).toBeVisible();
+  const recovery = page.getByTestId('mfa-recovery');
+  const enabledOnFirstCode = await recovery
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!enabledOnFirstCode) {
+    // If the prior step expired between rendering the secret and submitting,
+    // retry once with the current step.
+    enrollmentStep = currentStep();
+    await page
+      .getByTestId('mfa-enroll-code')
+      .fill(codeAtStep(secret, enrollmentStep));
+    await page.getByRole('button', { name: 'Turn on' }).click();
+  }
+  await expect(recovery).toBeVisible();
   await expect(
     page.getByTestId('mfa-recovery-codes').locator('li'),
   ).toHaveCount(10);
@@ -121,10 +139,10 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   // The original session can turn MFA off only with the current password and a
   // fresh authenticator code. A later password-only login must then succeed.
   await page.goto('/settings/security');
-  await expect
-    .poll(() => currentStep(), { timeout: 35_000 })
-    .toBeGreaterThan(loginStep);
-  const manageStep = currentStep();
+  // The login step may be the next step in the server's allowed TOTP window.
+  // Use exactly its successor; max(currentStep(), loginStep + 1) can jump two
+  // steps ahead and be rejected when the clocks have not crossed a boundary.
+  const manageStep = loginStep + 1;
   await page
     .getByTestId('mfa-manage-code')
     .fill(codeAtStep(secret, manageStep));
