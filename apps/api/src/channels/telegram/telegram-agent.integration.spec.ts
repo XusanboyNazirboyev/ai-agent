@@ -1553,7 +1553,7 @@ describe('travel@2 lead capture (ADR 102)', () => {
       expect(texts[2]).toBe(`${UZ_LATN.templates.priceOnRequest} ${contactQ}`);
       expect(texts[3]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
       for (const t of texts) expect(t).not.toMatch(/\$|USD|UZS|so['‘’]?m\b/iu);
-      expect(texts.filter((t) => t === contactQ)).toHaveLength(1);
+      expect(texts.filter((t) => t.includes(contactQ))).toHaveLength(1);
       expect(
         await prisma.handover.findFirstOrThrow({
           where: { tenantId: f.tenantId },
