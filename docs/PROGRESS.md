@@ -1,3 +1,10 @@
+## 2026-12-12 (feat/travel-contact-kb-fixes)
+
+- travel@2 runs its opted-in FAQ lookup once all handover slots are present, including slots carried from earlier turns; configured `VERBATIM` answers return the highest-ranked stored passage without a response-generation call. A knowledge miss uses the already selected missing-detail/contact step.
+- A saved traveller count is no longer repeated in the travel-date prompt. Neutral number-only contact replies retain the conversation locale for the language gate.
+- Removed the operational handover-reason badge from test-chat messages; the handover status and tool-source labels remain available in result data.
+- **Checks.** Focused language and travel FAQ tests: 91 passed; test-chat component test: 1 passed; typecheck, lint and format:check passed after local Prisma Client generation. The full API unit run did not complete locally; its output showed an unrelated Bitrix transport timeout. PR CI is the integration gate. E2E and staging deploy remain protected-branch CI gates.
+
 ## 2026-12-10 (feat/knowledge-ops): step C2, add knowledge from Telegram (ADR 113)
 
 - **Done.** `/add` (question + answer from the next message, preview with Save/Edit/Cancel, Redis draft, 10 minutes), `/knowledge` (counts only), `/help` extended; write through the new shared `FaqWriter.create` (web `POST /knowledge/faq` uses it too); What's new `knowledgeProposals` text extended in uz-Latn/ru/en.

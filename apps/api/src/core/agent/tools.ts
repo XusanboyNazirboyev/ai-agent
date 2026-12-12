@@ -134,6 +134,8 @@ export type ToolOutcome =
       readonly outcome: ToolOutcomeType;
       readonly summary: string;
       readonly items: readonly CatalogItem[];
+      /** Retrieved text for packs configured to answer from KB verbatim. */
+      readonly knowledgePassages?: readonly string[];
     }
   | {
       readonly ok: false;
@@ -1204,6 +1206,7 @@ export class AgentTools {
       outcome,
       summary: promptSafeJson({ passages }),
       items: [],
+      knowledgePassages: passages.map((passage) => passage.text),
     };
   }
 

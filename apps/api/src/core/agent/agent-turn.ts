@@ -1820,9 +1820,11 @@ async function runAgentTurnLegacyAlphabet(
   // those slots are filled, when its detail questions should prefer KB text.
   const completedHandoverDetailsWithKnowledge =
     pack.knowledge.searchDetailsBeforeCatalog === true &&
-    gaveSlot &&
+    input.contact?.givenNow !== true &&
     intent !== 'price' &&
     intent !== 'booking_interest' &&
+    intent !== 'greeting' &&
+    intent !== 'small_talk' &&
     firstMissing(pack, slots, 'handover') === undefined;
   const generalQuestion =
     !knowledgeOnly &&
@@ -2071,7 +2073,8 @@ async function runAgentTurnLegacyAlphabet(
           (!gaveSlot && input.contact?.givenNow !== true)));
     route = answerFirst ? 'answer_first' : 'detail_step';
     const details = await collectDetailsThenHandover(
-      intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent),
+      (intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent)) ||
+        (collectRequest && firstMissing(pack, slots, 'handover') !== undefined),
       true,
       '',
       !answerFirst,
@@ -2106,7 +2109,19 @@ async function runAgentTurnLegacyAlphabet(
     const knowledgeFound =
       knowledgeOutcome?.ok === true &&
       knowledgeOutcome.outcome === 'FOUND' &&
-      facts.list().some((fact) => fact.value.kind === 'knowledge');
+      (pack.knowledge.answerMode === 'VERBATIM'
+        ? (knowledgeOutcome.knowledgePassages?.length ?? 0) > 0
+        : facts.list().some((fact) => fact.value.kind === 'knowledge'));
+    if (knowledgeFound && pack.knowledge.answerMode === 'VERBATIM') {
+      const passage =
+        knowledgeOutcome?.ok === true
+          ? knowledgeOutcome.knowledgePassages?.[0]?.trim()
+          : undefined;
+      if (!passage) return handover('NO_DATA');
+      return finish(passage, 'ANSWERED', {
+        ...(pendingStep ? { askedSlot: pendingStep.askedSlot } : {}),
+      });
+    }
     if (completedHandoverDetailsWithKnowledge && !knowledgeFound) {
       return (
         pendingStep ??
@@ -2117,6 +2132,10 @@ async function runAgentTurnLegacyAlphabet(
     if (!completedHandoverDetailsWithKnowledge && !knowledgeFound) {
       if (intent === 'capabilities' || intent === 'catalog_overview')
         return talkReply('capabilities');
+      // The code has already selected the next required request detail or
+      // contact step. A KB miss must not replace that deterministic step with
+      // a generic LLM clarification.
+      if (pendingStep) return pendingStep;
       // Rule (owner 2026-12-02): nothing found is not yet "no data". The model
       // answers the message itself from the history and the business profile
       // (a question about the conversation, e.g. why a contact is wanted);
@@ -2128,7 +2147,6 @@ async function runAgentTurnLegacyAlphabet(
         ask: '',
       });
       if (worded) return finish(worded, 'ANSWERED');
-      if (pendingStep) return pendingStep;
       // A failed retrieval (provider outage, embedding model mismatch) is not
       // "nothing found": it keeps the old hand-over path, never a claim that
       // the knowledge was searched.

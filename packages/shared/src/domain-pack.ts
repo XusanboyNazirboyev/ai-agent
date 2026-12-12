@@ -345,13 +345,19 @@ export const DomainPackSchema = z
       .object({
         /** Minimum cosine similarity for a passage to count as relevant. */
         minScore: z.number().min(-1).max(1).default(0.5),
+        /** Render the highest-ranked passage verbatim instead of asking an LLM to phrase it. */
+        answerMode: z.enum(['GENERATED', 'VERBATIM']).default('GENERATED'),
         /** A regulated passage older than this is treated as unverified. */
         regulatedMaxAgeDays: z.number().int().min(1).max(3650).default(180),
         /** Run a code-driven knowledge search for details even when catalog slots are filled. */
         searchDetailsBeforeCatalog: z.boolean().optional(),
       })
       .strict()
-      .default({ minScore: 0.5, regulatedMaxAgeDays: 180 }),
+      .default({
+        minScore: 0.5,
+        answerMode: 'GENERATED',
+        regulatedMaxAgeDays: 180,
+      }),
     /**
      * Optional: a confirmed quote at or above this amount (same currency) is
      * not sent to the customer; a person confirms it (HIGH_VALUE handover).

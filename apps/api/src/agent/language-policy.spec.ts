@@ -107,6 +107,15 @@ describe('language assessment', () => {
   });
 });
 
+describe('language gate for neutral input', () => {
+  it('keeps the established reply locale when a customer sends only a phone number', () => {
+    const assessment = assessLanguage('+9989000000000', LOCALES);
+    expect(
+      decideBeforeFacts(assessment, NONE, 'uz-Latn', LOCALES, undefined).action,
+    ).toBe('PROCEED');
+  });
+});
+
 describe('language history', () => {
   const customer = (text: string): { role: 'customer'; text: string } => ({
     role: 'customer',

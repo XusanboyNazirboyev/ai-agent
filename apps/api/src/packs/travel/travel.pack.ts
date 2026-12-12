@@ -428,6 +428,7 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   knowledge: {
     ...TRAVEL_PACK.knowledge,
     searchDetailsBeforeCatalog: true,
+    answerMode: 'VERBATIM',
   },
   tools: [
     'search_catalog',
@@ -482,10 +483,10 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
       maxLength: 60,
       requiredFor: ['handover'],
       questions: {
-        'uz-Latn': 'Qachon va necha kishi sayohat qilishni rejalashtiryapsiz?',
-        'uz-Cyrl': 'Қачон ва неча киши саёҳат қилишни режалаштиряпсиз?',
-        ru: 'Когда и сколько человек планируют поездку?',
-        en: 'When are you planning to travel, and how many people are going?',
+        'uz-Latn': 'Qachon sayohat qilishni rejalashtiryapsiz?',
+        'uz-Cyrl': 'Қачон саёҳат қилишни режалаштиряпсиз?',
+        ru: 'Когда планируете поездку?',
+        en: 'When are you planning to travel?',
       },
       retryHint: {
         'uz-Latn': 'Iltimos, oy yoki sanani yozing.',

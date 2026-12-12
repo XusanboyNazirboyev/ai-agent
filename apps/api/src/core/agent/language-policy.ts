@@ -311,6 +311,10 @@ export function decideBeforeFacts(
 ): LanguageDecision {
   if (assessment.ambiguity === 'UNSUPPORTED_SCRIPT')
     return unclearDecision(history, policy, ['UNSUPPORTED_SCRIPT']);
+  // A message without letters (for example, a phone number sent after the
+  // agent requested contact details) carries no language evidence either way.
+  // Keep the established reply locale instead of escalating on neutral input.
+  if (assessment.ambiguity === 'NO_LETTERS') return { action: 'PROCEED' };
   if (
     assessment.confidenceClass === 'HIGH' &&
     assessment.localeId === replyLocale
