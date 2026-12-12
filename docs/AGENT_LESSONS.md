@@ -1,5 +1,9 @@
 # Agent lessons (mistakes made, and the rule that prevents each)
 
+## 2026-12-12
+
+- **Changed a pack question without updating its locale eval fixtures.** travel@2 stopped asking party size again when it was already saved, but the four scripted locale cases still required the old combined date-and-party-size question; CI then reported four eval failures and stale aggregate counts. **Rule:** when pack question text or behavior changes, search all locales' eval cases and rerun the full scripted evaluation before pushing.
+
 Read this before changing code. Each entry: what went wrong, how it was caught, the rule. Add an entry whenever a mistake reaches review, CI or staging.
 
 ## 2026-11-05 – 2026-11-07

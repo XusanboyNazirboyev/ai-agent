@@ -11,7 +11,6 @@ import {
 } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
-import { reasonLabel } from '@/lib/handover-text';
 import { slotPairs } from '@/lib/slot-labels';
 import {
   newChat,
@@ -189,14 +188,6 @@ export function TestChatPage(): ReactNode {
                     <p className="break-words whitespace-pre-wrap">
                       {message.text}
                     </p>
-                    {message.handover ? (
-                      <Badge tone="warning" className="self-start">
-                        <Icon name="headset" className="h-3 w-3" />
-                        {t('testChat.handover', {
-                          reason: reasonLabel(t, message.handover),
-                        })}
-                      </Badge>
-                    ) : null}
                     {toolLabelKeys(message.toolsUsed ?? []).length > 0 ? (
                       <span className="flex flex-wrap items-center gap-1.5">
                         {toolLabelKeys(message.toolsUsed ?? []).map((key) => (

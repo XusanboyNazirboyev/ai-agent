@@ -186,6 +186,74 @@ describe('travel@2: knowledge questions after trip details are known', () => {
     expect(result.phoneRequested).toBe(true);
   });
 
+  it('asks only for the date when the traveller count is already saved', async () => {
+    const dateQuestion = TRAVEL_PACK_V2.slots.find(
+      (slot) => slot.key === 'travelDate',
+    )!.questions['uz-Latn'];
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', TRAVEL_PACK_V2),
+      ]),
+      text: 'Iltimos, All Inclusive tariflar haqida batafsil ma’lumot bering.',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge: port({ ok: true, passages: [] }),
+      input: {
+        conversationLocale: 'uz-Latn',
+        history: [
+          {
+            role: 'customer',
+            text: 'Salom, men Antaliyaga sayohat qilmoqchiman',
+          },
+        ],
+        slots: {
+          destination: { value: 'Dubai', source: 'customer' },
+          travellers: { value: '4 kishi', source: 'customer' },
+        },
+      },
+    });
+
+    expect(result.outcome).toBe('ASKED_SLOT');
+    expect(result.askedSlot).toBe('travelDate');
+    expect(result.reply).toBe(dateQuestion);
+    expect(result.reply).not.toMatch(/necha kishi|qancha odam/iu);
+  });
+
+  it('accepts a phone number after the contact request without a language handover', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'other', 'uz', 'Latn', TRAVEL_PACK_V2),
+      ]),
+      text: '+9989000000000',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge: port({ ok: true, passages: [] }),
+      input: {
+        conversationLocale: 'uz-Latn',
+        history: [
+          { role: 'customer', text: 'Dekabr oxiri, Dubai, 4 kishi' },
+          {
+            role: 'agent',
+            text: TRAVEL_PACK_V2.contactQuestion!['uz-Latn']!,
+          },
+        ],
+        slots: {
+          destination: { value: 'Dubai', source: 'customer' },
+          travelDate: { value: 'Dekabr oxiri', source: 'customer' },
+          travellers: { value: '4 kishi', source: 'customer' },
+        },
+        contact: {
+          hasPhone: false,
+          phoneRequested: true,
+          givenNow: true,
+        },
+      },
+    });
+
+    expect(result.outcome).toBe('HANDOVER');
+    expect(result.handover).toBe('REQUEST_COMPLETE');
+  });
+
   it('searches the knowledge base instead of the catalog', async () => {
     const knowledge = port({
       ok: true,
@@ -223,6 +291,7 @@ describe('travel@2: knowledge questions after trip details are known', () => {
       knowledge,
       input: {
         conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
         slots: {
           destination: { value: 'Antaliya', source: 'customer' },
           travelDate: { value: '10-yanvar', source: 'customer' },
@@ -234,6 +303,53 @@ describe('travel@2: knowledge questions after trip details are known', () => {
     expect(knowledge.queries).toHaveLength(1);
     expect(result.result.reply).toContain('nonushta, tushlik va kechki ovqat');
     expect(result.result.reply).not.toContain('Katalogdan qidirdi');
+  });
+
+  it('returns the stored FAQ text when trip details were supplied in earlier turns', async () => {
+    const answer =
+      'All Inclusive tarifiga nonushta, tushlik va kechki ovqat kiradi.';
+    const knowledge = port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-meal-plan',
+          text: answer,
+          title: 'All Inclusive',
+          source: 'travel@2 FAQ',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9,
+        },
+      ],
+    });
+    const provider = new ScriptedLlmProvider([
+      extraction({}, 'other', 'uz', 'Latn', TRAVEL_PACK_V2),
+    ]);
+    const { result } = await runTurn({
+      provider,
+      text: 'All Inclusive tarifida nimalar bor?',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: false },
+        slots: {
+          destination: { value: 'Dubai', source: 'customer' },
+          travelDate: { value: 'Dekabr oxiri', source: 'customer' },
+          travellers: { value: '4 kishi', source: 'customer' },
+        },
+      },
+    });
+
+    expect(knowledge.queries).toEqual(['all inclusive tarifida nimalar bor']);
+    expect(result.tools.map((tool) => tool.name)).toContain('knowledge_search');
+    expect(result.tools.map((tool) => tool.name)).not.toContain(
+      'search_catalog',
+    );
+    expect(result.reply).toBe(answer);
+    expect(provider.calls).toHaveLength(1);
   });
 
   it('asks for contact after the customer gives date and party size', async () => {
