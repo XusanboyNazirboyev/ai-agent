@@ -1483,7 +1483,7 @@ describe('early "typing…" while a voice note is transcribed', () => {
   });
 });
 
-describe('travel@2 lead capture (ADR 102)', () => {
+describe('travel@2 lead capture (ADR 102)'), () => {
   const ALL = {
     destination: 'Antalya',
     travelDate: 'iyul',
@@ -1566,5 +1566,5 @@ describe('travel@2 lead capture (ADR 102)', () => {
         ).state,
       ).toBe('WAITING_OPERATOR');
     },
-  );
-});
+  )
+}
