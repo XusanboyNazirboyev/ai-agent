@@ -121,7 +121,10 @@ test('an operator enrols, signs in with a code, then turns MFA off', async ({
   // The original session can turn MFA off only with the current password and a
   // fresh authenticator code. A later password-only login must then succeed.
   await page.goto('/settings/security');
-  const manageStep = Math.max(currentStep(), loginStep + 1);
+  await expect
+    .poll(() => currentStep(), { timeout: 35_000 })
+    .toBeGreaterThan(loginStep);
+  const manageStep = currentStep();
   await page
     .getByTestId('mfa-manage-code')
     .fill(codeAtStep(secret, manageStep));

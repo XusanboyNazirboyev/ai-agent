@@ -347,6 +347,8 @@ export const DomainPackSchema = z
         minScore: z.number().min(-1).max(1).default(0.5),
         /** A regulated passage older than this is treated as unverified. */
         regulatedMaxAgeDays: z.number().int().min(1).max(3650).default(180),
+        /** Run a code-driven knowledge search for details even when catalog slots are filled. */
+        searchDetailsBeforeCatalog: z.boolean().optional(),
       })
       .strict()
       .default({ minScore: 0.5, regulatedMaxAgeDays: 180 }),

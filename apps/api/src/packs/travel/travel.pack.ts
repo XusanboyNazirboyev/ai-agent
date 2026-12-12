@@ -425,6 +425,10 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   version: '2',
   hidePrices: true,
   requireHandoverContact: true,
+  knowledge: {
+    ...TRAVEL_PACK.knowledge,
+    searchDetailsBeforeCatalog: true,
+  },
   tools: [
     'search_catalog',
     'get_item_details',
@@ -454,11 +458,11 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
   },
   contactQuestion: {
     'uz-Latn':
-      'Aniq taklifni yuborishimiz uchun telefon raqamingizni yoki Telegram @username qoldiring.',
+      'Sizga batafsil ma’lumot berishimiz uchun telefon raqamingizni yoki Telegram @username qoldiring.',
     'uz-Cyrl':
-      'Аниқ таклифни юборишимиз учун телефон рақамингиз ёки Telegram @username ни қолдиринг.',
-    ru: 'Оставьте номер телефона или Telegram @username, чтобы получить точное предложение.',
-    en: 'Leave a phone number or Telegram @username so we can send the exact offer.',
+      'Сизга батафсил маълумот беришимиз учун телефон рақамингиз ёки Telegram @username қолдиринг.',
+    ru: 'Оставьте номер телефона или Telegram @username, чтобы мы могли предоставить подробную информацию.',
+    en: 'Leave your phone number or Telegram @username so we can provide more details.',
   },
   handoverMessage: {
     'uz-Latn': 'Rahmat! So‘rovingiz qabul qilindi.',

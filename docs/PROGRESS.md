@@ -33,6 +33,14 @@
 
 History, audit and per-phase verification records: [progress-archive.md](progress-archive.md).
 
+## 2026-12-12 (fix/travel-kb-routing)
+
+- **Root cause (owner staging screenshots).** `generalQuestion` only routed `details` questions to `knowledge_search` while a catalog search slot was missing. After destination was known, the same package/inclusion question skipped the knowledge base, searched the catalog and could end in the contact request.
+- **Fix.** Added the opt-in `knowledge.searchDetailsBeforeCatalog`; travel@2 enables it so `details` questions search knowledge even after destination and trip details are known. Other packs retain their current route. After date and party size are supplied, travel@2 asks for a phone or Telegram username to provide detailed information; it no longer promises an “exact offer”.
+- **Health counter meaning.** `searches24h` counts `knowledge_search` tool calls; `unavailable24h` counts failed/unavailable calls among them. Both are 0 when no knowledge search was invoked, so the 0 did not mean retrieval succeeded. The screenshot's catalog badge is consistent with this routing bug.
+- **CI follow-up.** Push run 48955961969 failed 4 existing `knowledge-agent.spec.ts` cases because the first patch generalized the route to all catalog packs. Narrowed the new route to an explicit Domain Pack opt-in; those cases and travel@2 regressions now pass locally. The prior full run 48954303331 failed the MFA E2E shard because the disable code was generated one TOTP step ahead of the still-active login step. The test now waits until the login step has passed before generating the disable code.
+- **Checks.** API typecheck, changed-file lint/format, and knowledge/agent-turn/travel unit suites pass (88 tests). MFA E2E and full CI are not yet rerun. The Telegram integration suite ran but all cases failed during fixture creation at `prisma.tenant.create`; the local database failure remains unresolved. Staging provider trust for real customer messages is still controlled by `LLM_TRUSTED_PROVIDERS` / explicit consent and has not been checked or changed.
+
 ## 2026-12-12 (fix/travel-v2-catalog-flow)
 
 - travel@2 now routes non-price requests through the catalog before requesting contact, so tours, dates and seats can be shown while prices remain hidden.

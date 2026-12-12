@@ -81,3 +81,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 ## 2026-12-09 (PR #56)
 
 - **A spec called a controller directly, outside any tenant context.** `operator-telegram-link.integration.spec.ts` passed locally but failed `test:rls:strict` in CI (TenantContextError). Production sets the tenant at the HTTP edge and the webhook uses `runWithTenant`; only the spec lacked it. **Rule:** a new integration spec that calls a controller or service directly wraps the call in `runWithTenant` (or `tenantScoped`); `test:rls:strict` runs every integration spec in CI and cannot run locally without a role-creating DB user.
+
+## 2026-12-12
+
+- **Knowledge routing was tested only before catalog slots were filled.** A general travel question reached `knowledge_search` before the destination was known, but after the destination was filled it fell through to catalog search and contact capture; staging showed “Katalogdan qidirdi” while knowledge-search counters stayed at zero. **Rule:** cover knowledge routing with both missing and already-filled search/handover slots, and assert the retrieval tool was actually called.
+- **A follow-up routing fix changed every catalog pack.** Making all `details` questions search the knowledge base fixed travel but broke four existing education-pack tool-flow tests. **Rule:** when routing is intended for one pack, make it an explicit pack opt-in and retain unit coverage for the unchanged packs.

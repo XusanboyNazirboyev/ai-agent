@@ -27,6 +27,7 @@ describe('travel@2 (no prices, owner 2026-12-01)', () => {
     const codes = TRAVEL_PACK_V2.leadScoring!.rules.map((r) => r.code);
     expect(codes).not.toContain('QUOTE_SHOWN');
     expect(TRAVEL_PACK_V2.actions).toEqual([]);
+    expect(TRAVEL_PACK_V2.knowledge.searchDetailsBeforeCatalog).toBe(true);
     expect(TRAVEL_PACK_V2.contactQuestion?.['uz-Latn']).toContain('@username');
   });
 
