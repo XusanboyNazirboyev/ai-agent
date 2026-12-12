@@ -44,7 +44,7 @@ History, audit and per-phase verification records: [progress-archive.md](progres
 
 ## 2026-12-12 (CI strategy and Telegram integration isolation)
 
-- **Changes prepared.** Every push/PR runs lint, onboarding, typecheck, unit, the Telegram agent integration spec and formatting; complete integration, RLS, eval, coverage, build, E2E, security and image checks run for `feat/production-pilot`, `main`, nightly and manual runs. Staging deploy remains gated on protected-branch full checks. Telegram fixtures also use per-fixture chat IDs, and contact-request assertions count the source-of-truth pack text inside combined replies.
+- **Changes prepared.** Every push/PR runs lint, onboarding, typecheck, unit, the Telegram agent integration spec and formatting; complete integration, RLS, eval, coverage, build, E2E, security and image checks run for `feat/production-pilot`, `main`, nightly and manual runs. Required E2E/security/image status names remain green on quick PRs while their expensive jobs run only in full CI. Staging deploy remains gated on protected-branch full checks. Telegram fixtures also use per-fixture chat IDs, and contact-request assertions count the source-of-truth pack text inside combined replies.
 - **Checks.** Local lint, typecheck and format:check pass. Integration could not run locally because Docker is unavailable and the sandbox blocks the `tsx` IPC socket for DB preparation. Merge push full CI for `a8f530f` passed quality and all E2E shards after retrying an MFA TOTP timing failure; staging deploy and site checks passed. CI-tier/test-isolation edits are on follow-up branch `fix/ci-test-tiers`; PR CI is pending.
 
 ## 2026-12-09 (feat/travel-real-dialogue): travel consultant answers, collect-request mode (ADR 108, 109) — live sim result
