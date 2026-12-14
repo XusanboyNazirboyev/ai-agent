@@ -585,3 +585,51 @@ describe('travel@2: a stored answer fits what the customer said', () => {
     expect(result.reply).not.toContain('Dekabr');
   });
 });
+
+// Owner's test chat 2026-12-14: Russian and English customers got the stored
+// Uzbek text word for word.
+describe('travel@2: a stored answer for a customer who writes another language', () => {
+  const STORED = 'Ha, transfer narxga kiradi, 24 soat ichida kutib olamiz.';
+  const stored = (): KnowledgeSearch =>
+    port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-transfer',
+          text: STORED,
+          title: 'Transfer',
+          source: 'Transfer',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.95,
+        },
+      ],
+    });
+  const inRussian = (translation: string): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'ru', 'Cyrl', TRAVEL_PACK_V2),
+        { kind: 'tools', text: translation },
+      ]),
+      text: 'Здравствуйте, а трансфер из аэропорта у вас есть?',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge: stored(),
+    });
+
+  it('is translated', async () => {
+    const { result } = await inRussian(
+      'Да, трансфер входит в стоимость, встретим в течение 24 часов.',
+    );
+    expect(result.reply).toContain('трансфер входит');
+    expect(result.reply).not.toContain('narxga');
+  });
+
+  it('is sent as stored when the translation changed a number', async () => {
+    const { result } = await inRussian(
+      'Да, трансфер входит, встретим в течение 12 часов.',
+    );
+    expect(result.reply).toContain(STORED);
+  });
+});

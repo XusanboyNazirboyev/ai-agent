@@ -190,7 +190,7 @@ export const UZ_LATN: LocalePack = {
       NEGOTIATION:
         'Narx shartlari va to‘lov masalalarini jamoamiz hal qiladi. So‘rovingiz ular uchun saqlandi.',
       AUTH_REQUIRED:
-        'Xavfsizlik uchun shaxsiy hisob ma’lumotlarini bu yerda muhokama qila olmayman. Savolingiz jamoamiz uchun saqlandi.',
+        'Xavfsizlik uchun to‘lov va shaxsiy ma’lumotlarni bu yerda tekshira olmayman. Savolingiz jamoamiz uchun saqlandi.',
       NO_DATA:
         'Hozircha bu ma’lumot menda yo‘q. Savolingiz jamoamiz uchun saqlandi.',
       GUARDRAIL:
@@ -553,7 +553,7 @@ export const UZ_CYRL: LocalePack = {
       NEGOTIATION:
         'Нарх шартлари ва тўлов масалаларини жамоамиз ҳал қилади. Сўровингиз улар учун сақланди.',
       AUTH_REQUIRED:
-        'Хавфсизлик учун шахсий ҳисоб маълумотларини бу ерда муҳокама қила олмайман. Саволингиз жамоамиз учун сақланди.',
+        'Хавфсизлик учун тўлов ва шахсий маълумотларни бу ерда текшира олмайман. Саволингиз жамоамиз учун сақланди.',
       NO_DATA:
         'Ҳозирча бу маълумот менда йўқ. Саволингиз жамоамиз учун сақланди.',
       GUARDRAIL:
@@ -873,7 +873,7 @@ export const RU: LocalePack = {
       NEGOTIATION:
         'Условия и оплату обсуждает наша команда. Ваш запрос сохранён для неё.',
       AUTH_REQUIRED:
-        'В целях безопасности здесь нельзя обсуждать данные личного кабинета. Ваш вопрос сохранён для нашей команды.',
+        'В целях безопасности я не могу проверить здесь оплату и личные данные. Ваш вопрос сохранён для нашей команды.',
       NO_DATA:
         'Сейчас у меня нет этой информации. Ваш вопрос сохранён для нашей команды.',
       GUARDRAIL:
@@ -1193,7 +1193,7 @@ export const EN: LocalePack = {
       NEGOTIATION:
         'Terms and payment questions are handled by our team. Your request has been recorded for them.',
       AUTH_REQUIRED:
-        "For your security, personal account details can't be discussed here. Your question has been recorded for our team.",
+        "For your security, I can't check payments or personal details here. Your question has been recorded for our team.",
       NO_DATA:
         "I don't have that information right now. Your question has been recorded for our team.",
       GUARDRAIL:

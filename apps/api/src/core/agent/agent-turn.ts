@@ -1,5 +1,9 @@
 import { knowledgeQuery, normalizeQuery } from './knowledge-query.js';
-import { CERTAIN_SCORE, selectStoredAnswer } from './answer-selector.js';
+import {
+  CERTAIN_SCORE,
+  selectStoredAnswer,
+  translateStoredAnswer,
+} from './answer-selector.js';
 import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
@@ -1223,6 +1227,25 @@ async function runAgentTurnLegacyAlphabet(
     return chosen.get(key);
   };
 
+  // The stored text is sent as it is only to a customer who writes its
+  // language and script; anyone else gets it translated (D17).
+  const inCustomerLanguage = async (passage: string): Promise<string> => {
+    const written = detectLanguage(passage);
+    const source =
+      written.language === 'unknown' || written.script === 'unknown'
+        ? undefined
+        : locales.find(written.language, written.script)?.id;
+    if (!source || source === localeId) return passage;
+    const translated = await stopwatch.time('respond', () =>
+      translateStoredAnswer(llm, {
+        passage,
+        language: locale().promptName,
+        maxOutputTokens: deps.maxOutputTokens.respond,
+      }),
+    );
+    return translated ?? passage;
+  };
+
   // ADR 105/108: the bot never offers, negotiates or promises a discount
   // itself (owner 2026-12-08). DISALLOW says so without claiming the business
   // has none. A question about payment terms (negotiation) or, when the
@@ -1727,7 +1750,7 @@ async function runAgentTurnLegacyAlphabet(
             modelLocale,
             languagePolicy,
           ),
-        ) ?? finish(passage, 'ANSWERED')
+        ) ?? finish(await inCustomerLanguage(passage), 'ANSWERED')
       );
     }
   }
@@ -2286,7 +2309,7 @@ async function runAgentTurnLegacyAlphabet(
         knowledgeOutcome &&
         (await storedAnswer(knowledgeOutcome, searchedAlone));
       if (!passage) return handover('NO_DATA');
-      return finish(passage, 'ANSWERED', {
+      return finish(await inCustomerLanguage(passage), 'ANSWERED', {
         ...(pendingStep ? { askedSlot: pendingStep.askedSlot } : {}),
       });
     }

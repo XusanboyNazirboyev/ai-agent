@@ -108,6 +108,18 @@ async function main(): Promise<void> {
     },
   };
 
+  // A customer who writes another language gets the stored answer translated:
+  // what was handed to the translation is the answer that was chosen.
+  let translated = '';
+  const generate = provider.generateWithTools.bind(provider);
+  provider.generateWithTools = (request): ReturnType<typeof generate> => {
+    if (request.system.startsWith('Translate the business'))
+      translated = request.messages
+        .map((m) => ('text' in m ? m.text : ''))
+        .join('');
+    return generate(request);
+  };
+
   let failed = 0;
   let total = 0;
   const conversation = async (turns: Turn[]): Promise<void> => {
@@ -116,6 +128,7 @@ async function main(): Promise<void> {
     let phoneRequested = false;
     for (const turn of turns) {
       last = '-';
+      translated = '';
       const { result } = await runTurn({
         provider,
         text: turn.text,
@@ -130,7 +143,9 @@ async function main(): Promise<void> {
           contact: { hasPhone: false, givenNow: false, phoneRequested },
         },
       });
-      const sent = data.entries.filter((e) => result.reply.includes(e.a));
+      const sent = data.entries.filter(
+        (e) => result.reply.includes(e.a) || translated === e.a,
+      );
       const offer = data.entries.find((e) => e.id === 'offer')!.a;
       const ok =
         turn.expect === 'none'

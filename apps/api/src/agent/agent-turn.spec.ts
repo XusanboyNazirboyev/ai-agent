@@ -540,7 +540,7 @@ describe('agent turn: safety', () => {
   it.each([
     ['human_request', 'CUSTOMER_REQUEST', 'Xodim bilan'],
     ['negotiation', 'NEGOTIATION', 'jamoamiz hal qiladi'],
-    ['account_question', 'AUTH_REQUIRED', 'shaxsiy hisob'],
+    ['account_question', 'AUTH_REQUIRED', 'shaxsiy ma’lumot'],
     ['complaint', 'COMPLAINT', 'Noqulaylik uchun'],
   ])('routes %s to a %s handover', async (intent, reason, text) => {
     const { result } = await runTurn({

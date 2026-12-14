@@ -23,3 +23,11 @@ live check (`scripts/travel-faq-eval.ts`, data in
 `eval/knowledge/travel-agency-faq.json`) 42 of 42 messages passed twice; 25
 passed before. The data is fictional, so the real tenant's answers are not
 measured.
+
+## Amendment 2026-12-14: the customer's language
+Sending the stored text "as is" gave Russian, English and Cyrillic-Uzbek
+customers an Uzbek-Latin reply (owner's test chat). When the passage's detected
+language or script differs from the reply locale, the fast model translates it
+(one extra call); a translation that changes a number, fails or is cut off is
+dropped and the stored text is sent. Cost: facts in the translation are model
+wording, checked only by the numbers.
