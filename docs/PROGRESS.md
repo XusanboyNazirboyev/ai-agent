@@ -1,7 +1,7 @@
 ## 2026-12-14 (feat/travel-contact-kb-fixes): findings from testing staging
 
 - **Owner.** Test the whole test account, the test chat above all, and fix what is found; show "typing" on Instagram.
-- **Bot.** Stored answers are translated for other languages (ADR 114 amendment); the privacy reply says it cannot check payments; a detail ask never promises to confirm a booking and asks nothing on a goodbye.
+- **Bot.** Stored answers are translated for other languages (ADR 114 amendment); the privacy reply says it cannot check payments; a detail ask never promises to confirm a booking; a goodbye is answered with a goodbye and a request to confirm a booking or payment goes to a person (intent descriptions).
 - **Web.** Scroll containers are positioned, so hidden text no longer stretches the page (inbox); the lead page scrolls inside itself; the person header wraps on a phone; English count plurals; no refetch of an erased person.
 - **Instagram.** `sender_action: typing_on` while a reply is prepared (Meta "Sender actions", read 2026-12-14). Not yet seen on a real Instagram chat; how long Meta keeps the indicator is undocumented.
 - **Open (owner).** Visa questions hand over until an answer is marked as official information. The 63 answers are mock data, sent to real channels as facts. A catalog-less January question gets the offer wording only if the knowledge holds such an answer.

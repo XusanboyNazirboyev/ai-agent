@@ -39,7 +39,7 @@ function historyBlock(history: readonly HistoryEntry[]): string {
 }
 
 export const INTENT_HELP: Readonly<Record<Intent, string>> = {
-  greeting: 'only greets, nothing else',
+  greeting: 'only says hello, nothing else (a goodbye is small_talk)',
   search: 'wants to find or choose an item',
   details:
     "asks about details of an item, or about the business's own terms, process, phone, address or hours; also what is needed or which documents are needed to book, and whether and on what terms a booking can be changed or cancelled",
@@ -57,7 +57,7 @@ export const INTENT_HELP: Readonly<Record<Intent, string>> = {
   discount:
     'asks for a discount, a lower or special price, or to pay less (for several items, a group, students and the like)',
   account_question:
-    'asks about their own existing account, payments or personal records',
+    'asks about their own existing account, payments or personal records, or to check or confirm a payment or booking they already made',
   ai_question: 'asks whether they are talking to a bot, an AI or a person',
   regulated_info:
     "asks only what a law or a state authority requires (visas, permits, entry or official-document rules), even when the message also names a place or an item. The business's own payment methods, currencies, booking, change or refund terms, and what its insurance, guarantee or inclusions cover and how to claim, are details, even when they sound like rules",
@@ -70,7 +70,7 @@ export const INTENT_HELP: Readonly<Record<Intent, string>> = {
   attachment_question:
     'explicitly asks what is shown, said or happening in the attached video itself. The question must appear in the latest customer message. Praise, simple mentions of a video, and questions about price, availability, products, how to order, or other business facts are never this intent.',
   small_talk:
-    'small talk or a casual question to the assistant (how are you, what is up) with no request',
+    'small talk, a goodbye or a casual question to the assistant (how are you, what is up) with no request',
   frustration:
     'is annoyed that the assistant did not understand or did not answer, without a complaint about the business',
   out_of_scope:
@@ -282,7 +282,7 @@ export function conversationalSystemPrompt(
 ): string {
   const situation = {
     small_talk:
-      'The customer is chatting (a greeting, how you are, what you are doing, your name, thanks). Answer what they actually said.',
+      'The customer is chatting (a greeting, how you are, what you are doing, your name, thanks, a goodbye). Answer what they actually said; to a goodbye only say goodbye and ask nothing.',
     capabilities:
       'The customer asks what you can do. Say it using only what is listed below; never add other abilities.',
     frustration:
