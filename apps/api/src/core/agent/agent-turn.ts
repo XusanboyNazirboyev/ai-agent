@@ -1,4 +1,4 @@
-import { knowledgeQuery } from './knowledge-query.js';
+import { knowledgeQuery, normalizeQuery } from './knowledge-query.js';
 import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
@@ -335,6 +335,15 @@ const QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'availability',
   'catalog_overview',
   'capabilities',
+]);
+
+/** Messages that ask nothing the knowledge could answer. */
+const NO_QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
+  'greeting',
+  'small_talk',
+  'frustration',
+  'language_question',
+  'attachment_question',
 ]);
 
 /** Stored as the turn's asked slot so a second frustration in a row is seen. */
@@ -1562,6 +1571,55 @@ async function runAgentTurnLegacyAlphabet(
     tools !== undefined &&
     !tools.available().includes('search_catalog') &&
     tools.available().includes('knowledge_search');
+  // Owner 2026-12-14: a VERBATIM pack answers from the business's own Q&A
+  // first, whatever the intent label; only a relevant passage ends the turn.
+  if (
+    pack.knowledge.answerMode === 'VERBATIM' &&
+    pack.knowledge.searchDetailsBeforeCatalog === true &&
+    tools?.available().includes('knowledge_search') === true &&
+    !fromComment &&
+    intent !== 'regulated_info' &&
+    !schedulingTurn &&
+    !policyOutcome &&
+    input.contact?.givenNow !== true &&
+    !(intent !== undefined && NO_QUESTION_INTENTS.has(intent)) &&
+    // A message that only states a detail ("I want to go to X") is a step.
+    (!gaveSlot || intent === 'details' || /[?؟？]/u.test(input.customerText))
+  ) {
+    // The message alone: the context a short follow-up gets below would
+    // blur a short question against a stored one.
+    let found: ToolOutcome;
+    try {
+      found = await stopwatch.time('search', () =>
+        tools.searchKnowledge(normalizeQuery(input.customerText)),
+      );
+    } catch (error: unknown) {
+      if (error instanceof BudgetExhaustedError)
+        return handover(budgetHandoverReason(error.reason), {
+          budgetStop: error.reason,
+        });
+      throw error;
+    }
+    const passage =
+      found.ok && found.outcome === 'FOUND'
+        ? found.knowledgePassages?.[0]?.trim()
+        : undefined;
+    if (passage) {
+      route = 'answer_first';
+      return (
+        languageStop(
+          decideBeforeFacts(
+            languageAssessment,
+            spoken,
+            localeId,
+            locales,
+            modelLocale,
+            languagePolicy,
+          ),
+        ) ?? finish(passage, 'ANSWERED')
+      );
+    }
+  }
   // ADR 041: "what can you do", small talk and mild frustration are answered
   // by code (no facts), followed by the next missing question. The customer
   // is talking, so these turns are progress and never count toward STUCK.

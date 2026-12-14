@@ -1,3 +1,10 @@
+## 2026-12-14 (fix/travel-kb-answers): travel@2 reads the uploaded Q&A
+
+- **Cause (from code, not from staging data).** travel@2 searched the knowledge only for messages the extractor labelled `details` (or once all trip details were known), so most questions skipped it. A Q&A list uploaded as a document was packed into 900-character chunks of several answers each, and one price or discount word dropped the whole chunk.
+- **Fix.** A VERBATIM pack with `searchDetailsBeforeCatalog` searches the message itself first, for any intent except greeting, small talk, frustration, language and attachment questions, and not for a bare detail statement; a relevant passage is the reply. A Q&A list (3+ pairs) is stored one answer per chunk, embedded with its question. travel@2 `minScore` 0.5 -> 0.67: with `gemini-embedding-2` on fictional Uzbek Q&A, matches scored 0.68-0.82 and unrelated messages up to 0.71.
+- **Owner step after release.** Documents already uploaded keep their old chunks until saved again. FAQ entries need nothing.
+- **Open.** Answers are sent in the language they were written in (a ru or Cyrillic customer gets the uz-Latn text, and cross-language scores may fall under 0.67). Threshold not measured on the owner's real data; query/document prefixes separated better (0.75+ vs under 0.70) but need every document re-embedded.
+
 ## 2026-12-12 (feat/travel-contact-kb-fixes)
 
 - travel@2 runs its opted-in FAQ lookup once all handover slots are present, including slots carried from earlier turns; configured `VERBATIM` answers return the highest-ranked stored passage without a response-generation call. A knowledge miss uses the already selected missing-detail/contact step.

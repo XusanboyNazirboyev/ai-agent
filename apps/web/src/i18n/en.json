@@ -2321,6 +2321,7 @@
   "knowledge.gaps.last": "Last asked {date}",
   "knowledge.gaps.answer": "Add answer",
   "knowledge.gaps.dismiss": "Dismiss",
+  "whatsNew.faqFirst": "The travel assistant now answers from your knowledge base questions and answers first. If you uploaded a document with questions and answers, open it and save it once again.",
   "whatsNew.documentEdit": "Documents can now be edited: change the text, language or topic",
   "whatsNew.label": "What’s new",
   "whatsNew.documentImport": "PDF and Word files can now be added to the knowledge base and to prices",

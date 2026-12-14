@@ -382,3 +382,71 @@ describe('travel@2: knowledge questions after trip details are known', () => {
     expect(result.reply).toBe(TRAVEL_PACK_V2.contactQuestion?.['uz-Latn']);
   });
 });
+
+// Owner 2026-12-14: 63 uploaded Q&A were not used — travel@2 searched only
+// "details" messages, so any other intent label skipped the knowledge.
+describe('travel@2: the business Q&A answers first', () => {
+  const v2 = (
+    text: string,
+    intent: string,
+    knowledge: KnowledgeSearch,
+    slots: Record<string, string> = {},
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(slots, intent, 'uz', 'Latn', TRAVEL_PACK_V2),
+      ]),
+      text,
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge,
+      input: { conversationLocale: 'uz-Latn' },
+    });
+
+  it.each([
+    'other',
+    'search',
+    'availability',
+    'booking_interest',
+    'price',
+    'capabilities',
+    'catalog_overview',
+  ])('answers a question labelled %s with the stored text', async (intent) => {
+    const { result } = await v2(
+      'Transfer qaytishda ham bormi?',
+      intent,
+      transfer(),
+    );
+    expect(result.reply).toBe(TRANSFER);
+  });
+
+  it('a message that only states a detail is not searched', async () => {
+    const knowledge = transfer();
+    const { result } = await v2('Dubayga bormoqchiman', 'search', knowledge, {
+      destination: 'Dubai',
+    });
+    expect(knowledge.queries).toEqual([]);
+    expect(result.reply).not.toContain(TRANSFER);
+  });
+
+  it('a weak match is not sent as an answer', async () => {
+    const weak = port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-weak',
+          text: TRANSFER,
+          title: 'Transfer',
+          source: 'Transfer',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.66,
+        },
+      ],
+    });
+    const { result } = await v2('Python kursi bormi?', 'other', weak);
+    expect(result.reply).not.toContain(TRANSFER);
+    expect(weak.queries).toHaveLength(1);
+  });
+});

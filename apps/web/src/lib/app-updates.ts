@@ -17,6 +17,7 @@ export interface AppUpdate {
 }
 
 export const APP_UPDATES: readonly AppUpdate[] = [
+  { id: 'faqFirst', date: '2026-12-14', href: '/agent/knowledge' },
   { id: 'knowledgeProposals', date: '2026-12-09', href: '/agent/knowledge' },
   { id: 'telegramLink', date: '2026-12-09', href: '/settings/team' },
   { id: 'travelConsultant', date: '2026-12-09', href: '/agent' },

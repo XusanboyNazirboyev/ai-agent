@@ -14,6 +14,50 @@ export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = {
   overlapChars: 120,
 };
 
+const Q_PREFIX =
+  /^(?:\d{1,3}\s*[.)]\s*)?(?:savol|савол|вопрос|question|q)\s*\d*\s*[:.)]\s*/iu;
+const A_PREFIX = /^(?:javob|жавоб|ответ|answer|a)\s*\d*\s*[:.)]\s*/iu;
+const NUMBER_PREFIX = /^\d{1,3}\s*[.)]\s*/u;
+const MIN_PAIRS = 3;
+
+/**
+ * A question-and-answer list (three pairs or more), so each answer is stored
+ * and found on its own instead of being packed with its neighbours. A
+ * question is a line with a "question" prefix or one ending in "?".
+ */
+export function qaPairs(text: string):
+  | {
+      readonly preamble: string;
+      readonly pairs: readonly { question: string; answer: string }[];
+    }
+  | undefined {
+  const preamble: string[] = [];
+  const pairs: { question: string; answer: string[] }[] = [];
+  for (const raw of text.split(/\r\n?|\n/u)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const current = pairs.at(-1);
+    const isQuestion =
+      !A_PREFIX.test(line) && (Q_PREFIX.test(line) || /[?؟？]$/u.test(line));
+    // A question wrapped over two lines has no answer between them yet.
+    const wrapped =
+      current !== undefined &&
+      current.answer.length === 0 &&
+      !/[?؟？]$/u.test(current.question);
+    const bare = line.replace(Q_PREFIX, '').replace(NUMBER_PREFIX, '');
+    if (wrapped && !A_PREFIX.test(line)) current.question += ` ${bare}`;
+    else if (isQuestion) pairs.push({ question: bare, answer: [] });
+    else if (current) current.answer.push(line.replace(A_PREFIX, ''));
+    else preamble.push(line);
+  }
+  const answered = pairs
+    .map((p) => ({ question: p.question, answer: p.answer.join('\n').trim() }))
+    .filter((p) => p.answer.length > 0);
+  return answered.length >= MIN_PAIRS
+    ? { preamble: preamble.join('\n'), pairs: answered }
+    : undefined;
+}
+
 export function chunkText(
   text: string,
   options: ChunkOptions = DEFAULT_CHUNK_OPTIONS,

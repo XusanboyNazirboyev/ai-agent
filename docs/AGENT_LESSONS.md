@@ -1,8 +1,12 @@
 # Agent lessons (mistakes made, and the rule that prevents each)
 
+## 2026-12-14
+
+- **Fixed "knowledge not used" for one intent and one upload path, never with the owner's kind of data.** Earlier fixes searched the knowledge only for `details` intent, and tests used a fake search with score 0.9; a Q&A document was still chunked into blobs and unrelated messages scored above the 0.5 threshold on the real model. **Rule:** a retrieval fix is checked with every intent label, with a multi-pair Q&A document, and against scores measured on the real embedding model.
+
 ## 2026-12-12
 
-- **Changed a pack question without updating its locale eval fixtures.** travel@2 stopped asking party size again when it was already saved, but the four scripted locale cases still required the old combined date-and-party-size question; CI then reported four eval failures and stale aggregate counts. **Rule:** when pack question text or behavior changes, search all locales' eval cases and rerun the full scripted evaluation before pushing.
+- **Changed a pack question without updating its eval and integration expectations.** travel@2 stopped asking party size again when it was already saved, but the four scripted locale cases and the Telegram integration case still required the old combined date-and-party-size question; CI reported four eval failures and two integration failures. **Rule:** when pack question text or behavior changes, search every locale's eval cases and channel integration assertions, then rerun both suites before pushing.
 
 Read this before changing code. Each entry: what went wrong, how it was caught, the rule. Add an entry whenever a mistake reaches review, CI or staging.
 

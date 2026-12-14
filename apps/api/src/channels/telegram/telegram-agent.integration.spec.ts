@@ -1554,7 +1554,7 @@ describe('travel@2 lead capture (ADR 102)', () => {
       const { f, texts } = await run(last);
       expect(texts[0]).toContain(q('destination'));
       expect(texts[1]).toContain(q('travelDate'));
-      expect(texts[1]).toContain('necha kishi');
+      expect(texts[1]).not.toMatch(/necha kishi|qancha odam/iu);
       expect(texts[2]).toContain(UZ_LATN.templates.priceOnRequest);
       expect(texts[2]).toContain(contactQ);
       expect(texts[3]).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);

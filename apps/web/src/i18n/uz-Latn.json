@@ -2321,6 +2321,7 @@
   "knowledge.gaps.last": "Oxirgi marta {date}",
   "knowledge.gaps.answer": "Javob qo‘shish",
   "knowledge.gaps.dismiss": "Yashirish",
+  "whatsNew.faqFirst": "Sayohat yordamchisi endi avval bilimlar bazangizdagi savol-javoblardan javob beradi. Savol-javobli hujjat yuklagan bo‘lsangiz, uni ochib bir marta qayta saqlang.",
   "whatsNew.documentEdit": "Hujjatni tahrirlash mumkin: matn, til va mavzu o‘zgartiriladi",
   "whatsNew.label": "Yangilik",
   "whatsNew.documentImport": "Endi PDF va Word fayllarni Bilimlar bazasiga va narxlarga qo‘shish mumkin",

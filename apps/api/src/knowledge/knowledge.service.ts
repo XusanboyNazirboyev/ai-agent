@@ -2,10 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
-import {
-  chunkText,
-  DEFAULT_CHUNK_OPTIONS,
-} from '../core/knowledge/chunking.js';
+import { chunkText, qaPairs } from '../core/knowledge/chunking.js';
 import { assertUniformVectors } from '../core/knowledge/embedding.js';
 import type { KnowledgePassage } from '../core/knowledge/passage.js';
 
@@ -69,7 +66,20 @@ export class KnowledgeService {
     if (text.length === 0) return { status: 'REJECTED', reason: 'EMPTY' };
     if (text.length > MAX_DOCUMENT_CHARS)
       return { status: 'REJECTED', reason: 'TOO_LARGE' };
-    const chunks = chunkText(text, DEFAULT_CHUNK_OPTIONS);
+    // A Q&A list stores one answer per chunk; the vector covers its question.
+    const list = qaPairs(text);
+    const parts = list
+      ? [
+          ...chunkText(list.preamble).map((chunk) => ({ chunk, key: chunk })),
+          ...list.pairs.flatMap((pair) =>
+            chunkText(pair.answer).map((chunk) => ({
+              chunk,
+              key: `${pair.question}\n${chunk}`,
+            })),
+          ),
+        ]
+      : chunkText(text).map((chunk) => ({ chunk, key: chunk }));
+    const chunks = parts.map((part) => part.chunk);
     if (chunks.length === 0) return { status: 'REJECTED', reason: 'EMPTY' };
     if (chunks.length > MAX_CHUNKS_PER_DOCUMENT)
       return { status: 'REJECTED', reason: 'TOO_MANY_CHUNKS' };
@@ -109,7 +119,7 @@ export class KnowledgeService {
       if (count === chunks.length && matching === count)
         return { status: 'UNCHANGED', documentId: existing.id, chunks: count };
     }
-    const { vectors, model } = await embed(chunks); // before any transaction
+    const { vectors, model } = await embed(parts.map((part) => part.key)); // before any transaction
     const dims = assertUniformVectors(vectors, chunks.length);
     return this.prisma.$transaction(async (tx) => {
       const document = await tx.knowledgeDocument.upsert({
