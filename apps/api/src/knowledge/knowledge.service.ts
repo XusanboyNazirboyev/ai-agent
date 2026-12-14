@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { chunkText, qaPairs } from '../core/knowledge/chunking.js';
+import { FAQ_SOURCE_PREFIX } from '../core/knowledge/passage.js';
 import { assertUniformVectors } from '../core/knowledge/embedding.js';
 import type { KnowledgePassage } from '../core/knowledge/passage.js';
 
@@ -242,15 +243,17 @@ export class KnowledgeService {
       LIMIT ${limit}
     `);
     const min = options.minScore ?? -1;
-    // shortcut: questions are re-read from the kept text on each search; store
-    // them per chunk if documents grow large. Text kept nowhere has none.
     const questionOf = (row: {
+      source: string;
+      title: string;
       content: string | null;
       text: string;
     }): string | undefined =>
-      qaPairs(row.content ?? '')?.pairs.find((pair) =>
-        pair.answer.includes(row.text),
-      )?.question;
+      row.source.startsWith(FAQ_SOURCE_PREFIX)
+        ? row.title
+        : qaPairs(row.content ?? '')?.pairs.find((pair) =>
+            pair.answer.includes(row.text),
+          )?.question;
     return rows
       .filter((row) => row.score >= min)
       .map((row) => ({

@@ -447,6 +447,23 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     );
     expect(result.reply).toContain(answer);
   });
+  // Owner screenshot 2026-12-14: every question got "it is needed so we can...".
+  it('waiting for contact: a lost model reply never becomes the contact purpose line', async () => {
+    const { result } = await run(
+      'yana nima bor?',
+      [
+        extraction({}, 'details', 'uz', 'Latn', pack),
+        { kind: 'tools', text: '' },
+      ],
+      undefined,
+      {
+        slots: { currentSystem, teamSize: { value: '3', source: 'customer' } },
+        contact: { hasPhone: false, phoneRequested: true },
+      },
+    );
+    expect(result.reply).toContain(UZ_LATN.templates.knowledgeClarification);
+    expect(result.reply).not.toContain(UZ_LATN.templates.contactPurpose);
+  });
   // sim soft-11 (2026-12-07): price -> "raqam bermayman" got the contact ask,
   // then the system question came back two turns after it was asked.
   it('a phone decline gets "fine, ask here" and no contact ask (owner 2026-12-07)', async () => {

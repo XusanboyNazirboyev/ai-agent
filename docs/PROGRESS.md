@@ -1,3 +1,15 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): panel Q&A had no question after PR #74
+
+- **Mistake.** A panel Q&A entry keeps its question as the document title, not in kept text, so PR #74 changed nothing for them; the probe and the eval had injected or omitted the question.
+- **Change.** Retrieval takes the title as the question for `faq:` documents; integration test; the live eval passes the question. 53/53.
+
+## 2026-12-14 (feat/travel-contact-kb-fixes): off-script questions after the contact ask
+
+- **Owner.** A customer may ask anything; why was that not tested.
+- **Found (41 free-form messages, the tenant's 63 entries).** After the contact ask more than ten got one canned "contact purpose" line; a weather claim was invented; a manager's call was promised with no contact given.
+- **Change.** That stage has its own brief (name the topic, state no fact, confirm a changed detail); the canned line is no longer its fallback; no contact promise without a contact; no weather from the model. Seven such messages are now in the live FAQ eval.
+- **Limit.** Prompt rules, not a hard guard. "I did not understand" is not always restated more simply. The set was run in the test harness, not on staging or a real channel.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): the choice sees each answer's question
 
 - **Owner screenshot.** "Can you give me detailed information?" got the stored reply for "tell me on Instagram".

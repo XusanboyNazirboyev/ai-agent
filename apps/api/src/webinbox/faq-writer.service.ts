@@ -8,13 +8,14 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
+import { FAQ_SOURCE_PREFIX } from '../core/knowledge/passage.js';
 import { LlmError } from '../core/llm/llm-provider.js';
 import { EMBEDDING_PROVIDER } from '../knowledge/embedding.factory.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import type { InboxPrincipal } from './session.service.js';
 
-export const FAQ_SOURCE_PREFIX = 'faq:';
+export { FAQ_SOURCE_PREFIX };
 /** Question + answer must stay one chunk (maxChars 900) so an answer is read back exactly. */
 export const FAQ_QUESTION_MAX = 200;
 export const FAQ_ANSWER_MAX = 600;

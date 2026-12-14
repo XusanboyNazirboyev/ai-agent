@@ -112,3 +112,13 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** The model chose among answer texts alone, so a reply written for another question looked relevant.
 - **Rule.** Give a selecting model the context the text was written for; probe it with a multi-turn chat, not only single messages.
+
+## 2026-12-14: test the messages nobody wrote an answer for
+
+- **Mistake.** The eval used stored questions and near variants (42/42), so free-form follow-ups in the middle of a conversation were never read; they got one canned line.
+- **Rule.** Before release, send off-script messages from each conversation stage and read every reply, not only the pass count.
+
+## 2026-12-14: a probe must read data the way production stores it
+
+- **Mistake.** A retrieval fix was "verified" with a script that supplied the missing field itself; on staging it did nothing.
+- **Rule.** Test a data-path change through the real writer (or an integration test with the same row shape), and check it on staging before calling it fixed.

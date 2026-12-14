@@ -1522,6 +1522,7 @@ async function runAgentTurnLegacyAlphabet(
       | 'attachment_question'
       | 'ask_detail'
       | 'conversation'
+      | 'awaiting_contact'
       | 'knowledge_clarification'
       | 'price_policy';
     readonly convey: string;
@@ -1960,9 +1961,9 @@ async function runAgentTurnLegacyAlphabet(
       input.contact?.phoneRequested &&
       !gaveDetail
     ) {
-      // Answer what the customer wrote; the canned purpose line is only a
-      // fallback and is never sent twice in a row. A price question gets the
-      // price policy, never "it is needed so we can call you".
+      // Answer what the customer wrote; the canned line is only a fallback
+      // and is never sent twice in a row. A price question gets the price
+      // policy, never "it is needed so we can call you".
       const worded = await conversationalReply(
         priceAsked
           ? {
@@ -1970,17 +1971,12 @@ async function runAgentTurnLegacyAlphabet(
               convey: `${opener} Once the customer leaves a contact, we can send the exact offer; meanwhile they may keep asking questions here.`,
               ask: '',
             }
-          : {
-              kind: 'conversation',
-              convey:
-                'A contact lets us send the exact offer. The customer may keep asking questions here meanwhile.',
-              ask: '',
-            },
+          : { kind: 'awaiting_contact', convey: '', ask: '' },
       );
       const answer =
         worded ??
         unrepeated(
-          priceAsked ? opener : say(locale().templates.contactPurpose),
+          priceAsked ? opener : say(locale().templates.knowledgeClarification),
         );
       // ADR 108: a required contact is asked again (at most three asks in all),
       // after the answer, instead of waiting forever.

@@ -67,6 +67,7 @@
       { "text": "viza kerakmi?", "expect": "visa" },
       { "text": "martda, 3 kishi", "expect": "offer", "month": "Mart" },
       { "text": "bolib tolasa boladimi?", "expect": "installment" }
-    ] }
+    ] },
+    {"name": "off-script messages after the contact ask", "turns": [{"text": "Assalomu alaykum, tur paket kerak edi", "expect": "none"}, {"text": "Dubayga", "expect": "none"}, {"text": "2 kishi", "expect": "none"}, {"text": "10-yanvar", "expect": "none"}, {"text": "yana nima bor?", "expect": "own"}, {"text": "qaysi mehmonxonalar bor", "expect": "own"}, {"text": "rasmlarini tashlab bering", "expect": "own"}, {"text": "yo'q 3 kishi bo'lamiz", "expect": "own"}, {"text": "gapimga javob bering", "expect": "own"}, {"text": "Dubayda hozir ob-havo qanaqa", "expect": "own"}, {"text": "batafsl aytvoring", "expect": "own"}]}
   ]
 }

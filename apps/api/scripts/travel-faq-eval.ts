@@ -10,6 +10,7 @@ import { presetFor } from '../src/llm/provider-presets.js';
 import { OpenAiCompatibleLlmProvider } from '../src/llm/openai-compatible/openai-compatible-provider.js';
 import { createEmbeddingProvider } from '../src/knowledge/embedding.factory.js';
 import { TRAVEL_PACK_V2 } from '../src/packs/travel/travel.pack.js';
+import { UZ_LATN } from '../src/locales/locale-packs.js';
 
 /**
  * Real customer messages against travel@2 with a real model and real
@@ -88,6 +89,8 @@ async function main(): Promise<void> {
           documentId: `doc-${i}`,
           text: chunk.text,
           title: 'FAQ',
+          // As a panel Q&A entry: the choice sees the stored question.
+          question: data.entries.find((e) => e.a === chunk.text)!.q,
           source: 'FAQ',
           updatedAt: '2026-12-01T00:00:00.000Z',
           regulated:
@@ -147,14 +150,21 @@ async function main(): Promise<void> {
         (e) => result.reply.includes(e.a) || translated === e.a,
       );
       const offer = data.entries.find((e) => e.id === 'offer')!.a;
+      // 'own': off-script, so the bot words it itself, not with a canned line.
+      const canned = [
+        UZ_LATN.templates.contactPurpose,
+        UZ_LATN.templates.knowledgeClarification,
+      ].some((line) => result.reply.includes(line));
       const ok =
-        turn.expect === 'none'
-          ? sent.length === 0
-          : turn.expect === 'offer'
-            ? result.reply.includes(
-                offer.replace('Dekabr oxiriga', `${turn.month}ga`),
-              )
-            : sent.some((e) => e.id === turn.expect);
+        turn.expect === 'own'
+          ? sent.length === 0 && !canned
+          : turn.expect === 'none'
+            ? sent.length === 0
+            : turn.expect === 'offer'
+              ? result.reply.includes(
+                  offer.replace('Dekabr oxiriga', `${turn.month}ga`),
+                )
+              : sent.some((e) => e.id === turn.expect);
       total += 1;
       if (!ok) failed += 1;
       process.stdout.write(

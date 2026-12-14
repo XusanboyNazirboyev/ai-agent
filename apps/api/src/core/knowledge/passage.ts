@@ -1,3 +1,6 @@
+/** Source of a panel Q&A entry: its title is the question, its text the answer. */
+export const FAQ_SOURCE_PREFIX = 'faq:';
+
 /**
  * A retrieved passage of textual knowledge. Knowledge answers questions about
  * policies and information texts (D2); it is never a source of price, date,
