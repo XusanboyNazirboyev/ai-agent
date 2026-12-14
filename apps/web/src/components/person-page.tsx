@@ -315,12 +315,10 @@ function ContactCard(props: {
       }),
     onSuccess: (result) => {
       toast(
-        result.alreadyErased
-          ? t('toast.contactAlreadyErased')
-          : t('toast.contactErased', {
-              conversations: result.conversations,
-              messages: result.messagesRedacted,
-            }),
+        t('toast.contactErased', {
+          conversations: result.conversations,
+          messages: result.messagesDeleted,
+        }),
       );
       setPendingErase(false);
       void queryClient.invalidateQueries({

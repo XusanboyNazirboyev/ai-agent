@@ -11,7 +11,7 @@ export interface PersonErasureResult {
   personId: string;
   contacts: number;
   conversations: number;
-  messagesRedacted: number;
+  messagesDeleted: number;
 }
 
 /**
@@ -51,7 +51,7 @@ export class PersonErasureService {
       if (!person || person.contacts.length === 0)
         throw new PersonNotFoundError();
       let conversations = 0;
-      let messagesRedacted = 0;
+      let messagesDeleted = 0;
       for (const contact of person.contacts) {
         const result = await this.contactErasure.eraseInTransaction(
           tx,
@@ -60,7 +60,7 @@ export class PersonErasureService {
           actorOperatorId,
         );
         conversations += result.conversations;
-        messagesRedacted += result.messagesRedacted;
+        messagesDeleted += result.messagesDeleted;
       }
       // Normally already done by the last contact erase; keeps the person
       // consistent whatever the contact order or state was.
@@ -85,7 +85,7 @@ export class PersonErasureService {
           safeInputSummary: {
             contacts: person.contacts.length,
             conversations,
-            messagesRedacted,
+            messagesDeleted,
           },
         },
       });
@@ -93,7 +93,7 @@ export class PersonErasureService {
         personId,
         contacts: person.contacts.length,
         conversations,
-        messagesRedacted,
+        messagesDeleted,
       };
     });
   }

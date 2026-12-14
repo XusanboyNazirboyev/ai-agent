@@ -1,5 +1,7 @@
 # ADR 049 — Retention purge and owner-initiated contact erasure (P0.6)
 
+Superseded in part by ADR 115 (2026-12-14): erasure now deletes the rows.
+
 Status: accepted (owner approved P0.6 continuation, 2026-11-11). Roadmap item P0.6; finding SEC-08 in `docs/audit/2026-11-10/AGENTCORE_SECURITY_AND_PRODUCTION_REVIEW.md`.
 
 ## Context

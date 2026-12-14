@@ -1,5 +1,7 @@
 # ADR 062 — Archiving a lead, then deleting it for good
 
+Amended by ADR 115 (2026-12-14): erasing a contact deletes it, no shell stays.
+
 Status: accepted by the owner on 2026-11-13 ("archive it; a lead can be deleted from the archive, and that delete is permanent"). Builds on ADR 057/058 (pipelines, funnel), 061 (manual leads), 049/052 (erasure of personal data).
 
 ## Context

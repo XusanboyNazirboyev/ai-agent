@@ -1,117 +1,81 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { describe, expect, it } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../persistence/prisma.service.js';
 import { ContactErasureService } from './contact-erasure.service.js';
 
-function fakePrisma(state: {
-  contact: { id: string; deletedAt: Date | null } | null;
-}) {
-  const calls: Array<{ model: string; op: string; args: unknown }> = [];
-  const tx = {
-    // Raw SQL: the merged-person copy clearing (ADR 052 slice D).
-    $queryRaw: async () => {
-      calls.push({ model: 'raw', op: 'queryRaw', args: null });
-      return [];
-    },
-    contact: {
-      findFirst: async () => state.contact,
-      update: async (args: unknown) => {
-        calls.push({ model: 'contact', op: 'update', args });
-        return {};
-      },
-    },
-    conversation: {
-      findMany: async () => [{ id: 'c1' }],
-      updateMany: async (args: unknown) => {
-        calls.push({ model: 'conversation', op: 'updateMany', args });
-        return { count: 1 };
-      },
-    },
-    conversationSlots: { updateMany: async () => ({ count: 1 }) },
-    lead: { updateMany: async () => ({ count: 1 }) },
-    handover: { updateMany: async () => ({ count: 1 }) },
-    actionProposal: { updateMany: async () => ({ count: 1 }) },
-    callRecording: { deleteMany: async () => ({ count: 0 }) },
-    message: {
-      updateMany: async (args: unknown) => {
-        calls.push({ model: 'message', op: 'updateMany', args });
-        return { count: 3 };
-      },
-    },
-    internalNote: {
-      updateMany: async (args: unknown) => {
-        calls.push({ model: 'internalNote', op: 'updateMany', args });
-        return { count: 1 };
-      },
-    },
-    auditEvent: {
-      create: async (args: unknown) => {
-        calls.push({ model: 'auditEvent', op: 'create', args });
-        return {};
-      },
-    },
+/** Records every call; the real rows are covered by the integration spec. */
+function fakePrisma(contact: { id: string } | null): {
+  client: PrismaService;
+  calls: string[];
+} {
+  const calls: string[] = [];
+  const results: Record<string, unknown> = {
+    'contact.findFirst': contact,
+    'conversation.findMany': [{ id: 'c1' }],
+    'message.count': 3,
   };
+  const tx: unknown = new Proxy(
+    {
+      // Raw SQL: the merged-person copy clearing (ADR 052 slice D).
+      $queryRaw: (): Promise<unknown[]> => {
+        calls.push('raw');
+        return Promise.resolve([]);
+      },
+    } as Record<string, unknown>,
+    {
+      get: (target, model: string) =>
+        target[model] ??
+        new Proxy(
+          {},
+          {
+            get: (_, op: string) => (): Promise<unknown> => {
+              calls.push(`${model}.${op}`);
+              const key = `${model}.${op}`;
+              return Promise.resolve(key in results ? results[key] : {});
+            },
+          },
+        ),
+    },
+  );
   const client = {
-    $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    $transaction: (fn: (t: unknown) => unknown): unknown => fn(tx),
   } as unknown as PrismaService;
   return { client, calls };
 }
 
-describe('ContactErasureService (unit, P0.6)', () => {
-  it('redacts personal data, messages and writes audit event', async () => {
-    const { client, calls } = fakePrisma({
-      contact: { id: 'u1', deletedAt: null },
-    });
-    const service = new ContactErasureService(client);
-    const result = await service.erase('t1', 'u1', 'op1');
-    expect(result).toEqual({
+describe('ContactErasureService (unit, ADR 115)', () => {
+  it('deletes the contact and everything of theirs, then audits', async () => {
+    const { client, calls } = fakePrisma({ id: 'u1' });
+    await expect(
+      new ContactErasureService(client).erase('t1', 'u1', 'op1'),
+    ).resolves.toEqual({
       contactId: 'u1',
-      alreadyErased: false,
       conversations: 1,
-      messagesRedacted: 3,
+      messagesDeleted: 3,
     });
-    expect(
-      calls.some((c) => c.model === 'message' && c.op === 'updateMany'),
-    ).toBe(true);
-    expect(
-      calls.some((c) => c.model === 'auditEvent' && c.op === 'create'),
-    ).toBe(true);
-    const conv = calls.find((c) => c.model === 'conversation')!.args as {
-      data: { state: string; assignedOperatorId: null; providerChatId: string };
-    };
-    expect(conv.data).toMatchObject({
-      state: 'CLOSED',
-      assignedOperatorId: null,
-    });
-    expect(conv.data.providerChatId).toMatch(/^erased:/);
-    const audit = calls.find((c) => c.model === 'auditEvent')!.args as {
-      data: { action: string };
-    };
-    expect(audit.data.action).toBe('contact.erased');
-    // The merged-away person copies of this contact are cleared in the same
-    // transaction (ADR 052 slice D).
-    expect(calls.some((c) => c.model === 'raw')).toBe(true);
-  });
-
-  it('is idempotent for already erased contacts', async () => {
-    const { client } = fakePrisma({
-      contact: { id: 'u1', deletedAt: new Date() },
-    });
-    const service = new ContactErasureService(client);
-    await expect(service.erase('t1', 'u1', 'op1')).resolves.toEqual({
-      contactId: 'u1',
-      alreadyErased: true,
-      conversations: 0,
-      messagesRedacted: 0,
-    });
+    // Restrict keys: leads and quotes go before the conversation, it before
+    // the contact.
+    const order = [
+      'leadTag.deleteMany',
+      'lead.deleteMany',
+      'appointment.deleteMany',
+      'booking.deleteMany',
+      'quote.deleteMany',
+      'callRecording.deleteMany',
+      'conversation.deleteMany',
+      'contact.deleteMany',
+    ];
+    expect(calls.filter((call) => call.endsWith('.deleteMany'))).toEqual(order);
+    // Merged-away person copies are cleared in the same transaction.
+    expect(calls).toContain('raw');
+    expect(calls).toContain('auditEvent.create');
   });
 
   it('throws when contact is not found in tenant', async () => {
-    const { client } = fakePrisma({ contact: null });
-    const service = new ContactErasureService(client);
-    await expect(service.erase('t1', 'missing', 'op1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    const { client, calls } = fakePrisma(null);
+    await expect(
+      new ContactErasureService(client).erase('t1', 'missing', 'op1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(calls).toEqual(['contact.findFirst']);
   });
 });

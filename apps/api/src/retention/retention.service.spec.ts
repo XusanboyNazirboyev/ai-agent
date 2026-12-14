@@ -20,6 +20,7 @@ function fakePrisma() {
     tenant: {
       findMany: async () => tenants.splice(0, tenants.length),
     },
+    contact: { findMany: (): Promise<never[]> => Promise.resolve([]) },
     inboundEvent: {
       findMany: async () => inboundBatches.shift() ?? [],
       deleteMany: async (args: { where: { id: { in: string[] } } }) => {

@@ -28,34 +28,6 @@ export async function clearPersonTagsAndFields(
 }
 
 /**
- * Leads of an erased contact: custom field values may hold free text about
- * the customer, so they are cleared too and the tag links removed (ADR 053).
- */
-export async function clearLeadTagsAndFields(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  contactId: string,
-): Promise<void> {
-  await tx.$queryRaw`
-    WITH l AS (
-      SELECT id FROM leads
-      WHERE tenant_id = ${tenantId}::uuid AND contact_id = ${contactId}::uuid
-    ),
-    gone AS (
-      DELETE FROM lead_tags
-      WHERE tenant_id = ${tenantId}::uuid AND lead_id IN (SELECT id FROM l)
-      RETURNING lead_id
-    ),
-    cleared AS (
-      UPDATE leads SET custom_fields = '{}'::jsonb
-      WHERE tenant_id = ${tenantId}::uuid AND id IN (SELECT id FROM l)
-      RETURNING id
-    )
-    SELECT (SELECT count(*) FROM gone)::int AS gone,
-           (SELECT count(*) FROM cleared)::int AS cleared`;
-}
-
-/**
  * Erasure residue of person merges (ADR 052 slice D). A person row that was
  * merged into the erased person (directly or through a chain) is a copy of
  * personal data: its name and phone are cleared and it is marked deleted, and

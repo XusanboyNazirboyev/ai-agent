@@ -184,48 +184,65 @@ describe('ContactErasureService (P0.6)', () => {
 
     const service = scoped(new ContactErasureService(prisma));
     const result = await service.erase(tenant.id, contact.id, actor.id);
-    expect(result).toMatchObject({
+    expect(result).toEqual({
       contactId: contact.id,
-      alreadyErased: false,
       conversations: 1,
-      messagesRedacted: 1,
+      messagesDeleted: 1,
     });
 
-    const erased = await db.contact.findUnique({
-      where: { tenantId_id: { tenantId: tenant.id, id: contact.id } },
-    });
-    expect(erased).toMatchObject({
-      name: null,
-      phone: null,
-      language: null,
-      script: null,
-      consentStatus: 'REVOKED',
-      marketingOptOut: true,
-    });
-    expect(erased?.deletedAt).not.toBeNull();
-    expect(erased?.providerUserId).toMatch(/^erased:/);
+    await expect(
+      db.contact.findUnique({ where: { id: contact.id } }),
+    ).resolves.toBeNull();
+    await expect(
+      db.conversation.findUnique({ where: { id: conversation.id } }),
+    ).resolves.toBeNull();
+    await expect(
+      db.message.findUnique({ where: { id: msg.id } }),
+    ).resolves.toBeNull();
+    await expect(
+      db.auditEvent.findFirst({
+        where: {
+          tenantId: tenant.id,
+          action: 'contact.erased',
+          entityId: contact.id,
+        },
+      }),
+    ).resolves.not.toBeNull();
 
-    const erasedMsg = await db.message.findUnique({
-      where: { tenantId_id: { tenantId: tenant.id, id: msg.id } },
-    });
-    expect(erasedMsg).toMatchObject({
-      text: '[erased]',
-      mediaRef: null,
-      providerMessageId: null,
-      detectedLanguage: null,
-    });
+    await expect(
+      service.erase(tenant.id, contact.id, actor.id),
+    ).rejects.toThrow('Contact not found');
+  });
 
-    const audit = await db.auditEvent.findFirst({
-      where: {
+  it('removes a contact that was only redacted before (ADR 115)', async () => {
+    const tenant = await createTenant({});
+    const { account, contact, conversation } = await createBase(tenant.id);
+    const live = await db.contact.create({
+      data: {
         tenantId: tenant.id,
-        action: 'contact.erased',
-        entityId: contact.id,
+        channelAccountId: account.id,
+        providerUserId: unique('user'),
       },
     });
-    expect(audit).not.toBeNull();
+    await db.contact.update({
+      where: { id: contact.id },
+      data: { deletedAt: new Date() },
+    });
 
-    const again = await service.erase(tenant.id, contact.id, actor.id);
-    expect(again.alreadyErased).toBe(true);
+    await scoped(new RetentionService(prisma)).scanTenant(
+      tenant.id,
+      new Date(),
+    );
+
+    await expect(
+      db.conversation.findUnique({ where: { id: conversation.id } }),
+    ).resolves.toBeNull();
+    await expect(
+      db.contact.findUnique({ where: { id: contact.id } }),
+    ).resolves.toBeNull();
+    await expect(
+      db.contact.findUnique({ where: { id: live.id } }),
+    ).resolves.not.toBeNull();
   });
 
   it('clears the person and marks it deleted with its last contact (ADR 052)', async () => {
@@ -791,42 +808,23 @@ describe('ContactErasureService completeness (P0.6, ADR 049)', () => {
       });
       const service = scoped(new ContactErasureService(prisma));
       const result = await service.erase(tenant.id, contact.id, actor.id);
-      expect(result.alreadyErased).toBe(false);
+      expect(result.conversations).toBe(1);
 
-      const conv = await db.conversation.findUniqueOrThrow({
-        where: { id: conversation.id },
-      });
-      expect(conv).toMatchObject({ state: 'CLOSED', assignedOperatorId: null });
-      expect(conv.version).toBeGreaterThan(1);
-      expect(conv.providerChatId).toMatch(/^erased:/);
-      const msg = await db.message.findFirstOrThrow({
-        where: { conversationId: conversation.id },
-      });
-      expect(msg.providerChatId).toBe(conv.providerChatId);
-      expect(msg.text).toBe('[erased]');
-      const slots = await db.conversationSlots.findFirstOrThrow({
-        where: { conversationId: conversation.id },
-      });
-      expect(slots.slots).toEqual({});
-      const l = await db.lead.findUniqueOrThrow({ where: { id: lead.id } });
-      expect(l).toMatchObject({ summary: '', requirements: {}, score: 'HOT' });
-      const h = await db.handover.findUniqueOrThrow({
-        where: { id: handover.id },
-      });
-      expect(h.summary).toEqual({});
-      // An open handover is resolved so no SLA alert fires for an erased contact.
-      expect(h.status).toBe('RESOLVED');
-      expect(h.resolvedAt).not.toBeNull();
-      const p = await db.actionProposal.findUniqueOrThrow({
-        where: { id: proposal.id },
-      });
-      expect(p.payload).toEqual({});
-      expect(p.payloadClearedAt).not.toBeNull();
-
-      // No tenant row of this contact still holds the original text/ids.
-      const dump = JSON.stringify([conv, msg, slots, l, h, p]);
-      expect(dump).not.toContain('998901234567');
-      expect(dump).not.toContain(chatId);
+      for (const [model, id] of [
+        [db.conversation, conversation.id],
+        [db.lead, lead.id],
+        [db.handover, handover.id],
+        [db.actionProposal, proposal.id],
+      ] as const) {
+        await expect(
+          (model as typeof db.lead).findUnique({ where: { id } }),
+        ).resolves.toBeNull();
+      }
+      expect(
+        await db.message.count({
+          where: { conversationId: conversation.id },
+        }),
+      ).toBe(0);
 
       // Other tenant untouched.
       await expect(
@@ -838,13 +836,6 @@ describe('ContactErasureService completeness (P0.6, ADR 049)', () => {
       await expect(
         db.lead.findUniqueOrThrow({ where: { id: oLead.id } }),
       ).resolves.toMatchObject({ summary: 'other summary' });
-
-      // Second erase is a no-op.
-      const again = await service.erase(tenant.id, contact.id, actor.id);
-      expect(again.alreadyErased).toBe(true);
-      await expect(
-        db.conversation.findUniqueOrThrow({ where: { id: conversation.id } }),
-      ).resolves.toMatchObject({ version: conv.version });
 
       // The same person writing again starts a NEW contact and conversation
       // (the original provider ids are free again under the unique keys).

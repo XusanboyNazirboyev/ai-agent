@@ -1209,10 +1209,7 @@ describe('Erasure clears tags and values (ADR 053)', () => {
     });
     await erasure.erase(f.tenantId, p.contacts[0].id, f.operatorId);
     expect(await db.leadTag.count({ where: { leadId: lead.id } })).toBe(0);
-    expect(
-      (await db.lead.findUniqueOrThrow({ where: { id: lead.id } }))
-        .customFields,
-    ).toEqual({});
+    expect(await db.lead.findUnique({ where: { id: lead.id } })).toBeNull();
   });
 });
 

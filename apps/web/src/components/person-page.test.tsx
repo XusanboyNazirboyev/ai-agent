@@ -49,7 +49,6 @@ vi.mock('@/i18n', () => ({
       if (key === 'toast.contactErased') {
         return `erased:${String(values?.conversations)}:${String(values?.messages)}`;
       }
-      if (key === 'toast.contactAlreadyErased') return 'already';
       if (key === 'toast.personErased')
         return `person-erased:${String(values?.contacts)}`;
       if (key === 'people.erasePersonBody')
@@ -247,9 +246,8 @@ function mockApi(
       if (path === '/api/v1/contacts/c1' && options?.method === 'DELETE') {
         const erased: ContactErasureResult = {
           contactId: 'c1',
-          alreadyErased: false,
           conversations: 1,
-          messagesRedacted: 2,
+          messagesDeleted: 2,
         };
         return Promise.resolve(erased);
       }
@@ -580,7 +578,7 @@ describe('PersonPage', () => {
       personId: 'person-1',
       contacts: 1,
       conversations: 1,
-      messagesRedacted: 3,
+      messagesDeleted: 3,
     };
     vi.mocked(api).mockImplementation(
       (path: string, options?: { method?: string }) => {

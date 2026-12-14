@@ -394,9 +394,8 @@ export interface ContactItem {
 /** Result of owner-initiated contact erasure (ADR 049). */
 export interface ContactErasureResult {
   contactId: string;
-  alreadyErased: boolean;
   conversations: number;
-  messagesRedacted: number;
+  messagesDeleted: number;
 }
 
 /** Result of owner-initiated whole-person erasure (ADR 052 slice D). */
@@ -404,7 +403,7 @@ export interface PersonErasureResult {
   personId: string;
   contacts: number;
   conversations: number;
-  messagesRedacted: number;
+  messagesDeleted: number;
 }
 
 /** P1.5: tag attached to a person or lead (ADR 053). */

@@ -1,3 +1,9 @@
+## 2026-12-14: erasing a contact deletes it (ADR 115)
+
+- **Owner.** "Erase person" left the conversation in the inbox with "[erased]" messages.
+- **Change.** The contact, conversations, messages, leads, appointments and recordings are deleted; the audit record stays. The retention scan removes contacts that were only redacted before.
+- **Note.** This month's lead count drops with the deleted leads.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): travel@2 prompt states no facts of its own
 
 - **Owner.** A prompt that adapts to any situation and answers with accurate facts; remove the unfounded knowledge written into the backend.

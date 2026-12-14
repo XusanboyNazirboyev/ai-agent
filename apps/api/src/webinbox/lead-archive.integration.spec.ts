@@ -320,12 +320,11 @@ describe('archiving a lead (ADR 062)', () => {
     });
     await archive(w, 'OWNER', lead.id);
     await remove(w, 'OWNER', lead.id);
-    const contact = await db.contact.findFirstOrThrow({
-      where: { tenantId: w.tenantId, id: row.contactId },
-    });
-    expect(contact.deletedAt).not.toBeNull();
-    expect(contact.name).not.toBe('Erase Me');
-    expect(contact.phone).toBeNull();
+    expect(
+      await db.contact.findFirst({
+        where: { tenantId: w.tenantId, id: row.contactId },
+      }),
+    ).toBeNull();
     expect(await db.lead.count({ where: { tenantId: w.tenantId } })).toBe(0);
   });
 

@@ -111,9 +111,9 @@ export class ContactsController {
   }
 
   /**
-   * Owner-initiated contact erasure (P0.6, ADR 049). OWNER only; tenant-
-   * scoped, audited, idempotent in effect (an already erased contact returns
-   * alreadyErased). Personal data is redacted and the contact is hidden.
+   * Owner-initiated contact erasure (P0.6, ADR 049, ADR 115). OWNER only;
+   * tenant-scoped and audited. The contact, their conversations and their
+   * leads are deleted for good; a second call answers 404.
    */
   @Delete(':id')
   async erase(

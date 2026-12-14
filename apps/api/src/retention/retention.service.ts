@@ -4,6 +4,7 @@ import type { ScheduledScan } from '../handover/handover-runtime.js';
 import { PrismaService } from '../persistence/prisma.service.js';
 import { PrivilegedDatabase } from '../persistence/privileged-database.js';
 import { runWithTenant } from '../persistence/tenant-context.js';
+import { removeContact } from './contact-removal.js';
 import { parseRetentionSettings } from './retention-settings.js';
 
 const TENANT_BATCH = 50;
@@ -92,7 +93,35 @@ export class RetentionService implements ScheduledScan {
     deleted += await this.purgeInboundEvents(tenantId, settings, now);
     deleted += await this.purgeMessages(tenantId, settings, now);
     deleted += await this.purgeConversations(tenantId, settings, now);
+    deleted += await this.removeErasedContacts(tenantId);
     return deleted;
+  }
+
+  /** Contacts erased before ADR 115 were only redacted: remove them too. */
+  private async removeErasedContacts(tenantId: string): Promise<number> {
+    // shortcut: one batch per run; the next run takes the rest.
+    const erased = await this.prisma.contact.findMany({
+      where: { tenantId, deletedAt: { not: null } },
+      select: { id: true },
+      take: DELETE_BATCH,
+    });
+    let removed = 0;
+    for (const { id } of erased) {
+      try {
+        await this.prisma.$transaction((tx) => removeContact(tx, tenantId, id));
+        removed += 1;
+      } catch (error: unknown) {
+        this.logger.error(
+          JSON.stringify({
+            event: 'retention.contact_removal_failed',
+            tenant: tenantId,
+            contact: id,
+            error: error instanceof Error ? error.name : 'unknown',
+          }),
+        );
+      }
+    }
+    return removed;
   }
 
   private async purgeInboundEvents(

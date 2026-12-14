@@ -719,19 +719,13 @@ describe('Person erase (ADR 052 slice D)', () => {
     const contacts = await db.contact.findMany({
       where: { id: { in: [s, m, m2].map((x) => x.contacts[0].id) } },
     });
-    expect(contacts).toHaveLength(3);
-    for (const c of contacts) {
-      expect(c.deletedAt).not.toBeNull();
-      expect(c.name).toBeNull();
-      expect(c.phone).toBeNull();
-    }
+    // ADR 115: the rows are gone, not redacted.
+    expect(contacts).toHaveLength(0);
     expect(
-      (
-        await db.conversation.findUniqueOrThrow({
-          where: { id: convo.conversation.id },
-        })
-      ).state,
-    ).toBe('CLOSED');
+      await db.conversation.findUnique({
+        where: { id: convo.conversation.id },
+      }),
+    ).toBeNull();
     for (const p of [s, m, m2]) {
       const row = await db.person.findUniqueOrThrow({
         where: { id: p.person.id },
