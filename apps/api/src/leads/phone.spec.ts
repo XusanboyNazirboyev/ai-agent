@@ -33,6 +33,31 @@ describe('extractPhone', () => {
   });
 });
 
+describe('extractPhone: Uzbek formats, not amounts (owner 2026-12-14)', () => {
+  it.each([
+    ['+998 90 123 45 67', '+998901234567'],
+    ['90 123 45 67', '901234567'],
+    ['71-200-00-00', '712000000'],
+    ['8 (90) 123-45-67', '8901234567'],
+    ['89001234567', '89001234567'],
+    ['+7 700 123 45 67', '+77001234567'],
+  ])('takes %j', (text, expected) => {
+    expect(extractPhone(text)).toBe(expected);
+  });
+
+  it.each([
+    ['100 000 000'],
+    ['150000000 so‘m'],
+    ['90 000 000'],
+    ['25 500 000 сум'],
+    ['budjet 500 000 000 som'],
+    ['1234567890'],
+    ['0 901 234 567'],
+  ])('does not take %j', (text) => {
+    expect(extractPhone(text)).toBeUndefined();
+  });
+});
+
 describe('phoneFromCustomerText (ADR 042: digits heard by a machine)', () => {
   it('takes a typed number as before', () => {
     expect(

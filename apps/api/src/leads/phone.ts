@@ -1,24 +1,30 @@
+// Uzbek numbers ("90 123 45 67", with or without 998), or a domestic 7/8
+// one. A foreign number needs "+"; other digit runs are amounts or ids.
+const LOCAL_NUMBER = /^(?:998|8)?[2-9]\d{8}$|^[78]\d{10}$/u;
+const MONEY =
+  /so.?m(?![a-z])|sum(?![a-z])|сум|сўм|usd|\$|dollar|доллар|(?:[ .,]000){2}(?!\d)/iu;
+
 /**
  * Extracts a phone number the customer typed. Conservative on purpose: the
  * message must be essentially a phone number (digits, +, spaces, dashes,
- * brackets, an optional short label), with 9 to 15 digits, or a sentence
- * holding exactly one international (+) number. Nothing is invented or
- * completed; an uncertain message yields undefined.
+ * brackets, an optional short label) in an Uzbek or "+" international form,
+ * or a sentence holding exactly one international (+) number. Nothing is
+ * invented or completed; an uncertain message yields undefined.
  */
 export function extractPhone(text: string): string | undefined {
   const digits = text.replace(/\D/gu, '');
   // A short label ("my phone:") is fine; a sentence with a long number in it
   // is not. Letters must stay few and clearly outnumbered by digits.
   const letters = text.replace(/[^\p{L}]/gu, '');
+  const plus = /\+\s*\(?\d/u.test(text);
   if (
     digits.length >= 9 &&
     digits.length <= 15 &&
     letters.length <= 24 &&
-    digits.length * 2 >= letters.length
-  ) {
-    const plus = /\+\s*\(?\d/u.test(text) ? '+' : '';
-    return `${plus}${digits}`;
-  }
+    digits.length * 2 >= letters.length &&
+    (plus || (LOCAL_NUMBER.test(digits) && !MONEY.test(text)))
+  )
+    return `${plus ? '+' : ''}${digits}`;
   // Inside a sentence only one international number ("+998 90 …") is
   // unambiguous; a local one there could be any other number (sim soft-08).
   const international = [...text.matchAll(/(?<!\d)\+\s*\(?\d[\d\s()-]*\d/gu)]
