@@ -2,7 +2,7 @@
 
 - **Owner screenshots.** After a completed request every message got "request accepted"; a bare "fukuok" asked for the language; the owner wanted several Q&A selected at once.
 - **Change.** A passed-on request is not accepted again: the message is answered (`request_sent` reply). A short detail message is not an unknown language. The closing line never follows a question. One phone-request wording changed (owner). Knowledge page: checkboxes, select all, bulk delete / mark verified / remove mark (`POST /api/v1/knowledge/faq/bulk`, OWNER/ADMIN, audit event).
-- **Not covered.** A change typed after completion does not notify the operator again.
+- **After completion.** On a real channel the bot is silent and messages go to the operator; the `request_sent` reply shows only in the test chat or a chat returned to the bot, where a change is not notified.
 
 ## 2026-12-14 (feat/travel-contact-kb-fixes): the bot asked for a number it already had
 
