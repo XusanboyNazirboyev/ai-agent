@@ -633,6 +633,8 @@ export class AgentConversationService implements OnModuleInit {
             this.embedder,
             llm,
             tenantId,
+            // ADR 114: a VERBATIM pack chooses among more candidates.
+            pack.knowledge.answerMode === 'VERBATIM' ? 6 : 4,
           )
         : undefined;
 

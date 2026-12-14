@@ -429,7 +429,7 @@ describe('travel@2: the business Q&A answers first', () => {
     expect(result.reply).not.toContain(TRANSFER);
   });
 
-  it('a weak match is not sent as an answer', async () => {
+  it('a match the model refuses is not sent as an answer', async () => {
     const weak = port({
       ok: true,
       passages: [
@@ -488,6 +488,8 @@ describe('travel@2: a stored answer fits what the customer said', () => {
           'Latn',
           TRAVEL_PACK_V2,
         ),
+        // The choice among candidates, when similarity alone is not certain.
+        { kind: 'structured', value: { answer: 1 } },
       ]),
       text,
       pack: TRAVEL_PACK_V2,

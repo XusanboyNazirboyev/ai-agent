@@ -1,4 +1,5 @@
 import { knowledgeQuery, normalizeQuery } from './knowledge-query.js';
+import { CERTAIN_SCORE, selectStoredAnswer } from './answer-selector.js';
 import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
@@ -338,6 +339,10 @@ const QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
   'catalog_overview',
   'capabilities',
 ]);
+
+/** "?" or a question particle: chat messages often drop the mark. */
+const QUESTION_MARKS =
+  /[?؟？]|\p{L}(?:mi|ми)(?:kan)?(?!\p{L})|(?<!\p{L})ли(?!\p{L})/iu;
 
 /** Messages that ask nothing the knowledge could answer. */
 const NO_QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
@@ -1145,6 +1150,79 @@ async function runAgentTurnLegacyAlphabet(
     (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
 
+  // A stored answer that only speaks of another month is not this customer's
+  // answer (owner screenshot 2026-12-14: "yanvar" got the December text).
+  const fittingAnswers = (found: ToolOutcome): readonly string[] => {
+    if (!found.ok || found.outcome !== 'FOUND') return [];
+    const said = namedMonths(input.customerText);
+    const wanted = said.size
+      ? said
+      : namedMonths(
+          Object.values(slots)
+            .map((slot) => String(slot.value))
+            .join(' '),
+        );
+    return (found.knowledgePassages ?? []).flatMap((stored) => {
+      const passage = stored.trim();
+      if (passage === '') return [];
+      const months = [...namedMonths(passage)];
+      if (
+        wanted.size === 0 ||
+        months.length === 0 ||
+        months.some((month) => wanted.has(month))
+      )
+        return [passage];
+      // Owner 2026-12-14: an offer that ends in "leave your phone" holds for
+      // any date, so it is said for the customer's month. A stored fact about
+      // a month (no contact ask) is never moved to another one.
+      const [month] = wanted;
+      if (
+        wanted.size === 1 &&
+        month !== undefined &&
+        replyAlreadyAsksForPhone(passage, locales.all())
+      ) {
+        const moved = withMonth(passage, month);
+        if (moved) return [moved];
+      }
+      return [];
+    });
+  };
+  // Similarity proposes, the model chooses (or refuses); the text sent is
+  // the stored one.
+  const chosen = new Map<string, string | undefined>();
+  // A short message is searched with the earlier lines (knowledgeQuery).
+  const searchedAlone =
+    knowledgeQuery(input.customerText, input.history) ===
+    normalizeQuery(input.customerText);
+  const storedAnswer = async (
+    found: ToolOutcome,
+    // True when the search text was the message alone: with earlier lines in
+    // it, a high score can belong to the previous question.
+    alone = false,
+  ): Promise<string | undefined> => {
+    const candidates = fittingAnswers(found);
+    const first = candidates[0];
+    if (first === undefined) return undefined;
+    const top =
+      alone && found.ok && found.knowledgePassages?.[0]?.trim() === first
+        ? (tools?.lastKnowledge?.topScore ?? 0)
+        : 0;
+    if (top >= CERTAIN_SCORE) return first;
+    const key = candidates.join('\u0000');
+    if (!chosen.has(key)) {
+      const index = await stopwatch.time('extract', () =>
+        selectStoredAnswer(llm, {
+          history: input.history,
+          message: input.customerText,
+          candidates,
+          maxOutputTokens: deps.maxOutputTokens.extract,
+        }),
+      );
+      chosen.set(key, index === undefined ? undefined : candidates[index]);
+    }
+    return chosen.get(key);
+  };
+
   // ADR 105/108: the bot never offers, negotiates or promises a discount
   // itself (owner 2026-12-08). DISALLOW says so without claiming the business
   // has none. A question about payment terms (negotiation) or, when the
@@ -1183,7 +1261,11 @@ async function runAgentTurnLegacyAlphabet(
         found.ok &&
         found.outcome === 'FOUND' &&
         passages.length > 0 &&
-        (intent !== 'discount' || passages.some(statesDiscount))
+        (intent !== 'discount' || passages.some(statesDiscount)) &&
+        // A VERBATIM pack answers only with a stored text that fits; without
+        // one the question still goes to a person.
+        (pack.knowledge.answerMode !== 'VERBATIM' ||
+          (await storedAnswer(found, searchedAlone)) !== undefined)
       )
         policyOutcome = found;
     } catch (error: unknown) {
@@ -1586,43 +1668,6 @@ async function runAgentTurnLegacyAlphabet(
     tools !== undefined &&
     !tools.available().includes('search_catalog') &&
     tools.available().includes('knowledge_search');
-  // A stored answer that only speaks of another month is not this customer's
-  // answer (owner screenshot 2026-12-14: "yanvar" got the December text).
-  const storedAnswer = (found: ToolOutcome): string | undefined => {
-    if (!found.ok || found.outcome !== 'FOUND') return undefined;
-    const said = namedMonths(input.customerText);
-    const wanted = said.size
-      ? said
-      : namedMonths(
-          Object.values(slots)
-            .map((slot) => String(slot.value))
-            .join(' '),
-        );
-    for (const stored of found.knowledgePassages ?? []) {
-      const passage = stored.trim();
-      if (passage === '') continue;
-      const months = [...namedMonths(passage)];
-      if (
-        wanted.size === 0 ||
-        months.length === 0 ||
-        months.some((month) => wanted.has(month))
-      )
-        return passage;
-      // Owner 2026-12-14: an offer that ends in "leave your phone" holds for
-      // any date, so it is said for the customer's month. A stored fact about
-      // a month (no contact ask) is never moved to another one.
-      const [month] = wanted;
-      if (
-        wanted.size === 1 &&
-        month !== undefined &&
-        replyAlreadyAsksForPhone(passage, locales.all())
-      ) {
-        const moved = withMonth(passage, month);
-        if (moved) return moved;
-      }
-    }
-    return undefined;
-  };
   // Owner 2026-12-14: a VERBATIM pack answers from the business's own Q&A
   // first, whatever the intent label; only a relevant passage ends the turn.
   if (
@@ -1630,13 +1675,14 @@ async function runAgentTurnLegacyAlphabet(
     pack.knowledge.searchDetailsBeforeCatalog === true &&
     tools?.available().includes('knowledge_search') === true &&
     !fromComment &&
-    intent !== 'regulated_info' &&
     !schedulingTurn &&
     !policyOutcome &&
     input.contact?.givenNow !== true &&
     !(intent !== undefined && NO_QUESTION_INTENTS.has(intent)) &&
     // A message that only states a detail ("I want to go to X") is a step.
-    (!gaveSlot || intent === 'details' || /[?؟？]/u.test(input.customerText))
+    (!gaveSlot ||
+      intent === 'details' ||
+      QUESTION_MARKS.test(input.customerText))
   ) {
     // The message alone: the context a short follow-up gets below would
     // blur a short question against a stored one.
@@ -1652,7 +1698,23 @@ async function runAgentTurnLegacyAlphabet(
         });
       throw error;
     }
-    const passage = storedAnswer(found);
+    // Regulated information comes only from a current text the business
+    // marked as official; otherwise the gate below hands it over.
+    const official = facts
+      .list()
+      .flatMap((fact) =>
+        fact.value.kind === 'knowledge' &&
+        fact.value.regulated &&
+        (fact.provenance.validUntil === undefined ||
+          Date.parse(fact.provenance.validUntil) > now().getTime())
+          ? [fact.value.text.trim()]
+          : [],
+      );
+    const answer = await storedAnswer(found, true);
+    const passage =
+      intent === 'regulated_info' && !official.includes(answer ?? '')
+        ? undefined
+        : answer;
     if (passage) {
       route = 'answer_first';
       return (
@@ -2217,10 +2279,12 @@ async function runAgentTurnLegacyAlphabet(
       knowledgeOutcome?.ok === true &&
       knowledgeOutcome.outcome === 'FOUND' &&
       (pack.knowledge.answerMode === 'VERBATIM'
-        ? storedAnswer(knowledgeOutcome) !== undefined
+        ? (await storedAnswer(knowledgeOutcome, searchedAlone)) !== undefined
         : facts.list().some((fact) => fact.value.kind === 'knowledge'));
     if (knowledgeFound && pack.knowledge.answerMode === 'VERBATIM') {
-      const passage = knowledgeOutcome && storedAnswer(knowledgeOutcome);
+      const passage =
+        knowledgeOutcome &&
+        (await storedAnswer(knowledgeOutcome, searchedAlone));
       if (!passage) return handover('NO_DATA');
       return finish(passage, 'ANSWERED', {
         ...(pendingStep ? { askedSlot: pendingStep.askedSlot } : {}),

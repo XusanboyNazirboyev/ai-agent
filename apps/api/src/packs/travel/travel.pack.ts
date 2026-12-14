@@ -429,9 +429,9 @@ export const TRAVEL_PACK_V2: DomainPack = DomainPackSchema.parse({
     ...TRAVEL_PACK.knowledge,
     searchDetailsBeforeCatalog: true,
     answerMode: 'VERBATIM',
-    // Measured with gemini-embedding-2 on fictional Uzbek Q&A (2026-12-14):
-    // matches 0.68-0.82, unrelated questions up to 0.67.
-    minScore: 0.67,
+    // Only proposes candidates: the model chooses among them or refuses
+    // (measured 2026-12-14: similarity alone confuses neighbouring topics).
+    minScore: 0.5,
   },
   tools: [
     'search_catalog',

@@ -1,3 +1,11 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): the model chooses the stored answer (ADR 114)
+
+- **Owner.** Test with real agency questions and tune the bot to them.
+- **Method.** `scripts/travel-faq-eval.ts` (opt-in, live `gemini-3.8-flash` and `gemini-embedding-2`, fictional answers; topics from public agency FAQ pages, read 2026-12-14). Before: 25/42. After: 42/42, twice.
+- **Changes.** Similarity only proposes (minScore 0.5, six passages), the model picks or refuses; questions without "?" (-mi) are searched; regulated answers come from texts marked official.
+- **Owner step.** Visa, passport and document answers need the "Tekshirilgan ma'lumot" box ticked, otherwise they are handed over as unverified.
+- **Not done.** The real 63 answers are not measured (not in the repo). The local `LLM_API_KEY` is rejected by Google (401); the check used `GEMINI_API_KEY`.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): a stored answer must fit the month
 
 - **Cause (owner screenshot).** "yanvar" after "fukuokka 4 kishi" was searched with the earlier lines and got the stored December answer; that answer asked for the phone itself and the contact question was appended under it; "men senga yanvarda boraman dedim" was read as frustration and got a canned apology.

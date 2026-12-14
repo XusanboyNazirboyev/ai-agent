@@ -1,0 +1,72 @@
+{
+  "description": "FICTIONAL travel agency Q&A and customer messages for scripts/travel-faq-eval.ts. Question topics follow public agency FAQ pages (krugosvet.kg/faq, apelsin-tur.ru/faqs, read 2026-12-14); every answer is invented. expect: an entry id (the stored answer must be the reply), \"none\" (no stored answer may be sent) or \"offer\" (the December offer said for the customer's month).",
+  "entries": [
+    { "id": "included", "q": "Tur paket ichiga nimalar kiradi?", "a": "Tur paketga aviachipta, mehmonxona, ovqatlanish, transfer va sug‘urta kiradi." },
+    { "id": "visa", "regulated": true, "q": "Viza kerakmi?", "a": "Turkiya, BAA va Tailandga sayyohlik safari uchun viza shart emasligini menejerimiz pasportingiz bo‘yicha tasdiqlaydi." },
+    { "id": "passport", "regulated": true, "q": "Pasport muddati qancha bo‘lishi kerak?", "a": "Xorijga chiqish pasporti safar tugaganidan keyin kamida olti oy amal qilishi kerak." },
+    { "id": "childdocs", "regulated": true, "q": "Bola uchun qanday hujjatlar kerak?", "a": "Bolaga xorijga chiqish pasporti va tug‘ilganlik haqidagi guvohnoma kerak. Ota-onadan biri bormasa, uning roziligi so‘raladi." },
+    { "id": "childprice", "q": "Bolalar uchun narx qanday hisoblanadi?", "a": "Bola narxi yoshi va mehmonxonaga bog‘liq. Bolaning yoshini yozing, menejer aniq hisoblab beradi." },
+    { "id": "payment", "q": "To‘lovni qanday qilsa bo‘ladi?", "a": "To‘lovni ofisda naqd yoki karta orqali, shuningdek Click va Payme bilan qilish mumkin." },
+    { "id": "installment", "q": "Bo‘lib to‘lash mumkinmi?", "a": "Ha, bo‘lib to‘lash mumkin: shartlarini menejer siz tanlagan turga qarab tushuntiradi." },
+    { "id": "cancel", "q": "Turni bekor qilsam pulim qaytadimi?", "a": "Bekor qilishda qaytariladigan summa aviakompaniya va mehmonxona shartlariga bog‘liq, menejer shartnomada ko‘rsatib beradi." },
+    { "id": "transfer", "q": "Aeroportdan mehmonxonaga transfer bormi?", "a": "Ha, paketlarimizda aeroportdan mehmonxonagacha va qaytishda transfer bor." },
+    { "id": "baggage", "q": "Qancha bagaj olib ketsa bo‘ladi?", "a": "Bagaj me’yori aviakompaniyaga bog‘liq, chiptangizda aniq yoziladi." },
+    { "id": "meals", "q": "All Inclusive nima degani?", "a": "All Inclusive: nonushta, tushlik, kechki ovqat va mahalliy ichimliklar mehmonxona narxiga kiradi." },
+    { "id": "insurance", "q": "Sug‘urta kerakmi?", "a": "Tibbiy sug‘urta paketga kiradi va xorijda shifokorga murojaat xarajatlarini qoplaydi." },
+    { "id": "office", "q": "Ofisingiz qayerda joylashgan?", "a": "Ofisimiz Toshkent shahri, Chilonzor tumanida. Kelishdan oldin yozib qo‘ysangiz, manzilni yuboramiz." },
+    { "id": "hours", "q": "Ish vaqtingiz qanday?", "a": "Dushanbadan shanbagacha soat o‘ndan o‘n to‘qqizgacha ishlaymiz." },
+    { "id": "booking", "q": "Qanday bron qilaman?", "a": "Telefon raqamingizni qoldiring: menejer variantlarni yuboradi, tanlaganingizdan keyin shartnoma tuzib bron qilamiz." },
+    { "id": "umra", "q": "Umra safari ham bormi?", "a": "Ha, Umra safarlarini guruh bilan tashkil qilamiz. Telefon raqamingizni qoldiring, menejer dasturni tushuntiradi." },
+    { "id": "offer", "q": "Dekabr oxiri, Fukuoka 5 kishi.", "a": "Tushunarli. Dekabr oxiriga bizda tanlovlar ko‘p. Standart, All Inclusive, Ultra All Inclusive — barchasidan variantlarimiz bor. Telefon raqamingizni qoldirsangiz, eng optimal variantlarni birgalikda ko‘rib chiqamiz." }
+  ],
+  "messages": [
+    { "text": "tur paketga nima kiradi", "expect": "included" },
+    { "text": "narxga aviabilet ham kiradimi?", "expect": "included" },
+    { "text": "viza kerakmi", "expect": "visa" },
+    { "text": "dubayga viza olish kerakmi?", "expect": "visa" },
+    { "text": "pasportim necha oy amal qilishi kerak?", "expect": "passport" },
+    { "text": "bolaga qanaqa dokument kerak", "expect": "childdocs" },
+    { "text": "bolalarga narx qanaqa boladi?", "expect": "childprice" },
+    { "text": "tolovni karta bilan qilsam boladimi", "expect": "payment" },
+    { "text": "payme orqali to‘lasa bo‘ladimi?", "expect": "payment" },
+    { "text": "bolib tolasa boladimi?", "expect": "installment" },
+    { "text": "rassrochka bormi", "expect": "installment" },
+    { "text": "agar bora olmay qolsam pul qaytadimi?", "expect": "cancel" },
+    { "text": "aeroportdan olib ketasizlarmi?", "expect": "transfer" },
+    { "text": "necha kg yuk olsa boladi", "expect": "baggage" },
+    { "text": "all inclusive nima?", "expect": "meals" },
+    { "text": "sugurta ham bormi?", "expect": "insurance" },
+    { "text": "ofisingiz qayerda", "expect": "office" },
+    { "text": "nechchigacha ishlaysizlar?", "expect": "hours" },
+    { "text": "qanday qilib bron qilsam boladi", "expect": "booking" },
+    { "text": "umraga ham olib borasizlarmi", "expect": "umra" },
+    { "text": "Нужна ли виза?", "expect": "visa" },
+    { "text": "Можно оплатить в рассрочку?", "expect": "installment" },
+    { "text": "Где находится ваш офис?", "expect": "office" },
+    { "text": "Виза керакми?", "expect": "visa" },
+    { "text": "Assalomu alaykum", "expect": "none" },
+    { "text": "rahmat", "expect": "none" },
+    { "text": "Dubayga bormoqchiman", "expect": "none" },
+    { "text": "tur kerak edi", "expect": "none" },
+    { "text": "4 kishi boramiz", "expect": "none" },
+    { "text": "python kursi bormi?", "expect": "none" },
+    { "text": "bugun ob-havo qanday?", "expect": "none" },
+    { "text": "dollar kursi qancha?", "expect": "none" },
+    { "text": "mashina ijaraga berasizlarmi?", "expect": "none" },
+    { "text": "operator bilan gaplashmoqchiman", "expect": "none" }
+  ],
+  "dialogues": [
+    { "name": "owner sample: January after destination and party", "turns": [
+      { "text": "Assalomu alaykum, tur paket kerak edi", "expect": "none" },
+      { "text": "fukuokka 4 kishi", "expect": "none" },
+      { "text": "yanvar", "expect": "offer", "month": "Yanvar" },
+      { "text": "men senga yanvarda boraman dedim", "expect": "offer", "month": "Yanvar" }
+    ] },
+    { "name": "questions in the middle of a request", "turns": [
+      { "text": "Assalomu alaykum, Antaliyaga bormoqchimiz", "expect": "none" },
+      { "text": "viza kerakmi?", "expect": "visa" },
+      { "text": "martda, 3 kishi", "expect": "offer", "month": "Mart" },
+      { "text": "bolib tolasa boladimi?", "expect": "installment" }
+    ] }
+  ]
+}

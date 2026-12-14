@@ -117,6 +117,8 @@ export async function runTurn(options: {
   input?: Partial<AgentTurnInput>;
   now?: Date;
   knowledge?: KnowledgeSearch;
+  /** Default 200 ms; a live search over the network needs more. */
+  toolTimeoutMs?: number;
   /** Locale packs (default: all); mutation tests replace them. */
   locales?: LocaleRegistry;
   /** Monotonic clock for stage timings (default performance.now). */
@@ -171,7 +173,7 @@ export async function runTurn(options: {
       llm,
       ...(options.knowledge ? { knowledge: options.knowledge } : {}),
       scope,
-      toolTimeoutMs: 200,
+      toolTimeoutMs: options.toolTimeoutMs ?? 200,
       maxOutputTokens: { extract: 600, respond: 900 },
       now: () => now,
       ...(options.clock ? { clock: options.clock } : {}),
