@@ -132,3 +132,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** Contact-ask rules covered only asks the code appended; 491 of 500 stored answers end with their own ask, and the test chat never remembered a typed number. Test dialogues never gave a number and then went on.
 - **Rule.** A rule about what the bot says applies to stored texts too; every contact test continues the dialogue after the number is given.
+
+## 2026-12-14: a fix made every later turn repeat "request accepted"
+
+- **Mistake.** Counting a number from history (PR #77) made the collect-then-hand-over step fire again on each later turn. No test continued past completion.
+- **Rule.** A change to what counts as "known" is tested with a dialogue that goes on after the request completes.

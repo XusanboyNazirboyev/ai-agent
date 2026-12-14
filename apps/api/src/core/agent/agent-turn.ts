@@ -639,17 +639,25 @@ async function runAgentTurnLegacyAlphabet(
     extra: Partial<AgentTurnResult> = {},
   ): AgentTurnResult => {
     const result = finishStep(reply, outcome, extra);
-    return contactClosing !== undefined &&
-      result.outcome !== 'HANDOVER' &&
-      result.outcome !== 'NO_REPLY' &&
-      result.reply.trim() !== ''
-      ? {
-          ...result,
-          reply: `${result.reply}\n\n${contactClosing}`,
-          outcome: 'HANDOVER',
-          handover: 'NO_DATA',
-        }
-      : result;
+    if (
+      contactClosing === undefined ||
+      result.outcome === 'HANDOVER' ||
+      result.outcome === 'NO_REPLY' ||
+      result.reply.trim() === ''
+    )
+      return result;
+    // "When would you like to go? Your request is accepted." contradicts.
+    const said = result.reply
+      .split(/(?<=[.!?…？؟]\s)|(?<=\n)/u)
+      .filter((sentence) => !/[?？؟]/u.test(sentence))
+      .join('')
+      .trim();
+    return {
+      ...result,
+      reply: said ? `${said}\n\n${contactClosing}` : contactClosing,
+      outcome: 'HANDOVER',
+      handover: 'NO_DATA',
+    };
   };
   const finishStep = (
     reply: string,
@@ -827,6 +835,17 @@ async function runAgentTurnLegacyAlphabet(
     decision: LanguageDecision,
   ): AgentTurnResult | undefined => {
     if (decision.action === 'PROCEED') return undefined;
+    // Owner 2026-12-14: a short message that names a detail we ask for ("fukuok")
+    // was understood, whatever language a bare name looks like.
+    if (
+      languageAssessment.ambiguity !== 'UNSUPPORTED_SCRIPT' &&
+      ['NONE', 'LOW'].includes(languageAssessment.confidenceClass) &&
+      input.customerText.trim().split(/\s+/u).length <= 3 &&
+      Object.entries(slots).some(
+        ([key, entry]) => input.slots[key]?.value !== entry.value,
+      )
+    )
+      return undefined;
     if (fromComment) return noReply();
     if (decision.action === 'CLARIFY') {
       return finish(
@@ -1540,7 +1559,8 @@ async function runAgentTurnLegacyAlphabet(
       | 'conversation'
       | 'awaiting_contact'
       | 'knowledge_clarification'
-      | 'price_policy';
+      | 'price_policy'
+      | 'request_sent';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
@@ -1872,6 +1892,34 @@ async function runAgentTurnLegacyAlphabet(
   const hasHandoverContact = input.contact?.hasPhone || input.contact?.givenNow;
   const waitingForRequiredContact =
     pack.requireHandoverContact && !hasHandoverContact;
+  // Owner 2026-12-14 (screenshot): once the completion line was sent, later
+  // messages are answered; "request accepted" is not repeated.
+  // shortcut: looks back over the loaded history window only.
+  const requestSent =
+    input.contact?.givenNow !== true &&
+    input.history.some(
+      (entry) =>
+        entry.role === 'agent' &&
+        locales
+          .all()
+          .some(({ id, templates }) =>
+            entry.text.includes(
+              pack.handoverMessage?.[id] ?? templates.handover.REQUEST_COMPLETE,
+            ),
+          ),
+    );
+  const afterRequestSent = async (): Promise<AgentTurnResult> =>
+    finish(
+      (await conversationalReply({
+        kind: 'request_sent',
+        convey: '',
+        ask: '',
+      })) ?? unrepeated(locale().templates.anythingElse),
+      'ANSWERED',
+    );
+  // Nothing to answer from: a passed-on request is not handed over again.
+  const noData = async (): Promise<AgentTurnResult> =>
+    requestSent ? afterRequestSent() : handover('NO_DATA');
   // A pack may opt in (slots with requiredFor 'handover') to be asked its
   // request details once each, then once for a phone number, before a person
   // takes over. Runs when `wanted`, when every detail is known, or (if
@@ -1914,6 +1962,7 @@ async function runAgentTurnLegacyAlphabet(
       return wanted
         ? handover('NO_DATA', {}, say(locale().templates.handover.NO_DATA))
         : undefined;
+    if (requestSent) return undefined;
     const complete = firstMissing(pack, slots, 'handover') === undefined;
     // Every detail known and this message gave a detail or a contact: on to
     // the phone step or the hand-over. Any other message (owner 2026-12-02:
@@ -2340,7 +2389,7 @@ async function runAgentTurnLegacyAlphabet(
       return (
         pendingStep ??
         (await collectDetailsThenHandover(true, true)) ??
-        handover('NO_DATA')
+        (await noData())
       );
     }
     if (!completedHandoverDetailsWithKnowledge && !knowledgeFound) {
@@ -2394,9 +2443,9 @@ async function runAgentTurnLegacyAlphabet(
           input.contact.givenNow !== true &&
           firstMissing(pack, slots, 'handover') === undefined
         )
-          return handover('NO_DATA');
+          return noData();
         return (
-          (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+          (await collectDetailsThenHandover(true, true)) ?? (await noData())
         );
       }
       // Small talk and a frustrated remark need no knowledge: a short human
@@ -2448,9 +2497,7 @@ async function runAgentTurnLegacyAlphabet(
     (!tools || !tools.available().includes('search_catalog'))
   ) {
     if (pack.requireHandoverContact)
-      return (
-        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
-      );
+      return (await collectDetailsThenHandover(true, true)) ?? (await noData());
     return handover('NO_DATA');
   }
   // A scheduling turn needs no catalog search: its context is the service
@@ -2506,9 +2553,11 @@ async function runAgentTurnLegacyAlphabet(
         (await collectDetailsThenHandover(true, true)) ??
         // Never "your details were sent" without a contact: a colleague
         // continues in this chat (ADR 109, owner contact policy).
-        (hasHandoverContact
-          ? handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
-          : handover('NO_DATA', {}, locale().templates.contactNotGiven))
+        (requestSent
+          ? await afterRequestSent()
+          : hasHandoverContact
+            ? handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+            : handover('NO_DATA', {}, locale().templates.contactNotGiven))
       );
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;

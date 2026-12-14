@@ -695,3 +695,121 @@ describe('travel@2: a stored answer never repeats the contact ask', () => {
     expect(await run(only, known)).toBe(only);
   });
 });
+
+describe('travel@2: after the request was passed on (owner 2026-12-14)', () => {
+  const DONE = TRAVEL_PACK_V2.handoverMessage!['uz-Latn']!;
+  const filled = Object.fromEntries(
+    TRAVEL_PACK_V2.slots
+      .filter((slot) => slot.requiredFor.includes('handover'))
+      .map((slot) => [slot.key, { value: 'x', source: 'customer' as const }]),
+  );
+  const run = (
+    text: string,
+    intent: string,
+    knowledge: KnowledgeSearch,
+    steps: { kind: 'tools'; text: string }[] = [],
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          { destination: 'Turkiya' },
+          intent,
+          'uz',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+        ...steps,
+      ]),
+      text,
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: true, phoneRequested: true },
+        slots: filled,
+        history: [
+          { role: 'customer', text: '+998901234567' },
+          { role: 'agent', text: DONE },
+        ],
+      },
+    });
+  const worded = 'Turkiyani ham qayd etdim, menejerimiz aniqlashtiradi.';
+
+  it.each([
+    ['turkiyaga ham tur bormi', 'search'],
+    ['turkiyaga ham tur bormi?', 'details'],
+    ['narxi qancha', 'price'],
+  ])('answers "%s" instead of accepting again', async (text, intent) => {
+    const { result } = await run(
+      text,
+      intent,
+      port({ ok: true, passages: [] }),
+      [{ kind: 'tools', text: worded }],
+    );
+    expect(result.handover).toBeUndefined();
+    expect(result.reply).toBe(worded);
+  });
+
+  it('still passes a request for a person on', async () => {
+    const { result } = await run(
+      'operator bilan gaplashmoqchiman',
+      'human_request',
+      port({ ok: true, passages: [] }),
+    );
+    expect(result.outcome).toBe('HANDOVER');
+  });
+});
+
+describe('travel@2: a bare destination is not an unknown language', () => {
+  // The live model calls a bare place name an "other" language.
+  const run = (
+    text: string,
+    slots: Record<string, string>,
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(slots, 'search', 'other', 'Latn', TRAVEL_PACK_V2),
+        { kind: 'tools', text: 'Qachon bormoqchisiz?' },
+      ]),
+      text,
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge: port({ ok: true, passages: [] }),
+      input: {},
+    });
+
+  it('asks the next detail for "fukuok" as a first message', async () => {
+    const { result } = await run('fukuok', { destination: 'Fukuok' });
+    expect(result.outcome).not.toBe('CLARIFICATION_REQUIRED');
+  });
+});
+
+describe('travel@2: the closing line never follows a question', () => {
+  it('drops the question before the closing line', async () => {
+    const question = 'Qachon sayohat qilishni rejalashtiryapsiz?';
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', TRAVEL_PACK_V2),
+        { kind: 'tools', text: question },
+      ]),
+      text: 'umraga tur bormi',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector({ items: [] }),
+      knowledge: port({ ok: true, passages: [] }),
+      input: {
+        conversationLocale: 'uz-Latn',
+        contact: { hasPhone: false, phoneRequested: true, asksSoFar: 3 },
+        history: [
+          { role: 'agent', text: 'Telefon raqamingizni qoldiring.' },
+          {
+            role: 'agent',
+            text: TRAVEL_PACK_V2.contactQuestion!['uz-Latn']!,
+          },
+        ],
+      },
+    });
+    expect(result.reply).toBe(TRAVEL_PACK_V2.handoverMessage!['uz-Latn']);
+    expect(result.outcome).toBe('HANDOVER');
+  });
+});

@@ -22,6 +22,8 @@ interface FaqList {
   items: FaqItem[];
 }
 
+type BulkAction = 'delete' | 'verify' | 'unverify';
+
 /** The FAQ tab: questions with answers the assistant may quote. */
 export function FaqPanel(): ReactNode {
   const { t, formatDateTime } = useI18n();
@@ -33,6 +35,8 @@ export function FaqPanel(): ReactNode {
   const [editing, setEditing] = useState<FaqItem | 'new' | null>(null);
   const [deleting, setDeleting] = useState<FaqItem | null>(null);
   const [importing, setImporting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkAsked, setBulkAsked] = useState<BulkAction | null>(null);
 
   const query = useQuery({
     queryKey: ['faq'],
@@ -67,6 +71,20 @@ export function FaqPanel(): ReactNode {
     onSettled: () => setDeleting(null),
   });
 
+  const bulk = useMutation({
+    mutationFn: (input: { ids: string[]; action: BulkAction }) =>
+      api<{ changed: number }>('/api/v1/knowledge/faq/bulk', {
+        method: 'POST',
+        body: input,
+      }),
+    onSuccess: ({ changed }) => {
+      toast(t('toast.faqBulkDone', { count: changed }));
+      setSelected(new Set());
+      void queryClient.invalidateQueries({ queryKey: ['faq'] });
+    },
+    onSettled: () => setBulkAsked(null),
+  });
+
   const all = query.data?.items ?? [];
   const needle = search.trim().toLocaleLowerCase();
   const items = needle
@@ -77,6 +95,22 @@ export function FaqPanel(): ReactNode {
       )
     : all;
   const configured = query.data?.embeddingsConfigured ?? true;
+  const chosen = all.filter((item) => selected.has(item.id));
+  // "Select all" covers what the search shows.
+  const allShown =
+    items.length > 0 && items.every((item) => selected.has(item.id));
+  const select = (ids: readonly string[], on: boolean): void => {
+    const next = new Set(selected);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    setSelected(next);
+  };
+  const ask = (action: BulkAction): void => {
+    bulk.reset();
+    setBulkAsked(action);
+  };
 
   return (
     <>
@@ -189,6 +223,56 @@ export function FaqPanel(): ReactNode {
           </div>
         ) : null}
 
+        {bulk.isError ? (
+          <p
+            role="alert"
+            className="flex items-center gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
+          >
+            <Icon name="alert" />
+            {t(errorKey(bulk.error))}
+          </p>
+        ) : null}
+        {canChange && items.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label className="flex min-h-9 items-center gap-2 px-4">
+              <input
+                type="checkbox"
+                data-testid="faq-select-all"
+                checked={allShown}
+                ref={(box) => {
+                  if (box)
+                    box.indeterminate =
+                      !allShown && items.some((i) => selected.has(i.id));
+                }}
+                onChange={() =>
+                  select(
+                    items.map((i) => i.id),
+                    !allShown,
+                  )
+                }
+                className="h-5 w-5 shrink-0 accent-primary"
+              />
+              {t('knowledge.selectAll')}
+            </label>
+            {chosen.length > 0 ? (
+              <>
+                <span data-testid="faq-selected" className="text-muted">
+                  {t('knowledge.selected', { count: chosen.length })}
+                </span>
+                <Button size="sm" onClick={() => ask('verify')}>
+                  {t('knowledge.bulkVerify')}
+                </Button>
+                <Button size="sm" onClick={() => ask('unverify')}>
+                  {t('knowledge.bulkUnverify')}
+                </Button>
+                <Button size="sm" icon="trash" onClick={() => ask('delete')}>
+                  {t('knowledge.delete')}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
         <ul className="flex flex-col gap-3">
           {items.map((item) => (
             <li
@@ -198,7 +282,19 @@ export function FaqPanel(): ReactNode {
             >
               <div className="flex min-w-0 items-start justify-between gap-3">
                 {/* Admin-written text, still shown as plain text. */}
-                <h2 className="min-w-0 font-medium break-words">
+                {canChange ? (
+                  <input
+                    type="checkbox"
+                    data-testid="faq-select"
+                    checked={selected.has(item.id)}
+                    onChange={(e) => select([item.id], e.target.checked)}
+                    aria-label={t('knowledge.selectOne', {
+                      question: item.question,
+                    })}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+                  />
+                ) : null}
+                <h2 className="min-w-0 flex-1 font-medium break-words">
                   {item.question}
                 </h2>
                 {canChange ? (
@@ -281,6 +377,22 @@ export function FaqPanel(): ReactNode {
           if (deleting) remove.mutate(deleting);
         }}
         onCancel={() => setDeleting(null)}
+      />
+      <ConfirmDialog
+        open={bulkAsked !== null}
+        title={t(`knowledge.bulk.${bulkAsked ?? 'delete'}.title`, {
+          count: chosen.length,
+        })}
+        body={t(`knowledge.bulk.${bulkAsked ?? 'delete'}.body`)}
+        confirmLabel={t('knowledge.bulk.confirm')}
+        cancelLabel={t('confirm.cancel')}
+        {...(bulkAsked === 'delete' ? { tone: 'danger' as const } : {})}
+        busy={bulk.isPending}
+        onConfirm={() => {
+          if (bulkAsked)
+            bulk.mutate({ ids: chosen.map((i) => i.id), action: bulkAsked });
+        }}
+        onCancel={() => setBulkAsked(null)}
       />
     </>
   );

@@ -2589,5 +2589,20 @@
   "console.health.family.knowledge": "Знания",
   "console.health.family.handover": "Передача людям",
   "console.health.family.cost": "Расходы",
-  "console.health.family.learning": "Обучение"
+  "console.health.family.learning": "Обучение",
+  "knowledge.selectAll": "Выбрать все",
+  "knowledge.selected": "Выбрано: {count}",
+  "knowledge.selectOne": "Выбрать: {question}",
+  "knowledge.bulkVerify": "Отметить проверенными",
+  "knowledge.bulkUnverify": "Снять отметку",
+  "knowledge.bulk.confirm": "Подтвердить",
+  "knowledge.bulk.delete.title": "Удалить вопросы: {count}?",
+  "knowledge.bulk.delete.body": "Помощник перестанет их использовать. Изменение записывается в журнал аудита.",
+  "knowledge.bulk.verify.title": "Отметить проверенными ответы: {count}?",
+  "knowledge.bulk.verify.body": "Вы подтверждаете, что эти ответы официальные и сейчас верны. Помощник будет использовать их и для юридических, медицинских и финансовых вопросов.",
+  "knowledge.bulk.unverify.title": "Снять отметку с ответов: {count}?",
+  "knowledge.bulk.unverify.body": "По юридическим, медицинским и финансовым вопросам помощник больше не будет их использовать и передаст вопрос человеку.",
+  "toast.faqBulkDone": "Обновлено записей: {count}",
+  "whatsNew.faqBulk": "Вопросы и ответы можно отметить галочками и сразу удалить или отметить проверенными.",
+  "whatsNew.requestFollowUp": "После принятой заявки помощник отвечает на вопросы и не просит номер повторно."
 }

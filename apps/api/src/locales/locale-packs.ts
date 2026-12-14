@@ -410,7 +410,7 @@ export const UZ_LATN: LocalePack = {
   phoneRequestVariants: [
     'Aniq ma’lumotni tayyorlab yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldirsangiz bo‘ladi.',
     'Sizga mos variantlarni batafsil yuborishimiz uchun telefon raqamingiz yoki Telegram username’ingizni qoldiring.',
-    'Aniq tafsilotlarni yuborishimiz uchun telefon raqamingizni qoldirsangiz, yaxshi bo‘lardi.',
+    'Qulay vaqtda aniqlashtirib bera olishimiz uchun telefon raqamingizni qoldirsangiz, juda yaxshi bo‘lardi.',
     'Savollaringizga to‘liq javob berishimiz uchun telefon raqamingiz yoki Telegram username’ingizni yozib qoldiring.',
   ],
 };
@@ -744,7 +744,7 @@ export const UZ_CYRL: LocalePack = {
   phoneRequestVariants: [
     'Аниқ маълумотни тайёрлаб юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдирсангиз бўлади.',
     'Сизга мос вариантларни батафсил юборишимиз учун телефон рақамингиз ёки Telegram username’ингизни қолдиринг.',
-    'Аниқ тафсилотларни юборишимиз учун телефон рақамингизни қолдирсангиз, яхши бўларди.',
+    'Қулай вақтда аниқлаштириб бера олишимиз учун телефон рақамингизни қолдирсангиз, жуда яхши бўларди.',
     'Саволларингизга тўлиқ жавоб беришимиз учун телефон рақамингиз ёки Telegram username’ингизни ёзиб қолдиринг.',
   ],
 };

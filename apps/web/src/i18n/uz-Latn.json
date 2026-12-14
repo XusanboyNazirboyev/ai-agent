@@ -2589,5 +2589,20 @@
   "console.health.family.knowledge": "Bilimlar",
   "console.health.family.handover": "Odamga o‘tish",
   "console.health.family.cost": "Xarajat",
-  "console.health.family.learning": "O‘rganish"
+  "console.health.family.learning": "O‘rganish",
+  "knowledge.selectAll": "Hammasini tanlash",
+  "knowledge.selected": "{count} ta tanlandi",
+  "knowledge.selectOne": "Tanlash: {question}",
+  "knowledge.bulkVerify": "Tekshirilgan deb belgilash",
+  "knowledge.bulkUnverify": "Belgini olib tashlash",
+  "knowledge.bulk.confirm": "Tasdiqlash",
+  "knowledge.bulk.delete.title": "{count} ta savolni o‘chirasizmi?",
+  "knowledge.bulk.delete.body": "Yordamchi ularni ishlatishni to‘xtatadi. O‘zgarish audit jurnaliga yoziladi.",
+  "knowledge.bulk.verify.title": "{count} ta javobni tekshirilgan deb belgilaysizmi?",
+  "knowledge.bulk.verify.body": "Bu javoblar rasmiy va hozir ham to‘g‘ri ekanini tasdiqlaysiz. Yordamchi ularni huquqiy, tibbiy va moliyaviy savollarga ham aytadi.",
+  "knowledge.bulk.unverify.title": "{count} ta javobdan belgini olib tashlaysizmi?",
+  "knowledge.bulk.unverify.body": "Huquqiy, tibbiy va moliyaviy savollarda yordamchi ularni endi ishlatmaydi va odamga topshiradi.",
+  "toast.faqBulkDone": "{count} ta yozuv yangilandi",
+  "whatsNew.faqBulk": "Savol-javoblarni belgilab, bir nechtasini birdan o‘chirish yoki tekshirilgan deb belgilash mumkin.",
+  "whatsNew.requestFollowUp": "Yordamchi qabul qilingan so‘rovdan keyin savollarga javob beradi va berilgan raqamni qayta so‘ramaydi."
 }

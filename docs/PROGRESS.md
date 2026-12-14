@@ -1,3 +1,9 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): after a request; FAQ bulk actions
+
+- **Owner screenshots.** After a completed request every message got "request accepted"; a bare "fukuok" asked for the language; the owner wanted several Q&A selected at once.
+- **Change.** A passed-on request is not accepted again: the message is answered (`request_sent` reply). A short detail message is not an unknown language. The closing line never follows a question. One phone-request wording changed (owner). Knowledge page: checkboxes, select all, bulk delete / mark verified / remove mark (`POST /api/v1/knowledge/faq/bulk`, OWNER/ADMIN, audit event).
+- **Not covered.** A change typed after completion does not notify the operator again.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): the bot asked for a number it already had
 
 - **Owner screenshots.** After giving a number the customer was asked for it again: by a stored answer's own "leave your number" sentence, and by the test chat, which forgot the number on the next message.

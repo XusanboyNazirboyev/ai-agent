@@ -273,7 +273,8 @@ export function conversationalSystemPrompt(
       | 'conversation'
       | 'awaiting_contact'
       | 'knowledge_clarification'
-      | 'price_policy';
+      | 'price_policy'
+      | 'request_sent';
     readonly convey: string;
     readonly ask: string;
     readonly contactKnown?: boolean;
@@ -302,6 +303,8 @@ export function conversationalSystemPrompt(
     // for every question asked after the contact request.
     awaiting_contact:
       'You noted the request and the business is waiting for a phone number or username to send an exact offer. Answer what the customer just wrote. If that needs a fact you were not given (a price, date, availability, photo, service, condition, or how something is done), name what they asked about and say the manager will clarify it with the offer; never state or guess the fact, not even what such offers usually include, and never say yes or no about it. If they changed a detail of the request, confirm the new detail. If they ask why you need their contact: to send the exact offer, and they may keep asking here.',
+    request_sent:
+      'The request and contact of this customer were passed to the team earlier. Answer what they just wrote. If they add or change a detail, confirm the new detail. If it needs a fact you were not given (a price, date, availability, service or condition) or an action only a person can take (a change, a cancellation), say so and that writing "operator" reaches a person; never state or guess the fact. Never claim you forwarded or recorded anything, and do not say again that the request was accepted.',
     knowledge_clarification:
       'The customer asks about something (a feature, a service, a condition, how something works) that the business information you have does not confirm. Say briefly that you do not have confirmed information about it yet. Never say yes or no about it and never describe a feature, integration, price, date, plan or guarantee. Then ask exactly one short question about what exactly they need. Do not offer an operator and do not ask for a phone number or contact.',
     price_policy:

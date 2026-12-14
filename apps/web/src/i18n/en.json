@@ -2589,5 +2589,20 @@
   "console.health.family.knowledge": "Knowledge",
   "console.health.family.handover": "Handover",
   "console.health.family.cost": "Spending",
-  "console.health.family.learning": "Learning"
+  "console.health.family.learning": "Learning",
+  "knowledge.selectAll": "Select all",
+  "knowledge.selected": "{count} selected",
+  "knowledge.selectOne": "Select: {question}",
+  "knowledge.bulkVerify": "Mark verified",
+  "knowledge.bulkUnverify": "Remove mark",
+  "knowledge.bulk.confirm": "Confirm",
+  "knowledge.bulk.delete.title": "Delete {count} questions?",
+  "knowledge.bulk.delete.body": "The assistant stops using them. The change is written to the audit log.",
+  "knowledge.bulk.verify.title": "Mark {count} answers verified?",
+  "knowledge.bulk.verify.body": "You confirm these answers are official and correct today. The assistant will use them for legal, medical and financial questions too.",
+  "knowledge.bulk.unverify.title": "Remove the mark from {count} answers?",
+  "knowledge.bulk.unverify.body": "For legal, medical and financial questions the assistant stops using them and passes the question to a person.",
+  "toast.faqBulkDone": "{count} entries updated",
+  "whatsNew.faqBulk": "Select questions with checkboxes and delete or verify several at once.",
+  "whatsNew.requestFollowUp": "After a request is accepted the assistant answers further questions and does not ask for the number again."
 }

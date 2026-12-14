@@ -52,6 +52,13 @@ const FaqEntry = z.object({
 /** The text is sent to the embedding provider (see ADR 027). */
 const Faq = FaqEntry.extend({ confirmProviderMayReadText: z.literal(true) });
 
+const Bulk = z
+  .object({
+    ids: z.array(z.uuid()).min(1).max(MAX_FAQ),
+    action: z.enum(['delete', 'verify', 'unverify']),
+  })
+  .strict();
+
 /** Entries per import request (the default body limit is 100 kB). */
 export const FAQ_IMPORT_BATCH = 25;
 const Import = z.object({
@@ -252,6 +259,55 @@ export class KnowledgeFaqController {
       }
     }
     return result;
+  }
+
+  /** The selected entries at once: delete, or set the "verified" mark. */
+  @Post('bulk')
+  @HttpCode(200)
+  async bulk(
+    @Req() request: InboxRequest,
+    @Body() body: unknown,
+  ): Promise<{ changed: number }> {
+    this.requireWriter(request);
+    const parsed = Bulk.safeParse(body);
+    if (!parsed.success)
+      throw new BadRequestException({
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        i18nKey: 'errors.invalidBody',
+      });
+    const principal = request.principal!;
+    const { ids, action } = parsed.data;
+    const now = new Date();
+    // Text is unchanged, so nothing is embedded again. Verified text stays
+    // fresh from the moment of the mark.
+    const { count } = await this.prisma.knowledgeDocument.updateMany({
+      where: {
+        tenantId: principal.tenantId,
+        status: 'ACTIVE',
+        source: { in: ids.map((id) => `${FAQ_SOURCE_PREFIX}${id}`) },
+      },
+      data:
+        action === 'delete'
+          ? { status: 'ARCHIVED', updatedAt: now }
+          : {
+              regulated: action === 'verify',
+              sourceUpdatedAt: now,
+              updatedAt: now,
+            },
+    });
+    await this.prisma.auditEvent.create({
+      data: {
+        tenantId: principal.tenantId,
+        actorType: 'OPERATOR',
+        actorId: principal.operatorId,
+        action: `knowledge.faq_bulk_${action}`,
+        entityType: 'tenant',
+        entityId: principal.tenantId,
+        safeInputSummary: { requested: ids.length, changed: count },
+      },
+    });
+    return { changed: count };
   }
 
   @Put(':id')
