@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 
+- **Removed a UI text without updating its browser test.** The test chat dropped the hand-over badge; unit tests passed and PR checks skip the full e2e, so `e2e full (4/4)` failed only on the staging push and blocked the deploy. **Rule:** when visible text is removed or changed, grep `apps/web/e2e` for it and run that spec locally.
 - **Fixed "knowledge not used" for one intent and one upload path, never with the owner's kind of data.** Earlier fixes searched the knowledge only for `details` intent, and tests used a fake search with score 0.9; a Q&A document was still chunked into blobs and unrelated messages scored above the 0.5 threshold on the real model. **Rule:** a retrieval fix is checked with every intent label, with a multi-pair Q&A document, and against scores measured on the real embedding model.
 
 ## 2026-12-12

@@ -73,7 +73,7 @@ test('an admin chats with the real assistant and nothing is saved anywhere', asy
   }
 });
 
-test('the reply shows what it looked up, a hand-over note and the collected details; errors are plain', async ({
+test('the reply shows what it looked up and the collected details, without the hand-over reason; errors are plain', async ({
   browser,
 }) => {
   const f = fixtures();
@@ -104,7 +104,8 @@ test('the reply shows what it looked up, a hand-over note and the collected deta
 
     const answer = page.getByTestId('test-chat-assistant');
     await expect(answer).toContainText('1 250 000 UZS per person');
-    await expect(answer).toContainText('Would pass this chat to a person');
+    // The internal hand-over reason is not shown in the test chat (PR #65).
+    await expect(answer).not.toContainText('Would pass this chat to a person');
     await expect(answer).toContainText('Searched the catalog');
     await expect(answer).toContainText('Checked the price');
     // A tool that is not for display (booking) is not shown.
