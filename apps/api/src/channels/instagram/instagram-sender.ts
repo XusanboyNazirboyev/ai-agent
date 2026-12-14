@@ -121,6 +121,24 @@ export class InstagramSender {
       : this.graph.sendText(igUserId, credential.token, recipientId, text);
   }
 
+  /** "typing…" while a reply is prepared; see InstagramGraphClient.sendTyping. */
+  async sendTyping(
+    tenantId: string,
+    channelAccountId: string,
+    recipientId: string,
+  ): Promise<void> {
+    const { igUserId, credential } = await this.account(
+      tenantId,
+      channelAccountId,
+    );
+    await this.graph.sendTyping(
+      igUserId,
+      credential.token,
+      recipientId,
+      credential.kind === 'unified' ? 'unified' : 'instagram',
+    );
+  }
+
   /** ADR 044: the carousel that follows a text reply listing items. */
   async sendCarousel(
     tenantId: string,

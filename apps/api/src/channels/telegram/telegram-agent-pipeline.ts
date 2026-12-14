@@ -32,6 +32,7 @@ import {
 } from '../../leads/phone.js';
 import { selectInboundBatch, type InboundBatch } from './inbound-batch.js';
 import { startTyping } from './typing-indicator.js';
+import { InstagramSender } from '../instagram/instagram-sender.js';
 import { TelegramBotApi } from '../../handover/telegram-bot-api.js';
 import { enrichLogContext } from '../../observability/log-context.js';
 import type {
@@ -130,6 +131,7 @@ export class TelegramAgentPipeline {
     @Optional() private readonly bot?: TelegramBotApi,
     @Optional() private readonly video?: InstagramVideoContext,
     @Optional() private readonly photo?: TelegramPhotoContext,
+    @Optional() private readonly instagram?: InstagramSender,
   ) {
     this.handoverService = handovers ?? new HandoverService(prisma);
     this.leadService = leads ?? new LeadService(prisma);
@@ -137,15 +139,14 @@ export class TelegramAgentPipeline {
   }
 
   /**
-   * Starts "typing…" in a Telegram chat while a LIVE reply is prepared;
-   * returns its stop function, or undefined for other channels.
+   * Starts "typing…" in a Telegram or Instagram chat while a LIVE reply is
+   * prepared; returns its stop function, or undefined for other channels.
    */
   private async typing(
     tenantId: string,
     conversationId: string,
     onlyWhileBotActive = false,
   ): Promise<(() => void) | undefined> {
-    if (!this.bot) return undefined;
     const row = await this.prisma.conversation.findFirst({
       where: { tenantId, id: conversationId },
       select: {
@@ -155,15 +156,26 @@ export class TelegramAgentPipeline {
         channelAccount: { select: { channelType: true } },
       },
     });
-    if (!row || row.channelAccount.channelType !== 'telegram') return undefined;
+    if (!row) return undefined;
     if (onlyWhileBotActive && row.state !== 'BOT_ACTIVE') return undefined;
-    const bot = this.bot;
-    return startTyping(() =>
-      bot.sendChatAction({
-        chatId: row.providerChatId,
-        channelAccountId: row.channelAccountId,
-      }),
-    );
+    const { bot, instagram } = this;
+    const channel = row.channelAccount.channelType;
+    if (channel === 'telegram' && bot)
+      return startTyping(() =>
+        bot.sendChatAction({
+          chatId: row.providerChatId,
+          channelAccountId: row.channelAccountId,
+        }),
+      );
+    if (channel === 'instagram' && instagram)
+      return startTyping(() =>
+        instagram.sendTyping(
+          tenantId,
+          row.channelAccountId,
+          row.providerChatId,
+        ),
+      );
+    return undefined;
   }
 
   /**

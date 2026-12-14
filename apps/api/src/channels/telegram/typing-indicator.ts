@@ -5,6 +5,9 @@
  * `everyMs` until `stop` or `maxMs`. Best effort: a failed send changes
  * nothing about the reply.
  *
+ * Instagram gets the same repetition (`sender_action: typing_on`); how long
+ * Meta keeps it is not documented.
+ *
  * Why: a reply took 20-25 s on staging; the customer wrote again meanwhile,
  * and each newer message superseded the reply that was nearly ready.
  */

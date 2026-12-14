@@ -403,6 +403,38 @@ export class InstagramGraphClient {
   }
 
   /**
+   * "typing…" for a customer whose reply is being prepared: `recipient` and
+   * `sender_action` only, on the account's messages edge (Instagram Platform
+   * "Sender actions",
+   * https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api/sender-actions,
+   * read 2026-12-14). The Unified login path needs a live check.
+   */
+  async sendTyping(
+    igUserId: string,
+    token: string,
+    recipientId: string,
+    login: 'instagram' | 'unified',
+  ): Promise<void> {
+    const account = requireId(igUserId, 'Instagram account id');
+    const unified = login === 'unified';
+    const url = new URL(
+      `${unified ? this.facebookBase : this.base}/${account}/messages`,
+    );
+    if (unified) url.searchParams.set('access_token', token);
+    await this.call(url.toString(), {
+      method: 'POST',
+      headers: {
+        ...(unified ? {} : { authorization: `Bearer ${token}` }),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        recipient: { id: requireId(recipientId, 'recipient id') },
+        sender_action: 'typing_on',
+      }),
+    });
+  }
+
+  /**
    * Messenger (ADR 040): subscribes the app to a Facebook Page's webhook
    * fields with that Page's access token, `POST /<PAGE_ID>/subscribed_apps`.
    */

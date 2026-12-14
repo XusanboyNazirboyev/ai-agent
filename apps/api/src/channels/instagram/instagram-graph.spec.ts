@@ -333,3 +333,17 @@ describe('Instagram Graph client: conversations (ADR 104)', () => {
     },
   );
 });
+
+describe('typing indicator', () => {
+  it('posts only the recipient and typing_on to the messages edge', async () => {
+    const { graph, calls } = client([
+      { status: 200, body: { recipient_id: IGSID } },
+    ]);
+    await graph.sendTyping(IG, TOKEN, IGSID, 'instagram');
+    expect(calls[0]!.url).toBe(`${INSTAGRAM_GRAPH_BASE_URL}/${IG}/messages`);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+      recipient: { id: IGSID },
+      sender_action: 'typing_on',
+    });
+  });
+});
