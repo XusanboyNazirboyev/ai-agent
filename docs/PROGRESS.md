@@ -1,3 +1,9 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): a stored answer must fit the month
+
+- **Cause (owner screenshot).** "yanvar" after "fukuokka 4 kishi" was searched with the earlier lines and got the stored December answer; that answer asked for the phone itself and the contact question was appended under it; "men senga yanvarda boraman dedim" was read as frustration and got a canned apology.
+- **Fix.** A VERBATIM pack skips a stored answer that names only other months than the customer's message (or, if it names none, the known details) and takes the next one; a frustrated message that names a month is handled as a details question; the contact question is not appended to an answer that already asks for the phone.
+- **Limit.** Only months are compared: a stored answer about another destination or party size is not filtered. January is answered only if the knowledge has a January or month-free text among the four nearest.
+
 ## 2026-12-14 (fix/travel-kb-answers): travel@2 reads the uploaded Q&A
 
 - **Cause (from code, not from staging data).** travel@2 searched the knowledge only for messages the extractor labelled `details` (or once all trip details were known), so most questions skipped it. A Q&A list uploaded as a document was packed into 900-character chunks of several answers each, and one price or discount word dropped the whole chunk.

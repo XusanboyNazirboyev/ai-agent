@@ -92,6 +92,28 @@ function statesAvailability(text: string, locale: LocalePack): boolean {
   return patterns.some((pattern) => pattern.test(text));
 }
 
+const MONTH_NAMES: readonly RegExp[] = [
+  'yanvar|январ|january',
+  'fevral|феврал|february',
+  '(?:mart(?:da|dan|ga|gacha|ning|dagi)?|март[ае]?|march)(?!\\p{L})',
+  'aprel|апрел|april',
+  '(?:may(?:da|dan|ga|gacha|ning|dagi)?|ма[йяе])(?!\\p{L})',
+  'iyun|июн|june',
+  'iyul|июл|july',
+  'avgust|август|august',
+  'sent[ay]br|сентябр|september',
+  'okt[ay]br|октябр|october',
+  'noyabr|ноябр|november',
+  'dekabr|декабр|december',
+].map((names) => new RegExp(`(?<!\\p{L})(?:${names})`, 'iu'));
+
+/** The months (1-12) a text names, in any supported locale. */
+export function namedMonths(text: string): ReadonlySet<number> {
+  return new Set(
+    MONTH_NAMES.flatMap((name, i) => (name.test(text) ? [i + 1] : [])),
+  );
+}
+
 // AUD-10: month names of the supported locales (uz-Latn, uz-Cyrl, ru, en),
 // matched only next to a day number so a word like "may" alone is not a date.
 // "mart"/"may" (and "март"/"май") also start ordinary words ("1 martalik",

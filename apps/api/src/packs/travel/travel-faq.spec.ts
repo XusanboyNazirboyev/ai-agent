@@ -450,3 +450,100 @@ describe('travel@2: the business Q&A answers first', () => {
     expect(weak.queries).toHaveLength(1);
   });
 });
+
+// Owner screenshot 2026-12-14: "yanvar" got the stored December answer, and
+// the phone was asked twice in one reply.
+describe('travel@2: a stored answer fits what the customer said', () => {
+  const DECEMBER =
+    'Tushunarli. Dekabr oxiriga bizda tanlovlar ko‘p. Telefon raqamingizni qoldirsangiz, variantlarni ko‘rib chiqamiz.';
+  const december = (): KnowledgeSearch & { queries: string[] } =>
+    port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-december',
+          text: DECEMBER,
+          title: 'Dekabr',
+          source: 'Dekabr',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9,
+        },
+      ],
+    });
+  const contact = TRAVEL_PACK_V2.contactQuestion!['uz-Latn']!;
+  const lastDetail = (
+    month: string,
+    text = month,
+    intent = 'other',
+    knowledge = december(),
+  ): ReturnType<typeof runTurn> =>
+    runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction(
+          { destination: 'Fukuoka', travelDate: month, travellers: '4' },
+          intent,
+          'uz',
+          'Latn',
+          TRAVEL_PACK_V2,
+        ),
+      ]),
+      text,
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge,
+      input: {
+        conversationLocale: 'uz-Latn',
+        history: [
+          {
+            role: 'customer',
+            text: 'Assalomu alaykum, men sayohat qilmoqchiman, yordam bera olasizmi?',
+          },
+          { role: 'agent', text: 'Qaysi vaqtga rejalashtiryapsiz?' },
+        ],
+        contact: {
+          hasPhone: false,
+          givenNow: false,
+          phoneRequested: false,
+        },
+      },
+    });
+
+  it('does not answer "yanvar" with the December text', async () => {
+    const { result } = await lastDetail('yanvar');
+    expect(result.reply).not.toContain('Dekabr');
+    expect(result.reply).toContain(contact);
+  });
+
+  it('asks for the phone once when the stored text already asks', async () => {
+    const { result } = await lastDetail('dekabr oxiri');
+    expect(result.reply).toBe(DECEMBER);
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('a corrected month gets the stored answer for that month', async () => {
+    const JANUARY = 'Yanvar oyida ham Fukuokaga variantlarimiz bor.';
+    const both = port({
+      ok: true,
+      passages: [DECEMBER, JANUARY].map((text, i) => ({
+        documentId: `doc-${i}`,
+        text,
+        title: text,
+        source: text,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        regulated: false,
+        topic: null,
+        score: 0.9 - i / 10,
+      })),
+    });
+    const { result } = await lastDetail(
+      'yanvar',
+      'men senga yanvarda boraman dedim',
+      'frustration',
+      both,
+    );
+    expect(result.reply).toContain(JANUARY);
+    expect(result.reply).not.toContain('Dekabr');
+  });
+});

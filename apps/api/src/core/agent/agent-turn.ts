@@ -48,6 +48,7 @@ import { displayPolicyFor, type DisplayPolicy } from './display-gate.js';
 import { FactStore, type BusinessProfile, type Fact } from './facts.js';
 import {
   checkDraft,
+  namedMonths,
   titleCarriesHardFact,
   type GuardrailViolation,
 } from './guardrails.js';
@@ -652,7 +653,12 @@ async function runAgentTurnLegacyAlphabet(
         step.handover !== 'STUCK'
         ? {
             ...step,
-            reply: `${reply}\n\n${step.reply}`,
+            // The stored answer may ask for the phone itself: ask once.
+            reply:
+              step.phoneRequested &&
+              replyAlreadyAsksForPhone(reply, locales.all())
+                ? reply
+                : `${reply}\n\n${step.reply}`,
             facts: facts.list(),
             routing: routing(),
             shownFactIds: extra.shownFactIds ?? [],
@@ -1120,6 +1126,14 @@ async function runAgentTurnLegacyAlphabet(
     ([key, entry]) => before[key]?.value !== entry.value,
   );
   const invalid = merged.invalid;
+  // A correction that restates a date ("I said January") is a detail to
+  // answer, not only a frustrated remark.
+  if (
+    intent === 'frustration' &&
+    pack.knowledge.answerMode === 'VERBATIM' &&
+    namedMonths(input.customerText).size > 0
+  )
+    intent = 'details';
   // ADR 046: a scheduling turn starts on a booking intent and continues while
   // the previous reply was part of the same scheduling exchange.
   const schedulingTurn =
@@ -1571,6 +1585,30 @@ async function runAgentTurnLegacyAlphabet(
     tools !== undefined &&
     !tools.available().includes('search_catalog') &&
     tools.available().includes('knowledge_search');
+  // A stored answer that only speaks of another month is not this customer's
+  // answer (owner screenshot 2026-12-14: "yanvar" got the December text).
+  const storedAnswer = (found: ToolOutcome): string | undefined => {
+    if (!found.ok || found.outcome !== 'FOUND') return undefined;
+    const said = namedMonths(input.customerText);
+    const wanted = said.size
+      ? said
+      : namedMonths(
+          Object.values(slots)
+            .map((slot) => String(slot.value))
+            .join(' '),
+        );
+    return found.knowledgePassages
+      ?.map((passage) => passage.trim())
+      .find((passage) => {
+        const months = [...namedMonths(passage)];
+        return (
+          passage !== '' &&
+          (wanted.size === 0 ||
+            months.length === 0 ||
+            months.some((month) => wanted.has(month)))
+        );
+      });
+  };
   // Owner 2026-12-14: a VERBATIM pack answers from the business's own Q&A
   // first, whatever the intent label; only a relevant passage ends the turn.
   if (
@@ -1600,10 +1638,7 @@ async function runAgentTurnLegacyAlphabet(
         });
       throw error;
     }
-    const passage =
-      found.ok && found.outcome === 'FOUND'
-        ? found.knowledgePassages?.[0]?.trim()
-        : undefined;
+    const passage = storedAnswer(found);
     if (passage) {
       route = 'answer_first';
       return (
@@ -2168,13 +2203,10 @@ async function runAgentTurnLegacyAlphabet(
       knowledgeOutcome?.ok === true &&
       knowledgeOutcome.outcome === 'FOUND' &&
       (pack.knowledge.answerMode === 'VERBATIM'
-        ? (knowledgeOutcome.knowledgePassages?.length ?? 0) > 0
+        ? storedAnswer(knowledgeOutcome) !== undefined
         : facts.list().some((fact) => fact.value.kind === 'knowledge'));
     if (knowledgeFound && pack.knowledge.answerMode === 'VERBATIM') {
-      const passage =
-        knowledgeOutcome?.ok === true
-          ? knowledgeOutcome.knowledgePassages?.[0]?.trim()
-          : undefined;
+      const passage = knowledgeOutcome && storedAnswer(knowledgeOutcome);
       if (!passage) return handover('NO_DATA');
       return finish(passage, 'ANSWERED', {
         ...(pendingStep ? { askedSlot: pendingStep.askedSlot } : {}),
