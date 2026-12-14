@@ -1,6 +1,6 @@
-import { knowledgeQuery, normalizeQuery } from "./knowledge-query.js";
-import { CERTAIN_SCORE, selectStoredAnswer } from "./answer-selector.js";
-import { statesDiscount } from "./guardrails.js";
+import { knowledgeQuery, normalizeQuery } from './knowledge-query.js';
+import { CERTAIN_SCORE, selectStoredAnswer } from './answer-selector.js';
+import { statesDiscount } from './guardrails.js';
 import {
   legacyToUpdatedLatn,
   normalizeForMatching,
@@ -8,34 +8,34 @@ import {
   updatedLatnToLegacy,
   usesUpdatedAlphabet,
   type DomainPack,
-} from "@agentcore/shared";
-import type { CatalogItem } from "../../connectors/contracts/canonical.js";
-import type { CrmConnector } from "../../connectors/interfaces/crm-connector.js";
+} from '@agentcore/shared';
+import type { CatalogItem } from '../../connectors/contracts/canonical.js';
+import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
 import {
   BudgetExhaustedError,
   type BudgetSnapshot,
   type BudgetStopReason,
-} from "../llm/budget.js";
-import { isLlmError, type LlmMessage } from "../llm/llm-provider.js";
-import type { MeteredLlm } from "../llm/metered-llm.js";
+} from '../llm/budget.js';
+import { isLlmError, type LlmMessage } from '../llm/llm-provider.js';
+import type { MeteredLlm } from '../llm/metered-llm.js';
 import type {
   HandoverReason,
   LocaleId,
   LocalePack,
   LocaleRegistry,
-} from "../locales/locale-pack.js";
-import { isOptOutMessage } from "../followup/optout.js";
-import { decimalAtLeast } from "./money.js";
-import { decideVoice } from "../speech/speech-to-text.js";
+} from '../locales/locale-pack.js';
+import { isOptOutMessage } from '../followup/optout.js';
+import { decimalAtLeast } from './money.js';
+import { decideVoice } from '../speech/speech-to-text.js';
 import {
   DEFAULT_STUCK_POLICY,
   detectStuck,
   textFingerprint,
   type PriorTurnSignal,
   type StuckPolicy,
-} from "./stuck.js";
-import type { KnowledgeSearch } from "../knowledge/passage.js";
-import { TurnStopwatch, type TurnTimings } from "./turn-timings.js";
+} from './stuck.js';
+import type { KnowledgeSearch } from '../knowledge/passage.js';
+import { TurnStopwatch, type TurnTimings } from './turn-timings.js';
 import {
   ACTION_SLOT_PREFIX,
   confirmationOf,
@@ -44,22 +44,22 @@ import {
   renderProposal,
   type ActionDecision,
   type ActionTurnContext,
-} from "../actions/actions.js";
-import { displayPolicyFor, type DisplayPolicy } from "./display-gate.js";
-import { FactStore, type BusinessProfile, type Fact } from "./facts.js";
+} from '../actions/actions.js';
+import { displayPolicyFor, type DisplayPolicy } from './display-gate.js';
+import { FactStore, type BusinessProfile, type Fact } from './facts.js';
 import {
   checkDraft,
   namedMonths,
   withMonth,
   titleCarriesHardFact,
   type GuardrailViolation,
-} from "./guardrails.js";
+} from './guardrails.js';
 import {
   chooseLocale,
   detectLanguage,
   LOCALE_SWITCH_CONFIDENCE,
   type LanguageDetection,
-} from "./language.js";
+} from './language.js';
 import {
   assessLanguage,
   DEFAULT_LANGUAGE_POLICY,
@@ -70,7 +70,7 @@ import {
   type LanguageAssessment,
   type LanguageDecision,
   type LanguagePolicy,
-} from "./language-policy.js";
+} from './language-policy.js';
 import {
   extractionSystemPrompt,
   extractionUserMessage,
@@ -84,8 +84,8 @@ import {
   type AttachmentContext,
   withAttachmentContext,
   type HistoryEntry,
-} from "./prompts.js";
-import type { SafetyOutcome } from "./safety.js";
+} from './prompts.js';
+import type { SafetyOutcome } from './safety.js';
 import {
   detectEnumSlots,
   extractionSchema,
@@ -93,22 +93,22 @@ import {
   mergeSlots,
   type Intent,
   type SlotState,
-} from "./slots.js";
+} from './slots.js';
 import {
   AgentTools,
   type KnowledgeSearchStats,
   type ToolOutcome,
   type ToolTraceEntry,
-} from "./tools.js";
-import type { SchedulingPort } from "../scheduling/scheduling-port.js";
+} from './tools.js';
+import type { SchedulingPort } from '../scheduling/scheduling-port.js';
 import {
   renderSchedulingDeclined,
   renderSchedulingDone,
   renderSchedulingProposal,
   SCHEDULING_MARK,
   schedulingPayload,
-} from "../scheduling/scheduling-render.js";
-import { verifiedQuoteDraft } from "./verified-answer.js";
+} from '../scheduling/scheduling-render.js';
+import { verifiedQuoteDraft } from './verified-answer.js';
 
 /**
  * One customer turn (AGENTS.md §7). Code makes every decision:
@@ -164,7 +164,7 @@ export interface AgentTurnInput {
    * ADR 090: `story_reply`, the batch answers one of the business's
    * Instagram stories; the prompts say the story is not visible.
    */
-  readonly origin?: "public_comment" | "story_reply";
+  readonly origin?: 'public_comment' | 'story_reply';
   readonly progress?: {
     readonly priorTurns: readonly PriorTurnSignal[];
     readonly stuck?: StuckPolicy;
@@ -183,8 +183,8 @@ export interface AgentTurnInput {
 }
 
 /** ADR 090: the prompt note for a reply to an Instagram story. */
-function storyOrigin(input: AgentTurnInput): "story_reply" | undefined {
-  return input.origin === "story_reply" ? "story_reply" : undefined;
+function storyOrigin(input: AgentTurnInput): 'story_reply' | undefined {
+  return input.origin === 'story_reply' ? 'story_reply' : undefined;
 }
 
 export interface AgentDependencies {
@@ -215,17 +215,17 @@ export interface AgentDependencies {
 }
 
 export type TurnOutcome =
-  | "ASKED_SLOT"
-  | "ANSWERED"
-  | "NO_RESULTS"
-  | "HANDOVER"
-  | "FALLBACK"
-  | "CLARIFICATION_REQUIRED"
-  | "ACTION_PROPOSED"
-  | "ACTION_CONFIRMED"
-  | "ACTION_DECLINED"
+  | 'ASKED_SLOT'
+  | 'ANSWERED'
+  | 'NO_RESULTS'
+  | 'HANDOVER'
+  | 'FALLBACK'
+  | 'CLARIFICATION_REQUIRED'
+  | 'ACTION_PROPOSED'
+  | 'ACTION_CONFIRMED'
+  | 'ACTION_DECLINED'
   /** ADR 043: a public comment that gets no answer; nothing is sent. */
-  | "NO_REPLY";
+  | 'NO_REPLY';
 
 export interface AgentTurnResult {
   readonly reply: string;
@@ -273,7 +273,7 @@ export interface AgentTurnResult {
 }
 
 export type CommercialRequest =
-  "PRICE_REQUEST" | "CUSTOM_QUOTE" | "DISCOUNT_REQUEST";
+  'PRICE_REQUEST' | 'CUSTOM_QUOTE' | 'DISCOUNT_REQUEST';
 
 /** Routing decision of one turn (2026-12-08: "?" changed the route, unseen in logs). */
 export interface TurnRouting {
@@ -290,18 +290,18 @@ export interface TurnRouting {
 
 /** Intents that show the customer is engaging (ADR 041, STUCK). */
 const CONVERSATIONAL_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "greeting",
-  "search",
-  "details",
-  "price",
-  "availability",
-  "booking_interest",
-  "ai_question",
-  "capabilities",
-  "small_talk",
-  "catalog_overview",
-  "language_question",
-  "attachment_question",
+  'greeting',
+  'search',
+  'details',
+  'price',
+  'availability',
+  'booking_interest',
+  'ai_question',
+  'capabilities',
+  'small_talk',
+  'catalog_overview',
+  'language_question',
+  'attachment_question',
 ]);
 
 /**
@@ -310,22 +310,22 @@ const CONVERSATIONAL_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
  * requests for a person are left to operators.
  */
 const COMMENT_REPLY_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "search",
-  "details",
-  "price",
-  "availability",
-  "booking_interest",
-  "capabilities",
-  "catalog_overview",
-  "regulated_info",
-  "attachment_question",
+  'search',
+  'details',
+  'price',
+  'availability',
+  'booking_interest',
+  'capabilities',
+  'catalog_overview',
+  'regulated_info',
+  'attachment_question',
 ]);
 
 /** ADR 060: intents a knowledge turn cannot answer (commercial facts). */
 const KNOWLEDGE_TURN_HANDOVER_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "price",
-  "availability",
-  "booking_interest",
+  'price',
+  'availability',
+  'booking_interest',
 ]);
 
 /**
@@ -334,10 +334,10 @@ const KNOWLEDGE_TURN_HANDOVER_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
  * the same question with and without "?" took different routes).
  */
 const QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "details",
-  "availability",
-  "catalog_overview",
-  "capabilities",
+  'details',
+  'availability',
+  'catalog_overview',
+  'capabilities',
 ]);
 
 /** "?" or a question particle: chat messages often drop the mark. */
@@ -346,73 +346,73 @@ const QUESTION_MARKS =
 
 /** Messages that ask nothing the knowledge could answer. */
 const NO_QUESTION_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "greeting",
-  "small_talk",
-  "frustration",
-  "language_question",
-  "attachment_question",
+  'greeting',
+  'small_talk',
+  'frustration',
+  'language_question',
+  'attachment_question',
 ]);
 
 /** Stored as the turn's asked slot so a second frustration in a row is seen. */
-export const FRUSTRATION_MARK = "apology:frustration";
+export const FRUSTRATION_MARK = 'apology:frustration';
 
 /** Stored as the turn's asked slot so a second out-of-scope request in a row is seen (ADR 072). */
-export const OUT_OF_SCOPE_MARK = "scope:outside";
+export const OUT_OF_SCOPE_MARK = 'scope:outside';
 
 /**
  * Stored as the turn's asked slot when a search found nothing and other
  * catalog items were offered instead (ADR 073): a second empty search in a
  * row goes to a person.
  */
-export const NO_RESULTS_MARK = "search:no_results";
+export const NO_RESULTS_MARK = 'search:no_results';
 /** askedSlot of a turn that said the knowledge does not confirm a question. */
-export const CLARIFY_MARK = "knowledge:clarify";
+export const CLARIFY_MARK = 'knowledge:clarify';
 
 /** Intents that, sent with a language switch, are answered in the new language. */
 const SWITCH_CONTENT_INTENTS: ReadonlySet<Intent> = new Set<Intent>([
-  "catalog_overview",
-  "search",
-  "details",
-  "price",
-  "availability",
-  "booking_interest",
-  "capabilities",
-  "attachment_question",
+  'catalog_overview',
+  'search',
+  'details',
+  'price',
+  'availability',
+  'booking_interest',
+  'capabilities',
+  'attachment_question',
 ]);
 
 /** How many catalog titles a "what do you have?" answer lists at most. */
 const OVERVIEW_LIMIT = 8;
 
 const HANDOVER_INTENTS: Partial<Record<Intent, HandoverReason>> = {
-  human_request: "CUSTOMER_REQUEST",
-  complaint: "COMPLAINT",
-  negotiation: "NEGOTIATION",
-  account_question: "AUTH_REQUIRED",
+  human_request: 'CUSTOMER_REQUEST',
+  complaint: 'COMPLAINT',
+  negotiation: 'NEGOTIATION',
+  account_question: 'AUTH_REQUIRED',
 };
 
 /** Tool-loop limits are distinct from cost/size limits for operators. */
 export function budgetHandoverReason(
   reason: BudgetStopReason | undefined,
 ): HandoverReason {
-  return reason === "TOOL_ROUND_LIMIT" || reason === "TOOL_CALL_LIMIT"
-    ? "TOOL_LOOP_LIMIT"
-    : "BUDGET_EXCEEDED";
+  return reason === 'TOOL_ROUND_LIMIT' || reason === 'TOOL_CALL_LIMIT'
+    ? 'TOOL_LOOP_LIMIT'
+    : 'BUDGET_EXCEEDED';
 }
 
 const CONNECTOR_FAILURES: ReadonlySet<string> = new Set([
-  "TIMEOUT",
-  "UNAVAILABLE",
-  "INVALID_OUTPUT",
+  'TIMEOUT',
+  'UNAVAILABLE',
+  'INVALID_OUTPUT',
 ]);
 
 type Draft =
   | {
-      readonly kind: "draft";
+      readonly kind: 'draft';
       readonly text: string;
       readonly messages: LlmMessage[];
     }
-  | { readonly kind: "refusal" | "truncated" | "budget" }
-  | { readonly kind: "error"; readonly code: string };
+  | { readonly kind: 'refusal' | 'truncated' | 'budget' }
+  | { readonly kind: 'error'; readonly code: string };
 
 /**
  * The locale a reply is written in (D17): a message that the language gate
@@ -429,15 +429,15 @@ type Draft =
  * reference, length): a code-rendered option list is still a safe reply.
  */
 const WORDING_ONLY: ReadonlySet<string> = new Set([
-  "EMPTY",
-  "TOO_LONG",
-  "UNKNOWN_FACT",
-  "STALE_FACT",
-  "FACT_NOT_LIVE",
-  "FACT_PROVENANCE_MISSING",
-  "UNSOURCED_AVAILABILITY",
-  "UNSOURCED_NUMBER",
-  "UNSOURCED_CURRENCY",
+  'EMPTY',
+  'TOO_LONG',
+  'UNKNOWN_FACT',
+  'STALE_FACT',
+  'FACT_NOT_LIVE',
+  'FACT_PROVENANCE_MISSING',
+  'UNSOURCED_AVAILABILITY',
+  'UNSOURCED_NUMBER',
+  'UNSOURCED_CURRENCY',
 ]);
 
 /**
@@ -446,15 +446,15 @@ const WORDING_ONLY: ReadonlySet<string> = new Set([
  * that one is offered.
  */
 export function modelRequestedLocale(
-  language: "uz" | "ru" | "en",
+  language: 'uz' | 'ru' | 'en',
   cyrillic: boolean,
   supported: readonly LocaleId[],
 ): LocaleId | undefined {
   const order: readonly LocaleId[] =
-    language === "uz"
+    language === 'uz'
       ? cyrillic
-        ? ["uz-Cyrl", "uz-Latn"]
-        : ["uz-Latn", "uz-Cyrl"]
+        ? ['uz-Cyrl', 'uz-Latn']
+        : ['uz-Latn', 'uz-Cyrl']
       : [language];
   return order.find((id) => supported.includes(id));
 }
@@ -466,7 +466,7 @@ function replyLocale(
   established: LocaleId | undefined,
 ): LocaleId {
   if (
-    assessment.confidenceClass === "HIGH" &&
+    assessment.confidenceClass === 'HIGH' &&
     assessment.localeId !== undefined &&
     input.supportedLocales.includes(assessment.localeId)
   )
@@ -509,8 +509,8 @@ async function runAgentTurnLegacyAlphabet(
     locales,
     input.supportedLocales,
   );
-  let requested = asked?.kind === "locale" ? asked.locale : undefined;
-  const mirror = asked?.kind === "mirror";
+  let requested = asked?.kind === 'locale' ? asked.locale : undefined;
+  const mirror = asked?.kind === 'mirror';
   const past = languageHistory(
     input.history,
     locales,
@@ -524,7 +524,7 @@ async function runAgentTurnLegacyAlphabet(
     past.established,
   );
   const wroteOther =
-    languageAssessment.confidenceClass === "HIGH" &&
+    languageAssessment.confidenceClass === 'HIGH' &&
     languageAssessment.localeId !== undefined &&
     languageAssessment.localeId !== past.pinned;
   const kept = mirror || wroteOther ? undefined : past.pinned;
@@ -536,7 +536,7 @@ async function runAgentTurnLegacyAlphabet(
   const pin = requested ?? kept;
   if (pin) localeId = pin;
   let modelLocale: LocaleId | undefined;
-  let modelRequest: "uz" | "ru" | "en" | undefined;
+  let modelRequest: 'uz' | 'ru' | 'en' | undefined;
   let slots: SlotState = input.slots;
   let intent: Intent | undefined;
   let extractionFailure: string | undefined;
@@ -544,7 +544,7 @@ async function runAgentTurnLegacyAlphabet(
   // still gets tools, but only that one (no catalog, no scheduling).
   const tools =
     deps.connector ||
-    (deps.knowledge && pack.tools.includes("knowledge_search"))
+    (deps.knowledge && pack.tools.includes('knowledge_search'))
       ? new AgentTools({
           connector: deps.connector,
           pack,
@@ -566,7 +566,7 @@ async function runAgentTurnLegacyAlphabet(
   let supersede: ActionDecision | undefined;
   const fingerprint = textFingerprint(normalizeForMatching(input.customerText));
   // Low-cardinality code of the route taken, set where code decides it.
-  let route = "reply";
+  let route = 'reply';
   // ADR 105: the turn's pack already carries the tenant's effective policy.
   const commercial = packCommercialPolicy(pack);
   // The latest price or discount ask of this dialogue (oldest turn first).
@@ -576,21 +576,21 @@ async function runAgentTurnLegacyAlphabet(
       intent,
     ]
       .reverse()
-      .find((i) => i === "price" || i === "discount");
-    if (asked === "discount") return "DISCOUNT_REQUEST";
-    if (asked !== "price") return undefined;
-    if (commercial.priceHandling === "CUSTOM_QUOTE") return "CUSTOM_QUOTE";
-    return commercial.priceHandling === "HANDOVER"
-      ? "PRICE_REQUEST"
+      .find((i) => i === 'price' || i === 'discount');
+    if (asked === 'discount') return 'DISCOUNT_REQUEST';
+    if (asked !== 'price') return undefined;
+    if (commercial.priceHandling === 'CUSTOM_QUOTE') return 'CUSTOM_QUOTE';
+    return commercial.priceHandling === 'HANDOVER'
+      ? 'PRICE_REQUEST'
       : undefined;
   };
   const routing = (): TurnRouting => ({
     decision: route,
-    knowledgeEnabled: tools?.available().includes("knowledge_search") === true,
+    knowledgeEnabled: tools?.available().includes('knowledge_search') === true,
     ...(tools?.lastKnowledge ? { retrieval: tools.lastKnowledge } : {}),
     pricePolicy: commercial.priceHandling,
     discountPolicy: commercial.discountHandling,
-    quoteToolAvailable: tools?.available().includes("get_quote") === true,
+    quoteToolAvailable: tools?.available().includes('get_quote') === true,
     ...(commercialRequest() ? { commercialRequest: commercialRequest() } : {}),
   });
   const build = (
@@ -615,7 +615,7 @@ async function runAgentTurnLegacyAlphabet(
     textFingerprint: fingerprint,
     shownFactIds: [],
     ...(supersede ? { action: supersede } : {}),
-    ...(outcome === "HANDOVER" && commercialRequest()
+    ...(outcome === 'HANDOVER' && commercialRequest()
       ? { commercialRequest: commercialRequest() }
       : {}),
     ...extra,
@@ -636,14 +636,14 @@ async function runAgentTurnLegacyAlphabet(
   ): AgentTurnResult => {
     const result = finishStep(reply, outcome, extra);
     return contactClosing !== undefined &&
-      result.outcome !== "HANDOVER" &&
-      result.outcome !== "NO_REPLY" &&
-      result.reply.trim() !== ""
+      result.outcome !== 'HANDOVER' &&
+      result.outcome !== 'NO_REPLY' &&
+      result.reply.trim() !== ''
       ? {
           ...result,
           reply: `${result.reply}\n\n${contactClosing}`,
-          outcome: "HANDOVER",
-          handover: "NO_DATA",
+          outcome: 'HANDOVER',
+          handover: 'NO_DATA',
         }
       : result;
   };
@@ -654,9 +654,9 @@ async function runAgentTurnLegacyAlphabet(
   ): AgentTurnResult => {
     if (pendingStep) {
       const step = pendingStep;
-      return outcome === "ANSWERED" &&
-        reply.trim() !== "" &&
-        step.handover !== "STUCK"
+      return outcome === 'ANSWERED' &&
+        reply.trim() !== '' &&
+        step.handover !== 'STUCK'
         ? {
             ...step,
             // The stored answer may ask for the phone itself: ask once.
@@ -692,19 +692,19 @@ async function runAgentTurnLegacyAlphabet(
     // A contact decline ("I'll write here") answers the contact ask: the
     // customer is talking, whatever the intent label says.
     const talking =
-      stuck === "SAME_QUESTION_REPEATED" &&
+      stuck === 'SAME_QUESTION_REPEATED' &&
       ((intent !== undefined && CONVERSATIONAL_INTENTS.has(intent)) ||
         customerDeclinedPhone(input.customerText, [], locales.all()));
     if (stuck && !talking) {
-      return build(locale().templates.handover.STUCK, "HANDOVER", {
-        handover: "STUCK",
+      return build(locale().templates.handover.STUCK, 'HANDOVER', {
+        handover: 'STUCK',
         stuckReason: stuck,
         slots: extra.slots ?? slots,
         safety: {
-          status: "ESCALATION_REQUIRED",
-          gate: "PROGRESS",
+          status: 'ESCALATION_REQUIRED',
+          gate: 'PROGRESS',
           reasonCodes: [stuck],
-          escalation: { reason: "STUCK", operatorNotified: false },
+          escalation: { reason: 'STUCK', operatorNotified: false },
         },
       });
     }
@@ -714,15 +714,15 @@ async function runAgentTurnLegacyAlphabet(
   // instead. Only for template fallbacks; a deliberate re-ask (e.g. a phone
   // number again after a voice transcript) must stay as it is.
   const unrepeated = (text: string): string => {
-    const norm = (t: string): string => t.trim().replace(/\s+/gu, " ");
-    const last = [...input.history].reverse().find((h) => h.role === "agent");
+    const norm = (t: string): string => t.trim().replace(/\s+/gu, ' ');
+    const last = [...input.history].reverse().find((h) => h.role === 'agent');
     return last && norm(last.text) === norm(text)
       ? locale().templates.offerOperator
       : text;
   };
   const recentAgentTexts = (count: number): string[] =>
     input.history
-      .filter((h) => h.role === "agent")
+      .filter((h) => h.role === 'agent')
       .slice(-count)
       .map((h) => h.text);
   // Owner 2026-12-09 (ADR 108): up to three contact asks per conversation, each
@@ -736,7 +736,7 @@ async function runAgentTurnLegacyAlphabet(
     Math.max(
       input.contact?.asksSoFar ?? 0,
       input.history.filter(
-        (entry) => entry.role === "agent" && asksForContact(entry.text),
+        (entry) => entry.role === 'agent' && asksForContact(entry.text),
       ).length,
     );
   const contactAskFor = (reply: string): string | undefined => {
@@ -771,9 +771,9 @@ async function runAgentTurnLegacyAlphabet(
     return candidates.find((o) => !recent.some((text) => text.includes(o)));
   };
   // ADR 043: a skipped public comment keeps the conversation as it was.
-  const fromComment = input.origin === "public_comment";
+  const fromComment = input.origin === 'public_comment';
   const noReply = (extra: Partial<AgentTurnResult> = {}): AgentTurnResult =>
-    build("", "NO_REPLY", {
+    build('', 'NO_REPLY', {
       ...(extra.llmFailure ? { llmFailure: extra.llmFailure } : {}),
       ...(extra.budgetStop ? { budgetStop: extra.budgetStop } : {}),
       slots: input.slots,
@@ -787,33 +787,33 @@ async function runAgentTurnLegacyAlphabet(
     // not even with a handover notice; operators still see it in the inbox.
     fromComment && (intent === undefined || !COMMENT_REPLY_INTENTS.has(intent))
       ? noReply(extra)
-      : finish(text ?? locale().templates.handover[reason], "HANDOVER", {
+      : finish(text ?? locale().templates.handover[reason], 'HANDOVER', {
           handover: reason,
           ...extra,
         });
 
   // Video contents do not create a customer request when no text was sent.
-  if (!fromComment && input.attachment && input.customerText.trim() === "") {
+  if (!fromComment && input.attachment && input.customerText.trim() === '') {
     const templates = locale().templates;
     return build(
       input.attachment.observation?.trim()
         ? templates.videoAskQuestion
         : templates.videoUnavailable,
-      "CLARIFICATION_REQUIRED",
+      'CLARIFICATION_REQUIRED',
     );
   }
 
   // ADR 042: an unreadable voice note is never a customer message. Without
   // other text it is answered by code: ask to type, or after repeated
   // failures a person (core/speech decideVoice); no model call.
-  if (input.voice?.failed && input.customerText.trim() === "") {
+  if (input.voice?.failed && input.customerText.trim() === '') {
     const decision = decideVoice(
-      { ok: false, code: "UNINTELLIGIBLE" },
+      { ok: false, code: 'UNINTELLIGIBLE' },
       input.voice.failedBefore,
     );
-    return decision.action === "HANDOVER"
-      ? handover("VOICE_UNREADABLE")
-      : finish(locale().templates.voiceNotUnderstood, "CLARIFICATION_REQUIRED");
+    return decision.action === 'HANDOVER'
+      ? handover('VOICE_UNREADABLE')
+      : finish(locale().templates.voiceNotUnderstood, 'CLARIFICATION_REQUIRED');
   }
 
   // Tier-0 language gate: runs before any metered model call. Clarification
@@ -822,38 +822,38 @@ async function runAgentTurnLegacyAlphabet(
   const languageStop = (
     decision: LanguageDecision,
   ): AgentTurnResult | undefined => {
-    if (decision.action === "PROCEED") return undefined;
+    if (decision.action === 'PROCEED') return undefined;
     if (fromComment) return noReply();
-    if (decision.action === "CLARIFY") {
+    if (decision.action === 'CLARIFY') {
       return finish(
         locale().templates.languageClarification,
-        "CLARIFICATION_REQUIRED",
+        'CLARIFICATION_REQUIRED',
         {
           // Nothing extracted from a message we could not read reliably is
           // kept; the history still carries it for the next turn.
           slots: input.slots,
           safety: {
-            status: "CLARIFICATION_REQUIRED",
-            gate: "LANGUAGE",
+            status: 'CLARIFICATION_REQUIRED',
+            gate: 'LANGUAGE',
             reasonCodes: decision.reasonCodes,
           },
         },
       );
     }
-    return handover("LOW_LANG_CONFIDENCE", {
+    return handover('LOW_LANG_CONFIDENCE', {
       slots: input.slots,
       safety: {
-        status: "ESCALATION_REQUIRED",
-        gate: "LANGUAGE",
+        status: 'ESCALATION_REQUIRED',
+        gate: 'LANGUAGE',
         reasonCodes: decision.reasonCodes,
-        escalation: { reason: "LOW_LANG_CONFIDENCE", operatorNotified: false },
+        escalation: { reason: 'LOW_LANG_CONFIDENCE', operatorNotified: false },
       },
     });
   };
   // Tier-0: a whole-message opt-out ("/stop") is honoured before any model
   // call, in any supported language, and answered with a fixed template.
   if (!fromComment && isOptOutMessage(input.customerText, locales.all())) {
-    return build(locale().templates.optOutConfirmation, "ANSWERED", {
+    return build(locale().templates.optOutConfirmation, 'ANSWERED', {
       optOut: true,
     });
   }
@@ -867,40 +867,40 @@ async function runAgentTurnLegacyAlphabet(
     const marked = pending.scheduling
       ? { askedSlot: SCHEDULING_MARK }
       : undefined;
-    if (answer === "CONFIRM")
+    if (answer === 'CONFIRM')
       return build(
         pending.scheduling
           ? renderSchedulingDone(pending.scheduling, locale(), input.timeZone)
           : locale().templates.actions.received,
-        "ACTION_CONFIRMED",
+        'ACTION_CONFIRMED',
         {
           ...marked,
           action: {
-            kind: "CONFIRM",
+            kind: 'CONFIRM',
             proposalId: pending.id,
             digest: pending.digest,
           },
         },
       );
-    if (answer === "DECLINE")
+    if (answer === 'DECLINE')
       return build(
         pending.scheduling
           ? renderSchedulingDeclined(pending.scheduling, locale())
           : locale().templates.actions.declined,
-        "ACTION_DECLINED",
+        'ACTION_DECLINED',
         {
           ...marked,
-          action: { kind: "DECLINE", proposalId: pending.id },
+          action: { kind: 'DECLINE', proposalId: pending.id },
         },
       );
-    supersede = { kind: "SUPERSEDE", proposalId: pending.id };
+    supersede = { kind: 'SUPERSEDE', proposalId: pending.id };
   } else if (!fromComment) {
     // Owner 2026-11-30: a plain yes/no to the operator offer, or a plain "no"
     // to an open question ("Qaysi mahsulot...?"), is decided by code; the
     // model read it as a new, unclear message and the question came back.
     const lastAgent = [...input.history]
       .reverse()
-      .find((entry) => entry.role === "agent");
+      .find((entry) => entry.role === 'agent');
     const offered =
       lastAgent !== undefined &&
       locales
@@ -908,15 +908,15 @@ async function runAgentTurnLegacyAlphabet(
         .some((pack) => lastAgent.text.includes(pack.templates.offerOperator));
     const askedKey = input.progress?.priorTurns.at(-1)?.askedSlot;
     const openQuestion = pack.slots.some(
-      (slot) => slot.key === askedKey && slot.type === "text",
+      (slot) => slot.key === askedKey && slot.type === 'text',
     );
     const answer =
       offered || openQuestion
         ? confirmationOf(input.customerText, locales.all())
         : undefined;
-    if (answer === "CONFIRM" && offered) return handover("CUSTOMER_REQUEST");
-    if (answer === "DECLINE")
-      return build(locale().templates.offerDeclined, "ANSWERED");
+    if (answer === 'CONFIRM' && offered) return handover('CUSTOMER_REQUEST');
+    if (answer === 'DECLINE')
+      return build(locale().templates.offerDeclined, 'ANSWERED');
   }
   const early = languageStop(
     decideBeforeModel(languageAssessment, spoken, languagePolicy),
@@ -924,10 +924,10 @@ async function runAgentTurnLegacyAlphabet(
   if (early) return early;
   const lastAgentText = [...input.history]
     .reverse()
-    .find((entry) => entry.role === "agent")
+    .find((entry) => entry.role === 'agent')
     ?.text.trim();
   const matchPhrase = (text: string): string =>
-    normalizeForMatching(text).replace(/[.!?…？؟\s]+$/u, "");
+    normalizeForMatching(text).replace(/[.!?…？؟\s]+$/u, '');
   const customerPhrase = matchPhrase(input.customerText);
   // Any wording of a contact ask (template, pack question, variant or stem).
   const asksForContact = (text: string): boolean =>
@@ -963,9 +963,9 @@ async function runAgentTurnLegacyAlphabet(
       pack.handoverMessage?.[localeId] ?? locale().templates.contactNotGiven;
     if (
       customerDeclinedPhone(input.customerText, [], locales.all()) ||
-      confirmationOf(input.customerText, locales.all()) === "DECLINE"
+      confirmationOf(input.customerText, locales.all()) === 'DECLINE'
     )
-      return handover("NO_DATA", {}, closing);
+      return handover('NO_DATA', {}, closing);
     contactClosing = closing;
   }
   // "Why do you need my number?" after a contact ask, also when the "fine,
@@ -983,13 +983,13 @@ async function runAgentTurnLegacyAlphabet(
         ),
       )
   )
-    return finish(unrepeated(locale().templates.contactPurpose), "ANSWERED");
+    return finish(unrepeated(locale().templates.contactPurpose), 'ANSWERED');
   // Owner 2026-12-07 screenshot: "yo'q" to a contact ask was searched as a
   // request and ended in "nothing found". A bare no is a decline: calm reply.
   if (
     contactJustAsked &&
     // Only a bare no: "no phone, tell me the price here" is still a request.
-    (confirmationOf(input.customerText, locales.all()) === "DECLINE" ||
+    (confirmationOf(input.customerText, locales.all()) === 'DECLINE' ||
       locales
         .all()
         .some((pack) =>
@@ -998,7 +998,7 @@ async function runAgentTurnLegacyAlphabet(
           ),
         ))
   )
-    return build(unrepeated(locale().templates.offerDeclined), "ANSWERED");
+    return build(unrepeated(locale().templates.offerDeclined), 'ANSWERED');
 
   // 1-2. Candidate slots: deterministic enum matches plus model extraction.
   const deterministic = detectEnumSlots(pack, input.customerText);
@@ -1022,13 +1022,13 @@ async function runAgentTurnLegacyAlphabet(
       },
       input.attachment,
     );
-    const result = await stopwatch.time("extract", () =>
+    const result = await stopwatch.time('extract', () =>
       llm.structured({
-        tier: "FAST",
-        purpose: "extract",
+        tier: 'FAST',
+        purpose: 'extract',
         system: prompt.system,
-        messages: [{ role: "user", text: prompt.user }],
-        schemaName: "turn_extraction",
+        messages: [{ role: 'user', text: prompt.user }],
+        schemaName: 'turn_extraction',
         schema,
         jsonSchema,
         maxOutputTokens: deps.maxOutputTokens.extract,
@@ -1044,16 +1044,16 @@ async function runAgentTurnLegacyAlphabet(
       proposed = { ...deterministic, ...fromModel };
       const { language: lang, script } = result.value;
       const replyLanguage = result.value.reply_language;
-      if (replyLanguage !== undefined && replyLanguage !== "none")
+      if (replyLanguage !== undefined && replyLanguage !== 'none')
         modelRequest = replyLanguage;
-      if (lang !== "other" && script !== "other")
+      if (lang !== 'other' && script !== 'other')
         modelLocale = locales.find(lang, script)?.id;
       if (
         pin === undefined &&
         input.conversationLocale === undefined &&
         language.confidence < LOCALE_SWITCH_CONFIDENCE &&
-        lang !== "other" &&
-        script !== "other"
+        lang !== 'other' &&
+        script !== 'other'
       ) {
         const match = locales.find(lang, script);
         if (match && input.supportedLocales.includes(match.id))
@@ -1071,12 +1071,12 @@ async function runAgentTurnLegacyAlphabet(
       if (
         requested === undefined &&
         !mirror &&
-        languageAssessment.confidenceClass !== "HIGH" &&
+        languageAssessment.confidenceClass !== 'HIGH' &&
         modelLocale !== undefined &&
         modelLocale !== localeId &&
         input.supportedLocales.includes(modelLocale) &&
         (language.language === lang ||
-          (language.language === "unknown" &&
+          (language.language === 'unknown' &&
             (past.established === undefined ||
               past.established === modelLocale))) &&
         language.script === script &&
@@ -1086,7 +1086,7 @@ async function runAgentTurnLegacyAlphabet(
       }
     } else {
       extractionFailure = result.failure;
-      if (result.failure === "refusal") return handover("GUARDRAIL");
+      if (result.failure === 'refusal') return handover('GUARDRAIL');
     }
   } catch (error: unknown) {
     if (error instanceof BudgetExhaustedError) {
@@ -1097,7 +1097,7 @@ async function runAgentTurnLegacyAlphabet(
     if (!isLlmError(error)) throw error;
     // Provider down or timed out: acknowledge and hand over, never improvise.
     extractionFailure = error.code;
-    return handover("LLM_UNAVAILABLE", { llmFailure: error.code });
+    return handover('LLM_UNAVAILABLE', { llmFailure: error.code });
   }
   // A whole-message catalog request must not inherit an item the model saw
   // in history. Use the same locale examples that guide extraction.
@@ -1112,7 +1112,7 @@ async function runAgentTurnLegacyAlphabet(
           ),
       )
   ) {
-    intent = "catalog_overview";
+    intent = 'catalog_overview';
     proposed = {};
   }
   if (
@@ -1124,7 +1124,7 @@ async function runAgentTurnLegacyAlphabet(
   const merged = mergeSlots(
     pack,
     slots,
-    intent === "attachment_question" ? {} : proposed,
+    intent === 'attachment_question' ? {} : proposed,
   );
   slots = merged.state;
   // ADR 072: did this message give any slot (new or changed)?
@@ -1135,36 +1135,36 @@ async function runAgentTurnLegacyAlphabet(
   // A correction that restates a date ("I said January") is a detail to
   // answer, not only a frustrated remark.
   if (
-    intent === "frustration" &&
-    pack.knowledge.answerMode === "VERBATIM" &&
+    intent === 'frustration' &&
+    pack.knowledge.answerMode === 'VERBATIM' &&
     namedMonths(input.customerText).size > 0
   )
-    intent = "details";
+    intent = 'details';
   // ADR 046: a scheduling turn starts on a booking intent and continues while
   // the previous reply was part of the same scheduling exchange.
   const schedulingTurn =
     !fromComment &&
-    intent !== "regulated_info" &&
-    intent !== "catalog_overview" &&
-    tools?.available().includes("find_slots") === true &&
-    (intent === "booking_interest" ||
+    intent !== 'regulated_info' &&
+    intent !== 'catalog_overview' &&
+    tools?.available().includes('find_slots') === true &&
+    (intent === 'booking_interest' ||
       input.progress?.priorTurns.at(-1)?.askedSlot === SCHEDULING_MARK);
 
   // A stored answer that only speaks of another month is not this customer's
   // answer (owner screenshot 2026-12-14: "yanvar" got the December text).
   const fittingAnswers = (found: ToolOutcome): readonly string[] => {
-    if (!found.ok || found.outcome !== "FOUND") return [];
+    if (!found.ok || found.outcome !== 'FOUND') return [];
     const said = namedMonths(input.customerText);
     const wanted = said.size
       ? said
       : namedMonths(
           Object.values(slots)
             .map((slot) => String(slot.value))
-            .join(" "),
+            .join(' '),
         );
     return (found.knowledgePassages ?? []).flatMap((stored) => {
       const passage = stored.trim();
-      if (passage === "") return [];
+      if (passage === '') return [];
       const months = [...namedMonths(passage)];
       if (
         wanted.size === 0 ||
@@ -1208,9 +1208,9 @@ async function runAgentTurnLegacyAlphabet(
         ? (tools?.lastKnowledge?.topScore ?? 0)
         : 0;
     if (top >= CERTAIN_SCORE) return first;
-    const key = candidates.join("\u0000");
+    const key = candidates.join('\u0000');
     if (!chosen.has(key)) {
-      const index = await stopwatch.time("extract", () =>
+      const index = await stopwatch.time('extract', () =>
         selectStoredAnswer(llm, {
           history: input.history,
           message: input.customerText,
@@ -1229,25 +1229,25 @@ async function runAgentTurnLegacyAlphabet(
   // business shows verified discounts, a discount question is answered from
   // the knowledge when it has an answer (ADR 108); without one it goes to a
   // person as before.
-  if (intent === "discount" && commercial.discountHandling === "DISALLOW") {
-    route = "discount_policy";
+  if (intent === 'discount' && commercial.discountHandling === 'DISALLOW') {
+    route = 'discount_policy';
     return finish(
       unrepeated(locale().templates.discountUnavailable),
-      "ANSWERED",
+      'ANSWERED',
     );
   }
   let policyOutcome: ToolOutcome | undefined;
   if (
-    (intent === "negotiation" ||
-      (intent === "discount" &&
-        commercial.discountHandling === "SHOW_VERIFIED_DISCOUNT")) &&
-    tools?.available().includes("knowledge_search") === true
+    (intent === 'negotiation' ||
+      (intent === 'discount' &&
+        commercial.discountHandling === 'SHOW_VERIFIED_DISCOUNT')) &&
+    tools?.available().includes('knowledge_search') === true
   ) {
     try {
-      const found = await stopwatch.time("search", () =>
+      const found = await stopwatch.time('search', () =>
         tools.searchKnowledge(
           knowledgeQuery(input.customerText, input.history),
-          { discountQuestion: intent === "discount" },
+          { discountQuestion: intent === 'discount' },
         ),
       );
       // A discount answer must state a discount itself; an unrelated passage
@@ -1255,16 +1255,16 @@ async function runAgentTurnLegacyAlphabet(
       const passages = facts
         .list()
         .flatMap((fact) =>
-          fact.value.kind === "knowledge" ? [fact.value.text] : [],
+          fact.value.kind === 'knowledge' ? [fact.value.text] : [],
         );
       if (
         found.ok &&
-        found.outcome === "FOUND" &&
+        found.outcome === 'FOUND' &&
         passages.length > 0 &&
-        (intent !== "discount" || passages.some(statesDiscount)) &&
+        (intent !== 'discount' || passages.some(statesDiscount)) &&
         // A VERBATIM pack answers only with a stored text that fits; without
         // one the question still goes to a person.
-        (pack.knowledge.answerMode !== "VERBATIM" ||
+        (pack.knowledge.answerMode !== 'VERBATIM' ||
           (await storedAnswer(found, searchedAlone)) !== undefined)
       )
         policyOutcome = found;
@@ -1276,20 +1276,20 @@ async function runAgentTurnLegacyAlphabet(
       throw error;
     }
   }
-  if (intent === "discount" && !policyOutcome) {
-    route = "discount_policy";
-    return handover("NEGOTIATION");
+  if (intent === 'discount' && !policyOutcome) {
+    route = 'discount_policy';
+    return handover('NEGOTIATION');
   }
 
   // 3. Handover intents and missing search information.
   const reason = intent ? HANDOVER_INTENTS[intent] : undefined;
-  if (reason && !(intent === "negotiation" && policyOutcome)) {
-    route = "intent_handover";
+  if (reason && !(intent === 'negotiation' && policyOutcome)) {
+    route = 'intent_handover';
     // Owner screenshot 2026-12-08: "can I talk by phone, give me the number"
     // got only "request saved", twice. The business's own phone (profile,
     // rendered by code) lets the customer call while a person picks it up.
     const phone =
-      reason === "CUSTOMER_REQUEST"
+      reason === 'CUSTOMER_REQUEST'
         ? input.businessProfile?.phone?.trim()
         : undefined;
     return handover(
@@ -1309,23 +1309,23 @@ async function runAgentTurnLegacyAlphabet(
   if (asked === undefined && modelRequest !== undefined) {
     const target = modelRequestedLocale(
       modelRequest,
-      language.script === "Cyrl",
+      language.script === 'Cyrl',
       input.supportedLocales,
     );
     const namedItem = pack.slots.some(
       (slot) =>
-        slot.searchFilter?.kind === "title" &&
+        slot.searchFilter?.kind === 'title' &&
         slots[slot.key] !== undefined &&
         before[slot.key]?.value !== slots[slot.key]?.value,
     );
-    if (target && intent !== "language_question" && !namedItem) {
+    if (target && intent !== 'language_question' && !namedItem) {
       requested = target;
       localeId = target;
       spoken = { ...past, pinned: target };
     }
   }
   const previous = past.pinned ?? input.conversationLocale ?? past.established;
-  let switchedFor: "content" | "repeat" | undefined;
+  let switchedFor: 'content' | 'repeat' | undefined;
   if (requested && requested !== previous) {
     const unclear = languageStop(
       decideBeforeFacts(
@@ -1345,7 +1345,7 @@ async function runAgentTurnLegacyAlphabet(
     // request gets the acknowledgement.
     const lastAgent = [...input.history]
       .reverse()
-      .find((entry) => entry.role === "agent");
+      .find((entry) => entry.role === 'agent');
     const listedBefore =
       lastAgent !== undefined &&
       locales
@@ -1356,19 +1356,19 @@ async function runAgentTurnLegacyAlphabet(
     // request's own words, so it is only acknowledged.
     const titleFromRequest = pack.slots.some(
       (slot) =>
-        slot.searchFilter?.kind === "title" &&
+        slot.searchFilter?.kind === 'title' &&
         slots[slot.key] !== undefined &&
         before[slot.key]?.value !== slots[slot.key]?.value,
     );
     if (
       intent !== undefined &&
       SWITCH_CONTENT_INTENTS.has(intent) &&
-      !((intent === "search" || intent === "details") && titleFromRequest)
+      !((intent === 'search' || intent === 'details') && titleFromRequest)
     )
-      switchedFor = "content";
-    else if (listedBefore) switchedFor = "repeat";
+      switchedFor = 'content';
+    else if (listedBefore) switchedFor = 'repeat';
     else
-      return finish(locale().templates.languageSwitched, "ANSWERED", {
+      return finish(locale().templates.languageSwitched, 'ANSWERED', {
         slots: input.slots,
       });
     // The words of the request ("rus tilida") are not what the customer asks
@@ -1392,18 +1392,18 @@ async function runAgentTurnLegacyAlphabet(
       ),
     );
     if (unclear) return unclear;
-    return finish(locale().templates.languageMirror, "ANSWERED", {
+    return finish(locale().templates.languageMirror, 'ANSWERED', {
       slots: input.slots,
     });
   }
   // Truthful AI disclosure when asked (addendum §3.10).
-  if (intent === "ai_question")
-    return finish(locale().templates.aiDisclosure, "ANSWERED");
+  if (intent === 'ai_question')
+    return finish(locale().templates.aiDisclosure, 'ANSWERED');
 
   // Business action: started by a trigger intent or continued while its
   // fields are being collected. Questions and the proposal are code-rendered.
   const actionContext =
-    fromComment || intent === "attachment_question" ? undefined : input.action;
+    fromComment || intent === 'attachment_question' ? undefined : input.action;
   const candidate = actionContext?.available.find(
     (entry) =>
       !schedulingTurn &&
@@ -1413,19 +1413,19 @@ async function runAgentTurnLegacyAlphabet(
   );
   if (actionContext && candidate) {
     const plan = planAction(candidate.spec, slots, actionContext.contact);
-    if (plan.kind === "ASK") {
+    if (plan.kind === 'ASK') {
       const field = plan.field;
       const question =
-        field.from.kind === "slot"
+        field.from.kind === 'slot'
           ? pack.slots.find(
               (slot) => slot.key === (field.from as { slot: string }).slot,
             )?.questions[localeId]
-          : field.from.field === "phone"
+          : field.from.field === 'phone'
             ? locale().templates.phoneRequest
             : locale().templates.actions.askName;
       return finish(
         question ?? locale().templates.notUnderstood,
-        "ASKED_SLOT",
+        'ASKED_SLOT',
         {
           askedSlot: `${ACTION_SLOT_PREFIX}${candidate.spec.key}:${field.name}`,
         },
@@ -1433,10 +1433,10 @@ async function runAgentTurnLegacyAlphabet(
     }
     return finish(
       renderProposal(candidate, plan.payload, locale()),
-      "ACTION_PROPOSED",
+      'ACTION_PROPOSED',
       {
         action: {
-          kind: "PROPOSE",
+          kind: 'PROPOSE',
           actionKey: candidate.spec.key,
           payload: plan.payload,
           digest: proposalDigest(
@@ -1485,16 +1485,16 @@ async function runAgentTurnLegacyAlphabet(
   };
   const conversationalReply = async (brief: {
     readonly kind:
-      | "small_talk"
-      | "capabilities"
-      | "frustration"
-      | "out_of_scope"
-      | "language_question"
-      | "attachment_question"
-      | "ask_detail"
-      | "conversation"
-      | "knowledge_clarification"
-      | "price_policy";
+      | 'small_talk'
+      | 'capabilities'
+      | 'frustration'
+      | 'out_of_scope'
+      | 'language_question'
+      | 'attachment_question'
+      | 'ask_detail'
+      | 'conversation'
+      | 'knowledge_clarification'
+      | 'price_policy';
     readonly convey: string;
     readonly ask: string;
   }): Promise<string | undefined> => {
@@ -1518,24 +1518,24 @@ async function runAgentTurnLegacyAlphabet(
         },
         input.attachment,
       );
-      const reply = await stopwatch.time("respond", () =>
+      const reply = await stopwatch.time('respond', () =>
         llm.withTools({
-          tier: "FAST",
-          purpose: "respond",
+          tier: 'FAST',
+          purpose: 'respond',
           system: prompt.system,
-          messages: [{ role: "user", text: prompt.user }],
+          messages: [{ role: 'user', text: prompt.user }],
           tools: [],
           maxOutputTokens: deps.maxOutputTokens.respond,
         }),
       );
-      if (reply.stopReason !== "end" || !reply.text.trim()) return undefined;
+      if (reply.stopReason !== 'end' || !reply.text.trim()) return undefined;
       // The model's way to decline a question it cannot answer without facts.
       if (/\bNO_ANSWER\b/u.test(reply.text)) return undefined;
       // ADR 108: "a colleague will check" is no answer; the system hands over.
-      if (brief.kind === "conversation" && defersToPerson(reply.text))
+      if (brief.kind === 'conversation' && defersToPerson(reply.text))
         return undefined;
       const text = guard(reply.text).rendered?.trim();
-      const last = [...input.history].reverse().find((h) => h.role === "agent");
+      const last = [...input.history].reverse().find((h) => h.role === 'agent');
       if (!text || (last && last.text.trim() === text)) return undefined;
       return text;
     } catch (error: unknown) {
@@ -1545,8 +1545,8 @@ async function runAgentTurnLegacyAlphabet(
     }
   };
   const guard = (text: string): ReturnType<typeof checkDraft> =>
-    stopwatch.timeSync("guardrail", () => {
-      if (intent !== "attachment_question") {
+    stopwatch.timeSync('guardrail', () => {
+      if (intent !== 'attachment_question') {
         facts.addClockIfReferenced(text, now(), deps.scope);
         facts.addProfileIfReferenced(
           text,
@@ -1561,7 +1561,7 @@ async function runAgentTurnLegacyAlphabet(
         customerTexts: [
           input.customerText,
           ...input.history
-            .filter((h) => h.role === "customer")
+            .filter((h) => h.role === 'customer')
             .map((h) => h.text),
         ],
         timeZone: input.timeZone,
@@ -1581,15 +1581,15 @@ async function runAgentTurnLegacyAlphabet(
       });
     });
 
-  if (intent === "attachment_question") {
+  if (intent === 'attachment_question') {
     const reply = await conversationalReply({
-      kind: "attachment_question",
-      convey: "",
-      ask: "",
+      kind: 'attachment_question',
+      convey: '',
+      ask: '',
     });
     return reply
-      ? finish(reply, "ANSWERED")
-      : finish(locale().templates.videoAskQuestion, "CLARIFICATION_REQUIRED");
+      ? finish(reply, 'ANSWERED')
+      : finish(locale().templates.videoAskQuestion, 'CLARIFICATION_REQUIRED');
   }
 
   // Catalog titles as fact references rendered by code (AUD-10): a title
@@ -1601,7 +1601,7 @@ async function runAgentTurnLegacyAlphabet(
         .reverse()
         .find(
           (f) =>
-            f.value.kind === "title" &&
+            f.value.kind === 'title' &&
             f.value.text === item.title &&
             f.provenance.sourceEntityId === item.sourceEntityId,
         );
@@ -1611,50 +1611,50 @@ async function runAgentTurnLegacyAlphabet(
   // and a closing line. An empty list and a failed read need different replies.
   // ADR 109: a pack may collect the request instead of reporting "not found".
   const collectRequest =
-    pack.noResults === "collect_request" &&
-    pack.slots.some((slot) => slot.requiredFor.includes("handover"));
+    pack.noResults === 'collect_request' &&
+    pack.slots.some((slot) => slot.requiredFor.includes('handover'));
   const catalogList = async (
     lead: readonly string[],
     close: readonly string[],
   ): Promise<
-    | { kind: "listed"; text: string; references: string[] }
-    | { kind: "empty" | "unavailable" }
+    | { kind: 'listed'; text: string; references: string[] }
+    | { kind: 'empty' | 'unavailable' }
   > => {
-    if (!tools || !tools.available().includes("search_catalog"))
-      return { kind: "unavailable" };
-    const listed = await stopwatch.time("search", () =>
+    if (!tools || !tools.available().includes('search_catalog'))
+      return { kind: 'unavailable' };
+    const listed = await stopwatch.time('search', () =>
       tools.browseCatalog(Math.max(pack.maxOptionsShown, OVERVIEW_LIMIT)),
     );
-    if (!listed.ok) return { kind: "unavailable" };
-    if (listed.items.length === 0) return { kind: "empty" };
+    if (!listed.ok) return { kind: 'unavailable' };
+    if (listed.items.length === 0) return { kind: 'empty' };
     const lines = titleLines(listed.items, OVERVIEW_LIMIT);
-    if (lines.length === 0) return { kind: "unavailable" };
+    if (lines.length === 0) return { kind: 'unavailable' };
     const checked = guard(
-      [...lead, ...lines, ...close].filter((line) => line).join("\n"),
+      [...lead, ...lines, ...close].filter((line) => line).join('\n'),
     );
     return checked.rendered
       ? {
-          kind: "listed",
+          kind: 'listed',
           text: checked.rendered,
           references: [...(checked.references ?? [])],
         }
-      : { kind: "unavailable" };
+      : { kind: 'unavailable' };
   };
 
   // ADR 073: "which languages do you speak / can I write in X" is answered
   // from the locale's list of reply languages, worded by the model.
-  if (intent === "language_question" && switchedFor !== "repeat") {
+  if (intent === 'language_question' && switchedFor !== 'repeat') {
     const spokenLine = locale().templates.languagesSpoken;
-    const next = firstMissing(pack, slots, "search");
+    const next = firstMissing(pack, slots, 'search');
     const tail = next?.questions[localeId] ?? locale().templates.anythingElse;
     const worded = await conversationalReply({
-      kind: "language_question",
+      kind: 'language_question',
       convey: spokenLine,
       ask: tail,
     });
     return finish(
       worded ?? unrepeated(`${spokenLine} ${tail}`.trim()),
-      "ANSWERED",
+      'ANSWERED',
       {
         askedSlot: next?.key,
       },
@@ -1666,14 +1666,14 @@ async function runAgentTurnLegacyAlphabet(
   const knowledgeOnly =
     !schedulingTurn &&
     tools !== undefined &&
-    !tools.available().includes("search_catalog") &&
-    tools.available().includes("knowledge_search");
+    !tools.available().includes('search_catalog') &&
+    tools.available().includes('knowledge_search');
   // Owner 2026-12-14: a VERBATIM pack answers from the business's own Q&A
   // first, whatever the intent label; only a relevant passage ends the turn.
   if (
-    pack.knowledge.answerMode === "VERBATIM" &&
+    pack.knowledge.answerMode === 'VERBATIM' &&
     pack.knowledge.searchDetailsBeforeCatalog === true &&
-    tools?.available().includes("knowledge_search") === true &&
+    tools?.available().includes('knowledge_search') === true &&
     !fromComment &&
     !schedulingTurn &&
     !policyOutcome &&
@@ -1681,14 +1681,14 @@ async function runAgentTurnLegacyAlphabet(
     !(intent !== undefined && NO_QUESTION_INTENTS.has(intent)) &&
     // A message that only states a detail ("I want to go to X") is a step.
     (!gaveSlot ||
-      intent === "details" ||
+      intent === 'details' ||
       QUESTION_MARKS.test(input.customerText))
   ) {
     // The message alone: the context a short follow-up gets below would
     // blur a short question against a stored one.
     let found: ToolOutcome;
     try {
-      found = await stopwatch.time("search", () =>
+      found = await stopwatch.time('search', () =>
         tools.searchKnowledge(normalizeQuery(input.customerText)),
       );
     } catch (error: unknown) {
@@ -1703,7 +1703,7 @@ async function runAgentTurnLegacyAlphabet(
     const official = facts
       .list()
       .flatMap((fact) =>
-        fact.value.kind === "knowledge" &&
+        fact.value.kind === 'knowledge' &&
         fact.value.regulated &&
         (fact.provenance.validUntil === undefined ||
           Date.parse(fact.provenance.validUntil) > now().getTime())
@@ -1712,11 +1712,11 @@ async function runAgentTurnLegacyAlphabet(
       );
     const answer = await storedAnswer(found, true);
     const passage =
-      intent === "regulated_info" && !official.includes(answer ?? "")
+      intent === 'regulated_info' && !official.includes(answer ?? '')
         ? undefined
         : answer;
     if (passage) {
-      route = "answer_first";
+      route = 'answer_first';
       return (
         languageStop(
           decideBeforeFacts(
@@ -1727,7 +1727,7 @@ async function runAgentTurnLegacyAlphabet(
             modelLocale,
             languagePolicy,
           ),
-        ) ?? finish(passage, "ANSWERED")
+        ) ?? finish(passage, 'ANSWERED')
       );
     }
   }
@@ -1739,52 +1739,52 @@ async function runAgentTurnLegacyAlphabet(
   if (
     opening &&
     !fromComment &&
-    (intent === "greeting" || intent === "small_talk") &&
+    (intent === 'greeting' || intent === 'small_talk') &&
     !gaveSlot
   ) {
     // Owner 2026-12-07: "Yaxshi" after the greeting is small talk, not a
     // cue for request details; those wait for a real request (price, demo).
-    if (lastAgentText === undefined) return finish(opening, "ANSWERED");
+    if (lastAgentText === undefined) return finish(opening, 'ANSWERED');
   }
   const talkReply = async (
-    kind: "capabilities" | "small_talk" | "frustration",
+    kind: 'capabilities' | 'small_talk' | 'frustration',
   ): Promise<AgentTurnResult> => {
     const lead =
-      kind === "capabilities"
+      kind === 'capabilities'
         ? (pack.capabilities[localeId] ?? locale().templates.capabilities)
-        : kind === "small_talk"
+        : kind === 'small_talk'
           ? locale().templates.smallTalk
           : locale().templates.frustration;
-    const next = firstMissing(pack, slots, "search");
+    const next = firstMissing(pack, slots, 'search');
     // Small talk asks only a detail the search needs, never "anything else?".
     const tail =
       next?.questions[localeId] ??
-      (kind === "small_talk" ? "" : locale().templates.anythingElse);
+      (kind === 'small_talk' ? '' : locale().templates.anythingElse);
     const worded = await conversationalReply({
       kind,
       // Small talk answers the message itself; the template is only a
       // fallback, never something to convey.
-      convey: kind === "small_talk" ? "" : lead,
+      convey: kind === 'small_talk' ? '' : lead,
       ask: tail,
     });
-    return finish(worded ?? unrepeated(`${lead} ${tail}`.trim()), "ANSWERED", {
-      askedSlot: kind === "frustration" ? FRUSTRATION_MARK : next?.key,
+    return finish(worded ?? unrepeated(`${lead} ${tail}`.trim()), 'ANSWERED', {
+      askedSlot: kind === 'frustration' ? FRUSTRATION_MARK : next?.key,
     });
   };
   if (
-    switchedFor !== "repeat" &&
+    switchedFor !== 'repeat' &&
     // Owner 2026-12-02: without a catalog, capabilities and a frustrated
     // remark go through the knowledge search first and then a model reply
     // (below); small talk is answered there without a search (2026-12-07).
     // A lone frustration there never counts toward the COMPLAINT hand-over.
     !knowledgeOnly &&
-    (intent === "capabilities" ||
-      intent === "small_talk" ||
-      intent === "frustration")
+    (intent === 'capabilities' ||
+      intent === 'small_talk' ||
+      intent === 'frustration')
   ) {
     const previous = input.progress?.priorTurns.at(-1);
-    if (intent === "frustration" && previous?.askedSlot === FRUSTRATION_MARK)
-      return handover("COMPLAINT");
+    if (intent === 'frustration' && previous?.askedSlot === FRUSTRATION_MARK)
+      return handover('COMPLAINT');
     return talkReply(intent);
   }
 
@@ -1792,24 +1792,24 @@ async function runAgentTurnLegacyAlphabet(
   // the assistant can do and the next question, all rendered by code. The
   // slots win over the label: a message that gave a slot is not refused. The
   // second such request in a row offers a person instead of repeating.
-  if (intent === "out_of_scope" && !gaveSlot && switchedFor !== "repeat") {
+  if (intent === 'out_of_scope' && !gaveSlot && switchedFor !== 'repeat') {
     const previous = input.progress?.priorTurns.at(-1);
     const again = previous?.askedSlot === OUT_OF_SCOPE_MARK;
     const lead = locale().templates.outOfScope;
     const what = pack.capabilities[localeId] ?? locale().templates.capabilities;
-    const next = firstMissing(pack, slots, "search");
+    const next = firstMissing(pack, slots, 'search');
     const tail = next?.questions[localeId] ?? locale().templates.anythingElse;
     const template = again
       ? `${lead} ${locale().templates.offerOperator}`
       : `${lead} ${what} ${tail}`.trim();
     const worded = await conversationalReply({
-      kind: "out_of_scope",
+      kind: 'out_of_scope',
       convey: again
         ? `${lead} ${locale().templates.offerOperator}`
         : `${lead} ${what}`,
-      ask: again ? "" : tail,
+      ask: again ? '' : tail,
     });
-    return finish(worded ?? unrepeated(template), "ANSWERED", {
+    return finish(worded ?? unrepeated(template), 'ANSWERED', {
       askedSlot: OUT_OF_SCOPE_MARK,
     });
   }
@@ -1817,7 +1817,7 @@ async function runAgentTurnLegacyAlphabet(
   // A question about what the law or an authority requires is answered only
   // from verified, recent regulated knowledge; otherwise nobody answers it but
   // a person. No search slots are asked for it.
-  const regulated = intent === "regulated_info";
+  const regulated = intent === 'regulated_info';
   const hasHandoverContact = input.contact?.hasPhone || input.contact?.givenNow;
   const waitingForRequiredContact =
     pack.requireHandoverContact && !hasHandoverContact;
@@ -1829,24 +1829,24 @@ async function runAgentTurnLegacyAlphabet(
   const collectDetailsThenHandover = async (
     wanted: boolean,
     afterAnswer: boolean,
-    lead = "",
+    lead = '',
     // False when the ask is appended to an answer the model writes anyway.
     wordAsk = true,
   ): Promise<AgentTurnResult | undefined> => {
     // A price question in a pack that hides prices first hears why no number
     // is given (owner 2026-12-07: a bare detail question read as ignoring it).
-    const priceAsked = pack.hidePrices && intent === "price";
+    const priceAsked = pack.hidePrices && intent === 'price';
     const opener =
       lead ||
       (priceAsked
-        ? commercial.priceHandling === "CUSTOM_QUOTE"
+        ? commercial.priceHandling === 'CUSTOM_QUOTE'
           ? locale().templates.customQuote
           : locale().templates.priceOnRequest
         : // A decline is acknowledged before the next detail is asked.
           collectRequest &&
             customerDeclinedPhone(input.customerText, [], locales.all())
           ? locale().templates.offerDeclined
-          : "");
+          : '');
     const say = (text: string): string => (opener ? `${opener} ${text}` : text);
     const lastAsked = input.progress?.priorTurns.at(-1)?.askedSlot;
     const answeredHandoverSlot =
@@ -1854,16 +1854,16 @@ async function runAgentTurnLegacyAlphabet(
       pack.slots.some(
         (slot) =>
           slot.key === lastAsked &&
-          slot.requiredFor.includes("handover") &&
+          slot.requiredFor.includes('handover') &&
           slots[slot.key] !== undefined,
       );
     // A pack that collects no details hands a wanted question over at once,
     // exactly as before ADR 102.
-    if (!pack.slots.some((slot) => slot.requiredFor.includes("handover")))
+    if (!pack.slots.some((slot) => slot.requiredFor.includes('handover')))
       return wanted
-        ? handover("NO_DATA", {}, say(locale().templates.handover.NO_DATA))
+        ? handover('NO_DATA', {}, say(locale().templates.handover.NO_DATA))
         : undefined;
-    const complete = firstMissing(pack, slots, "handover") === undefined;
+    const complete = firstMissing(pack, slots, 'handover') === undefined;
     // Every detail known and this message gave a detail or a contact: on to
     // the phone step or the hand-over. Any other message (owner 2026-12-02:
     // "dastur haqida" after the phone question) is answered instead.
@@ -1872,7 +1872,7 @@ async function runAgentTurnLegacyAlphabet(
     // one ("8" -> "8 nafar") is not new (sim soft-03 handed over on "why?").
     const gaveDetail = pack.slots.some(
       (slot) =>
-        slot.requiredFor.includes("handover") &&
+        slot.requiredFor.includes('handover') &&
         before[slot.key] === undefined &&
         slots[slot.key] !== undefined,
     );
@@ -1882,7 +1882,7 @@ async function runAgentTurnLegacyAlphabet(
       !((complete || pack.requireHandoverContact) && (gaveDetail || givenNow))
     )
       return undefined;
-    const detail = firstMissing(pack, slots, "handover");
+    const detail = firstMissing(pack, slots, 'handover');
     // Asked once and still missing: never loop, a person takes it from here.
     // shortcut: "once" looks back over the loaded prior turns (the stuck
     // window), not the whole chat; widen the query if a re-ask shows up later.
@@ -1904,14 +1904,14 @@ async function runAgentTurnLegacyAlphabet(
       // question is the fallback.
       const worded = wordAsk
         ? await conversationalReply({
-            kind: "ask_detail",
+            kind: 'ask_detail',
             convey:
               opener ||
-              "This detail helps prepare an offer that fits the customer.",
+              'This detail helps prepare an offer that fits the customer.',
             ask: question,
           })
         : undefined;
-      return finish(worded ?? say(question), "ASKED_SLOT", {
+      return finish(worded ?? say(question), 'ASKED_SLOT', {
         askedSlot: detail.key,
       });
     }
@@ -1924,7 +1924,7 @@ async function runAgentTurnLegacyAlphabet(
       // ADR 109: a collecting pack ends here with the no-contact handover.
       return !collectRequest &&
         customerDeclinedPhone(input.customerText, [], locales.all())
-        ? finish(unrepeated(say(locale().templates.offerDeclined)), "ANSWERED")
+        ? finish(unrepeated(say(locale().templates.offerDeclined)), 'ANSWERED')
         : undefined;
     if (
       waitingForRequiredContact &&
@@ -1937,15 +1937,15 @@ async function runAgentTurnLegacyAlphabet(
       const worded = await conversationalReply(
         priceAsked
           ? {
-              kind: "price_policy",
+              kind: 'price_policy',
               convey: `${opener} Once the customer leaves a contact, we can send the exact offer; meanwhile they may keep asking questions here.`,
-              ask: "",
+              ask: '',
             }
           : {
-              kind: "conversation",
+              kind: 'conversation',
               convey:
-                "A contact lets us send the exact offer. The customer may keep asking questions here meanwhile.",
-              ask: "",
+                'A contact lets us send the exact offer. The customer may keep asking questions here meanwhile.',
+              ask: '',
             },
       );
       const answer =
@@ -1957,8 +1957,8 @@ async function runAgentTurnLegacyAlphabet(
       // after the answer, instead of waiting forever.
       // A question mark in the answer must not suppress the ask here, or a
       // required contact would never reach the cap (ADR 108).
-      const again = contactAskFor(answer.replace(/[?？؟]/gu, "."));
-      return finish(again ? `${answer}\n\n${again}` : answer, "ANSWERED", {
+      const again = contactAskFor(answer.replace(/[?？؟]/gu, '.'));
+      return finish(again ? `${answer}\n\n${again}` : answer, 'ANSWERED', {
         ...(again ? { phoneRequested: true } : {}),
       });
     }
@@ -1972,14 +1972,14 @@ async function runAgentTurnLegacyAlphabet(
         say(
           pack.contactQuestion?.[localeId] ?? locale().templates.phoneRequest,
         ),
-        "ANSWERED",
+        'ANSWERED',
         { phoneRequested: true },
       );
     // Every detail collected: a distinct reason, and the pack may word the
     // customer text (ADR 102); missing details keep the generic NO_DATA.
     return detail || waitingForRequiredContact
-      ? handover("NO_DATA")
-      : handover("REQUEST_COMPLETE", {}, pack.handoverMessage?.[localeId]);
+      ? handover('NO_DATA')
+      : handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId]);
   };
   // ADR 060: no catalog tool but a knowledge tool = a knowledge turn. It
   // answers only from retrieved knowledge facts, so there is no catalog
@@ -1990,18 +1990,18 @@ async function runAgentTurnLegacyAlphabet(
   const completedHandoverDetailsWithKnowledge =
     pack.knowledge.searchDetailsBeforeCatalog === true &&
     input.contact?.givenNow !== true &&
-    intent !== "price" &&
-    intent !== "booking_interest" &&
-    intent !== "greeting" &&
-    intent !== "small_talk" &&
-    firstMissing(pack, slots, "handover") === undefined;
+    intent !== 'price' &&
+    intent !== 'booking_interest' &&
+    intent !== 'greeting' &&
+    intent !== 'small_talk' &&
+    firstMissing(pack, slots, 'handover') === undefined;
   const generalQuestion =
     !knowledgeOnly &&
     !schedulingTurn &&
     tools !== undefined &&
-    tools.available().includes("knowledge_search") &&
-    ((intent === "details" &&
-      (firstMissing(pack, slots, "search") !== undefined ||
+    tools.available().includes('knowledge_search') &&
+    ((intent === 'details' &&
+      (firstMissing(pack, slots, 'search') !== undefined ||
         pack.knowledge.searchDetailsBeforeCatalog === true)) ||
       completedHandoverDetailsWithKnowledge);
   const knowledgeTurn =
@@ -2030,17 +2030,17 @@ async function runAgentTurnLegacyAlphabet(
     ([key, entry]) =>
       before[key]?.value !== entry.value &&
       pack.slots.find((slot) => slot.key === key)?.searchFilter?.kind ===
-        "title",
+        'title',
   );
   const titleKnown = pack.slots.some(
     (slot) =>
-      slot.searchFilter?.kind === "title" && slots[slot.key] !== undefined,
+      slot.searchFilter?.kind === 'title' && slots[slot.key] !== undefined,
   );
   const overviewWanted =
-    intent === "catalog_overview" ||
-    switchedFor === "repeat" ||
-    (switchedFor === "content" &&
-      (intent === "search" || intent === "details") &&
+    intent === 'catalog_overview' ||
+    switchedFor === 'repeat' ||
+    (switchedFor === 'content' &&
+      (intent === 'search' || intent === 'details') &&
       !titleKnown);
   if (
     overviewWanted &&
@@ -2061,38 +2061,38 @@ async function runAgentTurnLegacyAlphabet(
     );
     if (unsureLanguage) return unsureLanguage;
     const next =
-      firstMissing(pack, slots, "search") ??
-      firstMissing(pack, slots, "handover");
+      firstMissing(pack, slots, 'search') ??
+      firstMissing(pack, slots, 'handover');
     const listed = await catalogList(
       [locale().templates.catalogIntro],
       [next?.questions[localeId] ?? locale().templates.anythingElse],
     );
-    if (listed.kind === "listed")
-      return finish(listed.text, "ANSWERED", {
+    if (listed.kind === 'listed')
+      return finish(listed.text, 'ANSWERED', {
         askedSlot: next?.key,
         shownFactIds: listed.references,
       });
-    if (intent === "catalog_overview" && collectRequest) {
+    if (intent === 'catalog_overview' && collectRequest) {
       // ADR 109: never "the catalog is empty": the business arranges any
       // destination, so the customer is asked where they want to go.
-      const next = firstMissing(pack, slots, "search");
+      const next = firstMissing(pack, slots, 'search');
       const question =
         next?.questions[localeId] ?? locale().templates.anythingElse;
       const worded = await conversationalReply({
-        kind: "ask_detail",
+        kind: 'ask_detail',
         convey:
-          "The business can arrange the request through its partners and prepare suitable options. Never say a list or catalog is empty or missing.",
+          'The business can arrange the request through its partners and prepare suitable options. Never say a list or catalog is empty or missing.',
         ask: question,
       });
-      return finish(worded ?? question, "ANSWERED", { askedSlot: next?.key });
+      return finish(worded ?? question, 'ANSWERED', { askedSlot: next?.key });
     }
-    if (intent === "catalog_overview") {
+    if (intent === 'catalog_overview') {
       const templates = locale().templates;
       const notice =
-        listed.kind === "empty"
+        listed.kind === 'empty'
           ? templates.catalogEmpty
           : templates.catalogUnavailable;
-      return finish(`${notice} ${templates.offerOperator}`, "NO_RESULTS");
+      return finish(`${notice} ${templates.offerOperator}`, 'NO_RESULTS');
     }
   }
 
@@ -2101,42 +2101,42 @@ async function runAgentTurnLegacyAlphabet(
   // dates can be shown without a price.
   if (
     pack.hidePrices &&
-    intent === "price" &&
+    intent === 'price' &&
     !knowledgeTurn &&
     !regulated &&
     !schedulingTurn
   ) {
     // An answered detail is not a trigger here: the catalog answer comes
     // first and the next detail is asked after it (nextQuestion).
-    const details = await collectDetailsThenHandover(intent === "price", false);
+    const details = await collectDetailsThenHandover(intent === 'price', false);
     if (details) return details;
   }
 
   const missing =
     regulated || schedulingTurn || knowledgeTurn
       ? undefined
-      : firstMissing(pack, slots, "search");
+      : firstMissing(pack, slots, 'search');
   if (missing) {
     // ADR 072: the same question right after an answer that did not give the
     // slot is never repeated word for word: it says so and adds a hint.
     const askedAgain =
-      intent !== "greeting" &&
+      intent !== 'greeting' &&
       input.progress?.priorTurns.at(-1)?.askedSlot === missing.key;
     const unclear = invalid.includes(missing.key) || askedAgain;
     const prefix = unclear
       ? `${locale().templates.notUnderstood} `
-      : intent === "greeting" ||
+      : intent === 'greeting' ||
           (intent === undefined && input.history.length === 0)
         ? `${locale().templates.greeting} `
-        : "";
-    const hint = unclear ? (missing.retryHint?.[localeId] ?? "") : "";
-    const question = `${missing.questions[localeId] ?? ""} ${hint}`.trim();
+        : '';
+    const hint = unclear ? (missing.retryHint?.[localeId] ?? '') : '';
+    const question = `${missing.questions[localeId] ?? ''} ${hint}`.trim();
     // Owner 2026-11-30 ("the bot only sends the pack's text"): the model
     // answers the message and asks for the detail in its own words; the
     // pack's question is the fallback when it fails or breaks a rule.
     const worded = await conversationalReply({
-      kind: "ask_detail",
-      convey: "",
+      kind: 'ask_detail',
+      convey: '',
       // The bare question: the small model copied the hint word for word.
       ask: missing.questions[localeId] ?? question,
     });
@@ -2144,7 +2144,7 @@ async function runAgentTurnLegacyAlphabet(
     const fallback = prefix.includes(question)
       ? prefix
       : `${prefix}${question}`;
-    return finish(worded ?? fallback.trim(), "ASKED_SLOT", {
+    return finish(worded ?? fallback.trim(), 'ASKED_SLOT', {
       askedSlot: missing.key,
     });
   }
@@ -2153,8 +2153,8 @@ async function runAgentTurnLegacyAlphabet(
   // asks nothing, so nothing is searched. (On staging, "hello" in a
   // conversation that already had a subject ran the catalog search and ended
   // in a NO_DATA hand-over.)
-  if (intent === "greeting")
-    return finish(locale().templates.greeting, "ANSWERED");
+  if (intent === 'greeting')
+    return finish(locale().templates.greeting, 'ANSWERED');
 
   // Commercial facts need a language the customer demonstrably uses.
   const unsure = languageStop(
@@ -2177,11 +2177,11 @@ async function runAgentTurnLegacyAlphabet(
     if (
       !tools ||
       !deps.connector ||
-      !tools.available().includes("knowledge_search")
+      !tools.available().includes('knowledge_search')
     )
-      return handover("LEGAL_UNVERIFIED");
+      return handover('LEGAL_UNVERIFIED');
     try {
-      knowledgeOutcome = await stopwatch.time("search", () =>
+      knowledgeOutcome = await stopwatch.time('search', () =>
         tools.searchKnowledge(input.customerText),
       );
     } catch (error: unknown) {
@@ -2197,29 +2197,29 @@ async function runAgentTurnLegacyAlphabet(
       .list()
       .some(
         (fact) =>
-          fact.value.kind === "knowledge" &&
+          fact.value.kind === 'knowledge' &&
           fact.value.regulated &&
           (fact.provenance.validUntil === undefined ||
             Date.parse(fact.provenance.validUntil) > now().getTime()),
       );
     if (
       !knowledgeOutcome.ok ||
-      knowledgeOutcome.outcome !== "FOUND" ||
+      knowledgeOutcome.outcome !== 'FOUND' ||
       !verified
     )
-      return handover("LEGAL_UNVERIFIED");
+      return handover('LEGAL_UNVERIFIED');
   } else if (knowledgeTurn) {
     // Owner 2026-12-07: "Yaxshi, rahmat" is answered as small talk; no
     // knowledge search and no request-detail question appended to it.
-    if (intent === "small_talk" && !gaveSlot) {
+    if (intent === 'small_talk' && !gaveSlot) {
       const worded = await conversationalReply({
-        kind: "small_talk",
-        convey: "",
-        ask: "",
+        kind: 'small_talk',
+        convey: '',
+        ask: '',
       });
       return finish(
         worded ?? unrepeated(locale().templates.smallTalk),
-        "ANSWERED",
+        'ANSWERED',
       );
     }
     // Commercial facts (price, availability, booking) exist only as catalog
@@ -2236,16 +2236,16 @@ async function runAgentTurnLegacyAlphabet(
     // A bare phone or detail is a step: its text is never sent to a search.
     const answerFirst =
       completedHandoverDetailsWithKnowledge ||
-      (intent !== "price" &&
-        intent !== "booking_interest" &&
+      (intent !== 'price' &&
+        intent !== 'booking_interest' &&
         ((intent !== undefined && QUESTION_INTENTS.has(intent)) ||
           (!gaveSlot && input.contact?.givenNow !== true)));
-    route = answerFirst ? "answer_first" : "detail_step";
+    route = answerFirst ? 'answer_first' : 'detail_step';
     const details = await collectDetailsThenHandover(
       (intent !== undefined && KNOWLEDGE_TURN_HANDOVER_INTENTS.has(intent)) ||
-        (collectRequest && firstMissing(pack, slots, "handover") !== undefined),
+        (collectRequest && firstMissing(pack, slots, 'handover') !== undefined),
       true,
-      "",
+      '',
       !answerFirst,
     );
     if (details && !answerFirst) return details;
@@ -2254,7 +2254,7 @@ async function runAgentTurnLegacyAlphabet(
     try {
       knowledgeOutcome =
         policyOutcome ??
-        (await stopwatch.time("search", () =>
+        (await stopwatch.time('search', () =>
           tools!.searchKnowledge(
             knowledgeQuery(input.customerText, input.history),
           ),
@@ -2265,7 +2265,7 @@ async function runAgentTurnLegacyAlphabet(
           return (
             pendingStep ??
             (await collectDetailsThenHandover(true, true)) ??
-            handover("NO_DATA")
+            handover('NO_DATA')
           );
         return handover(budgetHandoverReason(error.reason), {
           budgetStop: error.reason,
@@ -2277,16 +2277,16 @@ async function runAgentTurnLegacyAlphabet(
     // asks them and the phone first, so the person who answers can call back.
     const knowledgeFound =
       knowledgeOutcome?.ok === true &&
-      knowledgeOutcome.outcome === "FOUND" &&
-      (pack.knowledge.answerMode === "VERBATIM"
+      knowledgeOutcome.outcome === 'FOUND' &&
+      (pack.knowledge.answerMode === 'VERBATIM'
         ? (await storedAnswer(knowledgeOutcome, searchedAlone)) !== undefined
-        : facts.list().some((fact) => fact.value.kind === "knowledge"));
-    if (knowledgeFound && pack.knowledge.answerMode === "VERBATIM") {
+        : facts.list().some((fact) => fact.value.kind === 'knowledge'));
+    if (knowledgeFound && pack.knowledge.answerMode === 'VERBATIM') {
       const passage =
         knowledgeOutcome &&
         (await storedAnswer(knowledgeOutcome, searchedAlone));
-      if (!passage) return handover("NO_DATA");
-      return finish(passage, "ANSWERED", {
+      if (!passage) return handover('NO_DATA');
+      return finish(passage, 'ANSWERED', {
         ...(pendingStep ? { askedSlot: pendingStep.askedSlot } : {}),
       });
     }
@@ -2294,12 +2294,12 @@ async function runAgentTurnLegacyAlphabet(
       return (
         pendingStep ??
         (await collectDetailsThenHandover(true, true)) ??
-        handover("NO_DATA")
+        handover('NO_DATA')
       );
     }
     if (!completedHandoverDetailsWithKnowledge && !knowledgeFound) {
-      if (intent === "capabilities" || intent === "catalog_overview")
-        return talkReply("capabilities");
+      if (intent === 'capabilities' || intent === 'catalog_overview')
+        return talkReply('capabilities');
       // The code has already selected the next required request detail or
       // contact step. A KB miss must not replace that deterministic step with
       // a generic LLM clarification.
@@ -2313,12 +2313,12 @@ async function runAgentTurnLegacyAlphabet(
         // Unset first: this reply carries the question itself.
         pendingStep = undefined;
         const worded = await conversationalReply({
-          kind: "ask_detail",
-          convey: "",
+          kind: 'ask_detail',
+          convey: '',
           ask: question,
         });
         return worded
-          ? finish(worded, "ASKED_SLOT", { askedSlot: step.askedSlot })
+          ? finish(worded, 'ASKED_SLOT', { askedSlot: step.askedSlot })
           : step;
       }
       // Rule (owner 2026-12-02): nothing found is not yet "no data". The model
@@ -2327,11 +2327,11 @@ async function runAgentTurnLegacyAlphabet(
       // the guardrail blocks hard facts, and the model says NO_ANSWER when it
       // would need one. Only then does the old hand-over path run.
       const worded = await conversationalReply({
-        kind: "conversation",
-        convey: "",
-        ask: "",
+        kind: 'conversation',
+        convey: '',
+        ask: '',
       });
-      if (worded) return finish(worded, "ANSWERED");
+      if (worded) return finish(worded, 'ANSWERED');
       // A failed retrieval (provider outage, embedding model mismatch) is not
       // "nothing found": it keeps the old hand-over path, never a claim that
       // the knowledge was searched.
@@ -2346,28 +2346,28 @@ async function runAgentTurnLegacyAlphabet(
         if (
           input.contact?.phoneRequested === true &&
           input.contact.givenNow !== true &&
-          firstMissing(pack, slots, "handover") === undefined
+          firstMissing(pack, slots, 'handover') === undefined
         )
-          return handover("NO_DATA");
+          return handover('NO_DATA');
         return (
-          (await collectDetailsThenHandover(true, true)) ?? handover("NO_DATA")
+          (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
         );
       }
       // Small talk and a frustrated remark need no knowledge: a short human
       // reply, never "not confirmed".
-      if (intent === "small_talk" || intent === "frustration")
+      if (intent === 'small_talk' || intent === 'frustration')
         return finish(
           unrepeated(
-            intent === "small_talk"
+            intent === 'small_talk'
               ? locale().templates.smallTalk
               : locale().templates.frustration,
           ),
-          "ANSWERED",
+          'ANSWERED',
         );
       // A pack that needs a detail to know what is wanted (a title slot,
       // e.g. a request without its subject) asks for that detail, not a
       // generic "what exactly do you mean?" (owner task 2026-12-07).
-      const searchDetail = firstMissing(pack, slots, "search");
+      const searchDetail = firstMissing(pack, slots, 'search');
       const searchQuestion = searchDetail?.questions[localeId];
       if (
         searchDetail &&
@@ -2375,11 +2375,11 @@ async function runAgentTurnLegacyAlphabet(
         input.progress?.priorTurns.at(-1)?.askedSlot !== searchDetail.key
       ) {
         const worded = await conversationalReply({
-          kind: "ask_detail",
-          convey: "This detail shows which option fits the customer.",
+          kind: 'ask_detail',
+          convey: 'This detail shows which option fits the customer.',
           ask: searchQuestion,
         });
-        return finish(worded ?? searchQuestion, "ASKED_SLOT", {
+        return finish(worded ?? searchQuestion, 'ASKED_SLOT', {
           askedSlot: searchDetail.key,
         });
       }
@@ -2387,35 +2387,35 @@ async function runAgentTurnLegacyAlphabet(
       // contact or operator moment. Say it is not confirmed and ask one
       // clarifying question; the chat goes on here.
       const clarified = await conversationalReply({
-        kind: "knowledge_clarification",
-        convey: "",
-        ask: "",
+        kind: 'knowledge_clarification',
+        convey: '',
+        ask: '',
       });
       return finish(
         clarified ?? unrepeated(locale().templates.knowledgeClarification),
-        "CLARIFICATION_REQUIRED",
+        'CLARIFICATION_REQUIRED',
         { askedSlot: CLARIFY_MARK },
       );
     }
   } else if (
     !schedulingTurn &&
-    (!tools || !tools.available().includes("search_catalog"))
+    (!tools || !tools.available().includes('search_catalog'))
   ) {
     if (pack.requireHandoverContact)
       return (
-        (await collectDetailsThenHandover(true, true)) ?? handover("NO_DATA")
+        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
       );
-    return handover("NO_DATA");
+    return handover('NO_DATA');
   }
   // A scheduling turn needs no catalog search: its context is the service
   // list and the customer's own appointments (facts), loaded below.
   let search: ToolOutcome = {
     ok: true,
-    outcome: "NOT_FOUND",
-    summary: "",
+    outcome: 'NOT_FOUND',
+    summary: '',
     items: [],
   };
-  const searchDone = stopwatch.begin("search");
+  const searchDone = stopwatch.begin('search');
   try {
     if (schedulingTurn) {
       search = { ...search, summary: await tools!.schedulingContext() };
@@ -2447,7 +2447,7 @@ async function runAgentTurnLegacyAlphabet(
   if (!search.ok) {
     // CRM failure is distinct from missing data (addendum §3.4).
     return handover(
-      CONNECTOR_FAILURES.has(search.code) ? "CONNECTOR_UNAVAILABLE" : "NO_DATA",
+      CONNECTOR_FAILURES.has(search.code) ? 'CONNECTOR_UNAVAILABLE' : 'NO_DATA',
     );
   }
   if (!schedulingTurn && !knowledgeOutcome && search.items.length === 0) {
@@ -2461,8 +2461,8 @@ async function runAgentTurnLegacyAlphabet(
         // Never "your details were sent" without a contact: a colleague
         // continues in this chat (ADR 109, owner contact policy).
         (hasHandoverContact
-          ? handover("REQUEST_COMPLETE", {}, pack.handoverMessage?.[localeId])
-          : handover("NO_DATA", {}, locale().templates.contactNotGiven))
+          ? handover('REQUEST_COMPLETE', {}, pack.handoverMessage?.[localeId])
+          : handover('NO_DATA', {}, locale().templates.contactNotGiven))
       );
     const again =
       input.progress?.priorTurns.at(-1)?.askedSlot === NO_RESULTS_MARK;
@@ -2478,47 +2478,47 @@ async function runAgentTurnLegacyAlphabet(
       -1,
     );
     const reported =
-      markAt >= 0 && intent !== "search" && turns.length - 1 - markAt <= 1;
+      markAt >= 0 && intent !== 'search' && turns.length - 1 - markAt <= 1;
     if (reported && !gaveSlot && input.contact?.givenNow !== true) {
       const worded = await conversationalReply({
-        kind: "conversation",
-        convey: "",
-        ask: "",
+        kind: 'conversation',
+        convey: '',
+        ask: '',
       });
       return finish(
         worded ?? unrepeated(locale().templates.anythingElse),
-        "ANSWERED",
+        'ANSWERED',
       );
     }
     const titleSlot = pack.slots.find(
       (slot) =>
-        slot.requiredFor.includes("search") &&
-        slot.searchFilter?.kind === "title",
+        slot.requiredFor.includes('search') &&
+        slot.searchFilter?.kind === 'title',
     );
     const alternatives = again
       ? undefined
       : await catalogList(
           [locale().templates.noResults, locale().templates.catalogIntro],
           [
-            titleSlot?.questions[localeId] ?? "",
+            titleSlot?.questions[localeId] ?? '',
             // A pack that collects details and a contact before a person
             // takes over gets there step by step, not by an early offer.
-            pack.requireHandoverContact ? "" : locale().templates.offerOperator,
+            pack.requireHandoverContact ? '' : locale().templates.offerOperator,
           ],
         );
-    if (alternatives?.kind === "listed")
-      return finish(alternatives.text, "NO_RESULTS", {
+    if (alternatives?.kind === 'listed')
+      return finish(alternatives.text, 'NO_RESULTS', {
         askedSlot: NO_RESULTS_MARK,
         shownFactIds: alternatives.references,
       });
     // A pack that collects request details asks them and the phone before a
     // person takes the request over, as on a knowledge turn.
     if (
-      pack.slots.some((slot) => slot.requiredFor.includes("handover")) &&
+      pack.slots.some((slot) => slot.requiredFor.includes('handover')) &&
       !(
         input.contact?.phoneRequested &&
         !hasHandoverContact &&
-        firstMissing(pack, slots, "handover") === undefined
+        firstMissing(pack, slots, 'handover') === undefined
       )
     ) {
       const details = await collectDetailsThenHandover(
@@ -2530,15 +2530,15 @@ async function runAgentTurnLegacyAlphabet(
     }
     return finish(
       `${locale().templates.noResults} ${locale().templates.offerOperator}`,
-      "NO_RESULTS",
-      { handover: "NO_DATA" },
+      'NO_RESULTS',
+      { handover: 'NO_DATA' },
     );
   }
 
   // 6. Guardrail (also for the code-rendered fallback below), one
   // regeneration, then a safe code-rendered fallback.
   const quoteMissing =
-    firstMissing(pack, slots, "quote") ?? firstMissing(pack, slots, "handover");
+    firstMissing(pack, slots, 'quote') ?? firstMissing(pack, slots, 'handover');
   // ADR 073 A2: a detail asked for in the previous reply and still missing is
   // not asked again; the reply offers the options or a person instead.
   const askedBefore =
@@ -2560,9 +2560,9 @@ async function runAgentTurnLegacyAlphabet(
       : [];
     const checked =
       lines.length > 0
-        ? guard([locale().templates.optionsIntro, ...lines, tail].join("\n"))
+        ? guard([locale().templates.optionsIntro, ...lines, tail].join('\n'))
         : undefined;
-    return finish(checked?.rendered ?? tail, "FALLBACK", {
+    return finish(checked?.rendered ?? tail, 'FALLBACK', {
       ...extra,
       ...askedNow(tail),
       shownFactIds: [...(checked?.references ?? [])],
@@ -2574,17 +2574,17 @@ async function runAgentTurnLegacyAlphabet(
   // searching again or asking for their details only costs model rounds
   // (on staging a reply took four rounds and 25 s, two of them repeats).
   if (!knowledgeOutcome && search.ok && search.items.length > 0)
-    tools!.withhold(["search_catalog", "get_item_details"]);
+    tools!.withhold(['search_catalog', 'get_item_details']);
   // Same for knowledge: the code's search is in the prompt; on a question the
   // knowledge lacks (sim soft-08 "1C?") the model searched twice more and the
   // turn ran out of budget instead of answering or handing over.
-  if (knowledgeOutcome?.ok && knowledgeOutcome.outcome === "FOUND")
-    tools!.withhold(["knowledge_search"]);
+  if (knowledgeOutcome?.ok && knowledgeOutcome.outcome === 'FOUND')
+    tools!.withhold(['knowledge_search']);
   const nowDate = now();
   const today = {
     date: localDateIn(nowDate, input.timeZone),
-    weekday: new Intl.DateTimeFormat("en", {
-      weekday: "long",
+    weekday: new Intl.DateTimeFormat('en', {
+      weekday: 'long',
       timeZone: input.timeZone,
     }).format(nowDate),
   };
@@ -2630,7 +2630,7 @@ async function runAgentTurnLegacyAlphabet(
     tools!,
     stopwatch,
     replyPrompt,
-    intent === "price"
+    intent === 'price'
       ? (): string | undefined => verifiedQuoteDraft(facts.list())
       : undefined,
   );
@@ -2649,11 +2649,11 @@ async function runAgentTurnLegacyAlphabet(
         locale(),
         input.timeZone,
       ),
-      "ACTION_PROPOSED",
+      'ACTION_PROPOSED',
       {
         askedSlot: SCHEDULING_MARK,
         action: {
-          kind: "PROPOSE_SCHEDULED",
+          kind: 'PROPOSE_SCHEDULED',
           operation: change.operation,
           appointmentId: change.appointmentId,
           ...(change.replacesAppointmentId
@@ -2670,32 +2670,32 @@ async function runAgentTurnLegacyAlphabet(
       },
     );
   }
-  if (draft.kind === "refusal") return handover("GUARDRAIL");
-  if (draft.kind === "budget") {
+  if (draft.kind === 'refusal') return handover('GUARDRAIL');
+  if (draft.kind === 'budget') {
     const stop = llm.budget.snapshot.stopReason;
     // ADR 073 amendment 2026-12-01: a tool loop (round, tool-call or model-call
     // limit) on a non-price question still has the code's own search results;
     // show them instead of handing over.
     if (
-      (stop === "TOOL_ROUND_LIMIT" ||
-        stop === "TOOL_CALL_LIMIT" ||
-        stop === "CALL_LIMIT") &&
-      intent !== "price" &&
+      (stop === 'TOOL_ROUND_LIMIT' ||
+        stop === 'TOOL_CALL_LIMIT' ||
+        stop === 'CALL_LIMIT') &&
+      intent !== 'price' &&
       search.ok &&
       search.items.length > 0
     )
       return fallback();
     return handover(budgetHandoverReason(stop));
   }
-  if (draft.kind === "error")
-    return handover("LLM_UNAVAILABLE", { llmFailure: draft.code });
+  if (draft.kind === 'error')
+    return handover('LLM_UNAVAILABLE', { llmFailure: draft.code });
   // Truncated or empty drafts carry nothing to guard: use the code-rendered
   // option list, which contains only connector facts. The reason is kept so
   // logs and the simulation tell a cut-off reply from an empty one.
-  if (draft.kind === "truncated")
-    return fallback({ llmFailure: "LLM_TRUNCATED" });
-  if (draft.kind !== "draft" || draft.text.trim() === "")
-    return fallback({ llmFailure: "LLM_EMPTY_DRAFT" });
+  if (draft.kind === 'truncated')
+    return fallback({ llmFailure: 'LLM_TRUNCATED' });
+  if (draft.kind !== 'draft' || draft.text.trim() === '')
+    return fallback({ llmFailure: 'LLM_EMPTY_DRAFT' });
 
   // A deferral ("a colleague will clarify") next to knowledge that was found
   // is a wrong answer: reword once from the knowledge, else show the passage
@@ -2703,20 +2703,20 @@ async function runAgentTurnLegacyAlphabet(
   let draftText = draft.text;
   if (
     knowledgeOutcome?.ok &&
-    knowledgeOutcome.outcome === "FOUND" &&
+    knowledgeOutcome.outcome === 'FOUND' &&
     defersToPerson(draftText)
   ) {
     stopwatch.countRound();
-    const retry = await stopwatch.time("respond", () =>
+    const retry = await stopwatch.time('respond', () =>
       llm.withTools({
-        tier: "STRONG",
-        purpose: "respond",
+        tier: 'STRONG',
+        purpose: 'respond',
         system: replyPrompt.system,
         messages: [
           ...draft.messages,
           {
-            role: "user",
-            text: "The knowledge above answers this question. Answer it from the knowledge now; do not defer or promise a later answer.",
+            role: 'user',
+            text: 'The knowledge above answers this question. Answer it from the knowledge now; do not defer or promise a later answer.',
           },
         ],
         tools: [],
@@ -2726,14 +2726,14 @@ async function runAgentTurnLegacyAlphabet(
     const passage = facts
       .list()
       .flatMap((fact) =>
-        fact.value.kind === "knowledge" ? [fact.value.text] : [],
+        fact.value.kind === 'knowledge' ? [fact.value.text] : [],
       )[0];
     const reworded =
-      retry.stopReason === "end" && !defersToPerson(retry.text)
+      retry.stopReason === 'end' && !defersToPerson(retry.text)
         ? retry.text
         : passage?.slice(0, 600);
-    if (reworded === undefined || reworded.trim() === "")
-      return handover("NO_DATA");
+    if (reworded === undefined || reworded.trim() === '')
+      return handover('NO_DATA');
     draftText = reworded;
   }
   let checked = guard(draftText);
@@ -2745,17 +2745,17 @@ async function runAgentTurnLegacyAlphabet(
     try {
       const correction: LlmMessage[] = [
         ...draft.messages,
-        { role: "user", text: regenerationMessage(first, locale()) },
+        { role: 'user', text: regenerationMessage(first, locale()) },
       ];
       let retryText: string | undefined;
-      if (first.includes("FACT_NOT_LIVE") && tools) {
+      if (first.includes('FACT_NOT_LIVE') && tools) {
         // A price that is not live needs a tool call (get_quote), so this retry
         // keeps the tools; the same rounds, budget and guardrail apply.
         const again = await respond(deps, tools, stopwatch, {
           system: replyPrompt.system,
           messages: correction,
         });
-        if (again.kind === "budget")
+        if (again.kind === 'budget')
           return handover(
             budgetHandoverReason(llm.budget.snapshot.stopReason),
             {
@@ -2763,26 +2763,26 @@ async function runAgentTurnLegacyAlphabet(
               regenerated,
             },
           );
-        if (again.kind === "error")
-          return handover("LLM_UNAVAILABLE", {
+        if (again.kind === 'error')
+          return handover('LLM_UNAVAILABLE', {
             llmFailure: again.code,
             violations: first,
             regenerated,
           });
-        if (again.kind === "draft") retryText = again.text;
+        if (again.kind === 'draft') retryText = again.text;
       } else {
         stopwatch.countRound();
-        const retry = await stopwatch.time("respond", () =>
+        const retry = await stopwatch.time('respond', () =>
           llm.withTools({
-            tier: "STRONG",
-            purpose: "respond",
+            tier: 'STRONG',
+            purpose: 'respond',
             system: replyPrompt.system,
             messages: correction,
             tools: [],
             maxOutputTokens: deps.maxOutputTokens.respond,
           }),
         );
-        if (retry.stopReason === "end") retryText = retry.text;
+        if (retry.stopReason === 'end') retryText = retry.text;
       }
       checked =
         retryText !== undefined ? guard(retryText) : { violations: first };
@@ -2799,7 +2799,7 @@ async function runAgentTurnLegacyAlphabet(
         });
       }
       if (!isLlmError(error)) throw error;
-      return handover("LLM_UNAVAILABLE", {
+      return handover('LLM_UNAVAILABLE', {
         llmFailure: error.code,
         violations: first,
         regenerated,
@@ -2824,33 +2824,33 @@ async function runAgentTurnLegacyAlphabet(
   // language).
   if (
     !checked.rendered &&
-    intent !== "price" &&
+    intent !== 'price' &&
     checked.violations.every((violation) => WORDING_ONLY.has(violation))
   ) {
     const listed = fallback({ violations: checked.violations, regenerated });
-    if (listed.outcome !== "FALLBACK" || listed.shownFactIds.length > 0)
+    if (listed.outcome !== 'FALLBACK' || listed.shownFactIds.length > 0)
       return listed;
   }
   // ADR 073 A2 (amended 2026-12-07): never one of the last two bot messages
   // again. The model rewrites once; a code fallback is the last resort.
   const normText = (t: string): string =>
-    t.trim().replace(/\s+/gu, " ").toLowerCase();
+    t.trim().replace(/\s+/gu, ' ').toLowerCase();
   const repeatsEarlier = (text: string | undefined): boolean =>
     text !== undefined &&
     recentAgentTexts(2).some((earlier) => normText(earlier) === normText(text));
   if (repeatsEarlier(checked.rendered)) {
     try {
       stopwatch.countRound();
-      const retry = await stopwatch.time("respond", () =>
+      const retry = await stopwatch.time('respond', () =>
         llm.withTools({
-          tier: "STRONG",
-          purpose: "respond",
+          tier: 'STRONG',
+          purpose: 'respond',
           system: replyPrompt.system,
           messages: [
             ...draft.messages,
             {
-              role: "user",
-              text: "Your draft repeats an earlier message. Answer the latest message differently or add something new.",
+              role: 'user',
+              text: 'Your draft repeats an earlier message. Answer the latest message differently or add something new.',
             },
           ],
           tools: [],
@@ -2858,7 +2858,7 @@ async function runAgentTurnLegacyAlphabet(
         }),
       );
       regenerated = true;
-      const again = retry.stopReason === "end" ? guard(retry.text) : undefined;
+      const again = retry.stopReason === 'end' ? guard(retry.text) : undefined;
       if (again?.rendered && !repeatsEarlier(again.rendered)) checked = again;
     } catch (error: unknown) {
       if (!(error instanceof BudgetExhaustedError) && !isLlmError(error))
@@ -2868,17 +2868,17 @@ async function runAgentTurnLegacyAlphabet(
   if (checked.rendered !== undefined && repeatsEarlier(checked.rendered)) {
     const listed = fallback({ violations: checked.violations, regenerated });
     if (!repeatsEarlier(listed.reply)) return listed;
-    return finish(unrepeated(checked.rendered), "ANSWERED", { regenerated });
+    return finish(unrepeated(checked.rendered), 'ANSWERED', { regenerated });
   }
   if (!checked.rendered) {
-    return handover("GUARDRAIL", {
+    return handover('GUARDRAIL', {
       violations: checked.violations,
       regenerated,
       safety: {
-        status: "ESCALATION_REQUIRED",
-        gate: "DISPLAY",
+        status: 'ESCALATION_REQUIRED',
+        gate: 'DISPLAY',
         reasonCodes: checked.violations,
-        escalation: { reason: "GUARDRAIL", operatorNotified: false },
+        escalation: { reason: 'GUARDRAIL', operatorNotified: false },
       },
     });
   }
@@ -2891,20 +2891,20 @@ async function runAgentTurnLegacyAlphabet(
     (checked.references ?? []).some((id) => {
       const fact = facts.get(id);
       return (
-        fact?.value.kind === "price" &&
+        fact?.value.kind === 'price' &&
         fact.value.confirmedQuote &&
         fact.value.money.currency === highValue.currency &&
         decimalAtLeast(fact.value.money.amount, highValue.minAmount)
       );
     })
   ) {
-    return handover("HIGH_VALUE", {
+    return handover('HIGH_VALUE', {
       regenerated,
       safety: {
-        status: "ESCALATION_REQUIRED",
-        gate: "PROGRESS",
-        reasonCodes: ["HIGH_VALUE_QUOTE"],
-        escalation: { reason: "HIGH_VALUE", operatorNotified: false },
+        status: 'ESCALATION_REQUIRED',
+        gate: 'PROGRESS',
+        reasonCodes: ['HIGH_VALUE_QUOTE'],
+        escalation: { reason: 'HIGH_VALUE', operatorNotified: false },
       },
     });
   }
@@ -2915,7 +2915,7 @@ async function runAgentTurnLegacyAlphabet(
   // the details (collectDetailsThenHandover), and code always asks the next
   // detail when the model's reply did not.
   const collectsDetails = pack.slots.some((slot) =>
-    slot.requiredFor.includes("handover"),
+    slot.requiredFor.includes('handover'),
   );
   const replyAsksForPhone = replyAlreadyAsksForPhone(
     checked.rendered,
@@ -2927,7 +2927,7 @@ async function runAgentTurnLegacyAlphabet(
     nextQuestion !== undefined &&
     // A quote-only detail (child ages) is not a request detail: an answer
     // that shows the item stays a plain answer.
-    quoteMissing?.requiredFor.includes("handover") === true &&
+    quoteMissing?.requiredFor.includes('handover') === true &&
     !/[?？؟]/u.test(checked.rendered)
       ? `${checked.rendered}\n\n${nextQuestion}`
       : checked.rendered;
@@ -2939,7 +2939,7 @@ async function runAgentTurnLegacyAlphabet(
       ? contactAskFor(reply)
       : undefined;
   const askPhone = phoneAsk !== undefined;
-  return finish(askPhone ? `${reply}\n\n${phoneAsk}` : reply, "ANSWERED", {
+  return finish(askPhone ? `${reply}\n\n${phoneAsk}` : reply, 'ANSWERED', {
     shownFactIds: [...(checked.references ?? [])],
     ...(schedulingTurn ? { askedSlot: SCHEDULING_MARK } : askedNow(reply)),
     ...(askPhone || replyAsksForPhone ? { phoneRequested: true } : {}),
@@ -2947,8 +2947,8 @@ async function runAgentTurnLegacyAlphabet(
     ...(firstViolations.length > 0
       ? {
           safety: {
-            status: "BLOCKED" as const,
-            gate: "DISPLAY" as const,
+            status: 'BLOCKED' as const,
+            gate: 'DISPLAY' as const,
             reasonCodes: firstViolations,
           },
         }
@@ -2958,11 +2958,11 @@ async function runAgentTurnLegacyAlphabet(
 
 /** Local calendar date `YYYY-MM-DD` of an instant in a time zone. */
 function localDateIn(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   }).format(instant);
 }
 
@@ -2976,7 +2976,7 @@ function customerDeclinedPhone(
   if (phrases.length === 0) return false;
   const texts = [
     latest,
-    ...history.filter((entry) => entry.role === "customer").map((e) => e.text),
+    ...history.filter((entry) => entry.role === 'customer').map((e) => e.text),
   ].map((text) => normalizeForMatching(text));
   return phrases.some((phrase) => {
     const key = normalizeForMatching(phrase);
@@ -3008,7 +3008,7 @@ async function respond(
   ),
   verifiedPrice?: () => string | undefined,
 ): Promise<Draft> {
-  return stopwatch.time("respond", () =>
+  return stopwatch.time('respond', () =>
     respondLoop(deps, tools, stopwatch, prompt, verifiedPrice),
   );
 }
@@ -3025,29 +3025,29 @@ async function respondLoop(
 ): Promise<Draft> {
   const messages: LlmMessage[] = prompt.messages
     ? [...prompt.messages]
-    : [{ role: "user", text: prompt.user }];
+    : [{ role: 'user', text: prompt.user }];
   try {
     for (;;) {
       stopwatch.countRound();
       const result = await deps.llm.withTools({
-        tier: "STRONG",
-        purpose: "respond",
+        tier: 'STRONG',
+        purpose: 'respond',
         system: prompt.system,
         messages,
         tools: tools.definitions(),
         maxOutputTokens: deps.maxOutputTokens.respond,
       });
-      if (result.stopReason === "refusal") return { kind: "refusal" };
-      if (result.stopReason === "max_tokens") return { kind: "truncated" };
+      if (result.stopReason === 'refusal') return { kind: 'refusal' };
+      if (result.stopReason === 'max_tokens') return { kind: 'truncated' };
       const assistant: LlmMessage = {
-        role: "assistant",
+        role: 'assistant',
         text: result.text,
         toolCalls: result.toolCalls,
         providerContent: result.providerContent,
       };
       if (result.toolCalls.length === 0) {
         return {
-          kind: "draft",
+          kind: 'draft',
           text: result.text,
           messages: [...messages, assistant],
         };
@@ -3058,28 +3058,28 @@ async function respondLoop(
       let onlyDuplicates = true;
       for (const call of result.toolCalls) {
         stopwatch.countToolExecution();
-        const outcome = await stopwatch.time("respondTool", () =>
+        const outcome = await stopwatch.time('respondTool', () =>
           tools.run(call.name, call.input),
         );
-        onlyDuplicates &&= !outcome.ok && outcome.code === "DUPLICATE_CALL";
+        onlyDuplicates &&= !outcome.ok && outcome.code === 'DUPLICATE_CALL';
         results.push({
           toolCallId: call.id,
           content: outcome.summary,
           isError: !outcome.ok,
         });
       }
-      messages.push({ role: "tool_results", results });
+      messages.push({ role: 'tool_results', results });
       // A prepared scheduling change ends the turn: code asks for confirmation.
       if (tools.schedulingChange)
-        return { kind: "draft", text: "", messages: [...messages] };
+        return { kind: 'draft', text: '', messages: [...messages] };
       // Repeating completed tools cannot improve an already verified price.
       const verified = onlyDuplicates ? verifiedPrice?.() : undefined;
       if (verified)
-        return { kind: "draft", text: verified, messages: [...messages] };
+        return { kind: 'draft', text: verified, messages: [...messages] };
     }
   } catch (error: unknown) {
-    if (error instanceof BudgetExhaustedError) return { kind: "budget" };
-    if (isLlmError(error)) return { kind: "error", code: error.code };
+    if (error instanceof BudgetExhaustedError) return { kind: 'budget' };
+    if (isLlmError(error)) return { kind: 'error', code: error.code };
     throw error;
   }
 }
@@ -3112,7 +3112,7 @@ export function interruptedTurnResult(
     reply: locales.get(localeId).templates.handover[reason],
     locale: localeId,
     slots: input.slots,
-    outcome: "HANDOVER",
+    outcome: 'HANDOVER',
     intent: undefined,
     handover: reason,
     facts: [],
@@ -3140,7 +3140,7 @@ export async function runAgentTurn(
   deps: AgentDependencies,
 ): Promise<AgentTurnResult> {
   const customerTexts = [
-    ...input.history.filter((h) => h.role === "customer").map((h) => h.text),
+    ...input.history.filter((h) => h.role === 'customer').map((h) => h.text),
     input.customerText,
   ];
   if (!usesUpdatedAlphabet(customerTexts))
@@ -3151,14 +3151,14 @@ export async function runAgentTurn(
     {
       ...input,
       history: input.history.map((h) =>
-        h.role === "agent" ? { ...h, text: updatedLatnToLegacy(h.text) } : h,
+        h.role === 'agent' ? { ...h, text: updatedLatnToLegacy(h.text) } : h,
       ),
     },
     deps,
   );
-  if (result.locale !== "uz-Latn") return result;
+  if (result.locale !== 'uz-Latn') return result;
   const protect = result.facts.flatMap((fact) =>
-    fact.value.kind === "title" ? [fact.value.text] : [],
+    fact.value.kind === 'title' ? [fact.value.text] : [],
   );
   return { ...result, reply: legacyToUpdatedLatn(result.reply, protect) };
 }
