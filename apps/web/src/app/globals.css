@@ -137,9 +137,13 @@ body {
 
 /* Screen-reader text (sr-only) is absolutely positioned: unless the scrolling
    box around it is positioned, it escapes and makes the whole page scroll. In
-   the base layer, so an `absolute` or `fixed` utility still wins. */
+   the base layer, so an `absolute` or `fixed` utility still wins. A <dialog>
+   is left alone: any author rule beats the browser's `position: fixed` for a
+   modal, which then opens at the top of the document. */
 @layer base {
-  :where([class*='overflow-y-auto'], [class*='overflow-x-auto']) {
+  :where([class*='overflow-y-auto'], [class*='overflow-x-auto']):where(
+    :not(dialog)
+  ) {
     position: relative;
   }
 }

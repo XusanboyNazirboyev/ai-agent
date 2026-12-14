@@ -122,3 +122,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** A retrieval fix was "verified" with a script that supplied the missing field itself; on staging it did nothing.
 - **Rule.** Test a data-path change through the real writer (or an integration test with the same row shape), and check it on staging before calling it fixed.
+
+## 2026-12-14: a global CSS rule must be checked against what it also matches
+
+- **Mistake.** `position: relative` on every scrolling box also hit modal `<dialog>`s; the click-through only checked that they opened, on unscrolled pages.
+- **Rule.** For a global style, grep every class it selects; a dialog check asserts it is in the viewport with the page scrolled.

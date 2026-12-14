@@ -1,3 +1,8 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): dialogs opened off screen
+
+- **Owner screenshot.** On a scrolled page a dialog opened at the top of the document. Caused by the scroll-container rule of PR #72: it overrode the browser's `position: fixed` on `<dialog>`.
+- **Change.** The rule skips `dialog`; e2e test with a scrolled page (failed before the fix).
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): panel Q&A had no question after PR #74
 
 - **Mistake.** A panel Q&A entry keeps its question as the document title, not in kept text, so PR #74 changed nothing for them; the probe and the eval had injected or omitted the question.
