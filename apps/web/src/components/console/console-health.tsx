@@ -37,10 +37,9 @@ function Cell(props: {
       {props.value.codes.map((code) => (
         <span
           key={code}
-          title={t(`${codeKey(props.family, code)}.title`)}
-          className="font-mono text-xs text-muted [overflow-wrap:anywhere]"
+          className="text-xs text-muted [overflow-wrap:anywhere]"
         >
-          {code}
+          {t(`${codeKey(props.family, code)}.title`)}
         </span>
       ))}
     </span>

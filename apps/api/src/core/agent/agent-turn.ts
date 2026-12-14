@@ -1233,9 +1233,25 @@ async function runAgentTurnLegacyAlphabet(
     return chosen.get(key);
   };
 
+  // Owner 2026-12-14 (screenshot): a stored answer's own "leave your number"
+  // is a contact ask too: dropped when the number is known, declined, asked
+  // three times, or asked in the last reply (ADR 108).
+  const withoutUnwantedAsk = (passage: string): string => {
+    const contact = input.contact;
+    const unwanted =
+      contact !== undefined &&
+      (contact.hasPhone ||
+        contact.givenNow === true ||
+        customerDeclinedPhone(input.customerText, [], locales.all()) ||
+        contactAsksSoFar() >= MAX_CONTACT_ASKS ||
+        replyAlreadyAsksForPhone(recentAgentTexts(1)[0] ?? '', locales.all()));
+    return unwanted ? withoutContactAsk(passage, locales.all()) : passage;
+  };
+
   // The stored text is sent as it is only to a customer who writes its
   // language and script; anyone else gets it translated (D17).
-  const inCustomerLanguage = async (passage: string): Promise<string> => {
+  const inCustomerLanguage = async (stored: string): Promise<string> => {
+    const passage = withoutUnwantedAsk(stored);
     const written = detectLanguage(passage);
     const source =
       written.language === 'unknown' || written.script === 'unknown'
@@ -1535,7 +1551,12 @@ async function runAgentTurnLegacyAlphabet(
           system: conversationalSystemPrompt(
             pack,
             locale(),
-            brief,
+            {
+              ...brief,
+              contactKnown: Boolean(
+                input.contact?.hasPhone || input.contact?.givenNow,
+              ),
+            },
             input.businessProfile,
             input.ownerRules,
             pendingStep !== undefined,
@@ -3007,6 +3028,24 @@ function customerDeclinedPhone(
     const key = normalizeForMatching(phrase);
     return texts.some((text) => text.includes(key));
   });
+}
+
+/** The text without its "leave your number" sentences. */
+function withoutContactAsk(text: string, packs: readonly LocalePack[]): string {
+  const leaves = packs.flatMap((pack) => pack.phoneLeaveStems ?? []);
+  const kept = text.split(/(?<=[.!?…]\s)/u).map((sentence) => {
+    const key = normalizeForMatching(sentence);
+    if (
+      !replyAlreadyAsksForPhone(sentence, packs) ||
+      !leaves.some((stem) => key.includes(normalizeForMatching(stem)))
+    )
+      return sentence;
+    // "We will work it out — leave your number." keeps the first half.
+    const head = sentence.slice(0, Math.max(0, sentence.lastIndexOf(' — ')));
+    return head && !replyAlreadyAsksForPhone(head, packs) ? `${head}. ` : '';
+  });
+  // Nothing left: the ask is the answer ("when do you call if I leave it?").
+  return kept.join('').trim() || text;
 }
 
 /** True when a rendered reply already asks for phone or contact details. */

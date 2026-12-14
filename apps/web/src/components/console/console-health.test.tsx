@@ -49,7 +49,8 @@ describe('console system health (ADR 106)', () => {
     expect(acme.getByRole('link', { name: /Acme/ }).getAttribute('href')).toBe(
       '/console/tenants/t1',
     );
-    expect(acme.getByText('SEND_FAILING')).toBeTruthy();
+    expect(acme.getByText('health.c.channel.SEND_FAILING.title')).toBeTruthy();
+    expect(acme.queryByText('SEND_FAILING')).toBeNull();
     expect(acme.getByText('health.status.FAIL')).toBeTruthy();
     expect(within(rows[1]!).getByTestId('health-error')).toBeTruthy();
   });

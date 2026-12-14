@@ -146,8 +146,14 @@ async function main(): Promise<void> {
           contact: { hasPhone: false, givenNow: false, phoneRequested },
         },
       });
+      // A stored answer is sent without its contact ask when one is not due.
+      const fact = (answer: string): string =>
+        answer
+          .split(/(?<=[.!?…])\s+/u)
+          .filter((s) => !/telefon raqam|raqamingizni/iu.test(s))
+          .join(' ') || answer;
       const sent = data.entries.filter(
-        (e) => result.reply.includes(e.a) || translated === e.a,
+        (e) => result.reply.includes(fact(e.a)) || translated === fact(e.a),
       );
       const offer = data.entries.find((e) => e.id === 'offer')!.a;
       // 'own': off-script, so the bot words it itself, not with a canned line.
@@ -162,7 +168,7 @@ async function main(): Promise<void> {
             ? sent.length === 0
             : turn.expect === 'offer'
               ? result.reply.includes(
-                  offer.replace('Dekabr oxiriga', `${turn.month}ga`),
+                  fact(offer).replace('Dekabr oxiriga', `${turn.month}ga`),
                 )
               : sent.some((e) => e.id === turn.expect);
       total += 1;

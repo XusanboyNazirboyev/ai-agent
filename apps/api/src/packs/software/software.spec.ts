@@ -574,6 +574,20 @@ describe('software@1 (SaaS sales, no prices, owner 2026-12-02)', () => {
     expect(result.handover).toBeUndefined();
   });
 
+  it('"can we talk on Instagram" after a contact ask is a yes, not a question to the team', async () => {
+    const { result } = await run(
+      'Instagramdan gaplashsak bo‘ladimi?',
+      [],
+      empty,
+      {
+        history: [{ role: 'agent', text: pack.contactQuestion!['uz-Latn'] }],
+        contact: { ...noPhone, phoneRequested: true },
+      },
+    );
+    expect(result.reply).toBe(UZ_LATN.templates.offerDeclined);
+    expect(result.handover).toBeUndefined();
+  });
+
   it('every locale has a safe clarification and price line: one question, no operator, no digits', () => {
     for (const locale of INITIAL_LOCALE_PACKS) {
       const { knowledgeClarification, priceOnRequest } = locale.templates;

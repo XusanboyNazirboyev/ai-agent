@@ -127,3 +127,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** `position: relative` on every scrolling box also hit modal `<dialog>`s; the click-through only checked that they opened, on unscrolled pages.
 - **Rule.** For a global style, grep every class it selects; a dialog check asserts it is in the viewport with the page scrolled.
+
+## 2026-12-14: stored business text carries its own contact ask
+
+- **Mistake.** Contact-ask rules covered only asks the code appended; 491 of 500 stored answers end with their own ask, and the test chat never remembered a typed number. Test dialogues never gave a number and then went on.
+- **Rule.** A rule about what the bot says applies to stored texts too; every contact test continues the dialogue after the number is given.

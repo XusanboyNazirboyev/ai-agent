@@ -274,7 +274,7 @@ describe('test chat sandbox (ADR 065)', () => {
         { value, source: 'customer' as const },
       ]),
     );
-    const turn = (history: { role: 'agent'; text: string }[]) =>
+    const turn = (history: { role: 'agent' | 'customer'; text: string }[]) =>
       service(
         new ScriptedLlmProvider([
           extraction(all, 'price', 'en', 'Latn', TRAVEL_PACK_V2),
@@ -293,6 +293,14 @@ describe('test chat sandbox (ADR 065)', () => {
       `The exact price depends on the details of your request. ${asked}`,
     );
     expect(first.result.phoneRequested).toBe(true);
+    // An ask worded by a stored answer is an ask too.
+    const stored = await turn([
+      { role: 'agent', text: 'Telefon raqamingizni qoldiring, batafsil.' },
+    ]);
+    expect(stored.result.phoneRequested).toBeFalsy();
+    // A number typed earlier in the test chat is known: no new ask.
+    const given = await turn([{ role: 'customer', text: '+998 90 123 45 67' }]);
+    expect(given.result.phoneRequested).toBeFalsy();
     const again = await turn([{ role: 'agent', text: asked }]);
     expect(again.result.handover).toBeUndefined();
     expect(again.result.outcome).toBe('ANSWERED');

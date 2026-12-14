@@ -633,3 +633,65 @@ describe('travel@2: a stored answer for a customer who writes another language',
     expect(result.reply).toContain(STORED);
   });
 });
+
+describe('travel@2: a stored answer never repeats the contact ask', () => {
+  const FACT = 'Misrda Uber qulay.';
+  const stored = `${FACT} Telefon raqamingizni qoldiring.`;
+  const run = async (
+    answer: string,
+    contact: { hasPhone: boolean; phoneRequested: boolean },
+    history: { role: 'customer' | 'agent'; text: string }[] = [],
+  ): Promise<string> => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', TRAVEL_PACK_V2),
+      ]),
+      text: 'Taksi uchun qaysi ilova?',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge: port({
+        ok: true,
+        passages: [
+          {
+            documentId: 'doc-taxi',
+            text: answer,
+            title: 'Taksi',
+            source: 'faq:taxi',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            regulated: false,
+            topic: null,
+            score: 0.95,
+          },
+        ],
+      }),
+      input: { conversationLocale: 'uz-Latn', contact, history },
+    });
+    return result.reply;
+  };
+  const fresh = { hasPhone: false, phoneRequested: false };
+
+  it('keeps the ask the first time', async () => {
+    expect(await run(stored, fresh)).toBe(stored);
+  });
+
+  it('drops it when the number is known or the last reply asked', async () => {
+    expect(await run(stored, { ...fresh, hasPhone: true })).toBe(FACT);
+    expect(await run(stored, fresh, [{ role: 'agent', text: stored }])).toBe(
+      FACT,
+    );
+    expect(
+      await run('Hisoblab beramiz — raqamingizni qoldiring.', {
+        ...fresh,
+        hasPhone: true,
+      }),
+    ).toBe('Hisoblab beramiz.');
+  });
+
+  it('keeps information about numbers, and an answer that is only the ask', async () => {
+    const info = 'Gidning telefon raqamlari beriladi.';
+    const only = 'Raqamingizni qoldirsangiz, 10 daqiqada bog‘lanamiz.';
+    const known = { ...fresh, hasPhone: true };
+    expect(await run(info, known)).toBe(info);
+    expect(await run(only, known)).toBe(only);
+  });
+});

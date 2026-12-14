@@ -501,6 +501,8 @@ export class AgentConversationService implements OnModuleInit {
     const phoneAskTexts = [
       ...INITIAL_LOCALE_PACKS.map((locale) => locale.templates.phoneRequest),
       ...Object.values(pack.contactQuestion ?? {}),
+      // A stored or model-worded ask ("...raqamingizni qoldiring") counts too.
+      ...INITIAL_LOCALE_PACKS.flatMap((locale) => locale.phoneAskStems ?? []),
     ].filter((text): text is string => text !== undefined);
     // ADR 108: every wording of a contact ask, counted over the whole stored
     // conversation (the history window is too short for the three-ask cap).
@@ -511,6 +513,8 @@ export class AgentConversationService implements OnModuleInit {
         ...locale.contactRetryVariants,
       ]),
     ];
+    const holds = (texts: readonly string[], reply: string): boolean =>
+      texts.some((text) => reply.toLowerCase().includes(text.toLowerCase()));
     const [priorTurns, lastHandover, contactRow, phoneAsked, asksSoFar] =
       sandbox
         ? [
@@ -533,13 +537,11 @@ export class AgentConversationService implements OnModuleInit {
             // A test chat keeps no rows: its own history says what was asked.
             sandbox.history.some(
               (entry) =>
-                entry.role === 'agent' &&
-                phoneAskTexts.some((text) => entry.text.includes(text)),
+                entry.role === 'agent' && holds(phoneAskTexts, entry.text),
             ),
             sandbox.history.filter(
               (entry) =>
-                entry.role === 'agent' &&
-                contactAskTexts.some((text) => entry.text.includes(text)),
+                entry.role === 'agent' && holds(contactAskTexts, entry.text),
             ).length,
           ]
         : await Promise.all([
@@ -574,7 +576,9 @@ export class AgentConversationService implements OnModuleInit {
                 // Owner 2026-11-23: ask again after a day, not never again; a
                 // returning customer without a phone is asked once more.
                 createdAt: { gte: new Date(Date.now() - PHONE_ASK_AGAIN_MS) },
-                OR: phoneAskTexts.map((text) => ({ text: { contains: text } })),
+                OR: phoneAskTexts.map((text) => ({
+                  text: { contains: text, mode: 'insensitive' as const },
+                })),
               },
               select: { id: true },
             }),
@@ -584,7 +588,7 @@ export class AgentConversationService implements OnModuleInit {
                 conversationId,
                 direction: 'OUTBOUND',
                 OR: contactAskTexts.map((text) => ({
-                  text: { contains: text },
+                  text: { contains: text, mode: 'insensitive' as const },
                 })),
               },
             }),
@@ -685,6 +689,11 @@ export class AgentConversationService implements OnModuleInit {
           request.beforeSequence,
         );
     const maxOutput = environment.LLM_MAX_OUTPUT_TOKENS;
+    const contactIn = (text: string, fromSpeech = false): string | undefined =>
+      phoneFromCustomerText(text, {
+        fromSpeech,
+        speechDigits: this.config.get('VOICE_DIGITS_POLICY', { infer: true }),
+      }) ?? usernameFromCustomerText(text, pack.requireHandoverContact);
     const input: AgentTurnInput = {
       ...(action ? { action } : {}),
       ...(voice ? { voice } : {}),
@@ -702,18 +711,17 @@ export class AgentConversationService implements OnModuleInit {
         stuck: { repeatLimit: stuckLimit },
       },
       contact: {
-        hasPhone: Boolean(contactRow?.phone),
+        // A number or username typed earlier counts: a test chat stores no
+        // contact, and a stored contact keeps no username.
+        hasPhone:
+          Boolean(contactRow?.phone) ||
+          history.some(
+            (entry) =>
+              entry.role === 'customer' && contactIn(entry.text) !== undefined,
+          ),
         phoneRequested: Boolean(phoneAsked),
         asksSoFar: Number(asksSoFar),
-        givenNow: Boolean(
-          phoneFromCustomerText(request.text, {
-            fromSpeech: request.fromSpeech === true,
-            speechDigits: this.config.get('VOICE_DIGITS_POLICY', {
-              infer: true,
-            }),
-          }) ??
-          usernameFromCustomerText(request.text, pack.requireHandoverContact),
-        ),
+        givenNow: Boolean(contactIn(request.text, request.fromSpeech === true)),
       },
       turnKey: request.turnKey,
       customerText: request.text,

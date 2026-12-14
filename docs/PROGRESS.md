@@ -1,3 +1,8 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): the bot asked for a number it already had
+
+- **Owner screenshots.** After giving a number the customer was asked for it again: by a stored answer's own "leave your number" sentence, and by the test chat, which forgot the number on the next message.
+- **Change.** A stored answer drops that sentence when the contact is known, declined, asked three times or asked in the last reply. A number or `@username` typed earlier (history window) counts, in test and real chats. The model is told the contact is known. A same-channel request counts as a decline and gets "yes, here"; earlier stored or model-worded asks are recognised.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): dialogs opened off screen
 
 - **Owner screenshot.** On a scrolled page a dialog opened at the top of the document. Caused by the scroll-container rule of PR #72: it overrode the browser's `position: fixed` on `<dialog>`.

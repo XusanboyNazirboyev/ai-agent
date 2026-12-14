@@ -312,6 +312,8 @@ export interface LocalePack {
   readonly phoneDeclinePhrases?: readonly string[];
   /** Stems showing a reply already asks for phone/contact details, avoiding duplicate requests. */
   readonly phoneAskStems?: readonly string[];
+  /** A sentence with one of these and a phoneAskStem asks for the number. */
+  readonly phoneLeaveStems?: readonly string[];
   /**
    * Other wordings of `phoneRequest`, each with a short reason; every one
    * contains a phoneAskStem so an earlier ask is always recognised.
