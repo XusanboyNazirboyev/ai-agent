@@ -1,10 +1,11 @@
 name: CI
 
-# Fast checks run on every push and PR. Full integration, E2E, coverage and
-# image checks run on protected-branch pushes, on a nightly schedule, or by hand.
+# Fast checks run on every PR. Full integration, E2E, coverage and image checks
+# run on protected-branch pushes, on a nightly schedule, or by hand. A work
+# branch push runs nothing: its PR run covers it (owner 2026-12-14).
 on:
   push:
-    branches: ['**']
+    branches: [feat/production-pilot, main]
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md']
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   # Select the expensive gate only for protected branches, nightly runs and
-  # manual runs. Pull requests and ordinary branch pushes stay on the fast path.
+  # manual runs. Pull requests stay on the fast path.
   prior:
     runs-on: ubuntu-latest
     timeout-minutes: 5

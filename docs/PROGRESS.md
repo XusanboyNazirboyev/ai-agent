@@ -1,3 +1,12 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): travel@2 prompt states no facts of its own
+
+- **Owner.** A prompt that adapts to any situation and answers with accurate facts; remove the unfounded knowledge written into the backend.
+- **Removed.** The pack's "general knowledge" price factors (hotel category, meal plan, 5 vs 3 star) and "a child is priced by age and hotel" (amends ADR 108). travel@2 also drops the two quoting rules it could never follow (it tells no price).
+- **Changed.** The travel@2 role (the only pack text every model call gets) now says: answer the worry or question first, state only catalog, knowledge or business-description facts, else the manager confirms; never mention guarantees. A knowledge miss before a request detail is worded by the model with the same question (all packs); the pack's question stays the fallback.
+- **CI.** A work-branch push starts no run; the PR run covers it.
+- **Checked.** Unit, scripted eval, agent and Telegram integration (265), live FAQ eval 42/42, eight off-script messages by hand.
+- **Not done.** General world knowledge (e.g. weather) can still come from the model. A dollar-rate question was once read as small talk and got an odd fallback. The synthetic files in `eval/knowledge/` are test data and were kept.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): the model chooses the stored answer (ADR 114)
 
 - **Owner.** Test with real agency questions and tune the bot to them.
