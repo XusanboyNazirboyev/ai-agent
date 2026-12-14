@@ -137,3 +137,9 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** Counting a number from history (PR #77) made the collect-then-hand-over step fire again on each later turn. No test continued past completion.
 - **Rule.** A change to what counts as "known" is tested with a dialogue that goes on after the request completes.
+
+## 2026-12-14: a second closed dialog broke the deploy run
+
+- **Mistake.** An always-mounted second `ConfirmDialog` duplicated `confirm-accept`; e2e runs only after the push to pilot, and it was not run locally before release.
+- **Rule.** A panel UI change runs its Playwright spec locally before the PR.
+

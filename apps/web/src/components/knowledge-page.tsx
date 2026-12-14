@@ -265,7 +265,12 @@ export function FaqPanel(): ReactNode {
                 <Button size="sm" onClick={() => ask('unverify')}>
                   {t('knowledge.bulkUnverify')}
                 </Button>
-                <Button size="sm" icon="trash" onClick={() => ask('delete')}>
+                <Button
+                  size="sm"
+                  icon="trash"
+                  data-testid="faq-bulk-delete"
+                  onClick={() => ask('delete')}
+                >
                   {t('knowledge.delete')}
                 </Button>
               </>
@@ -378,22 +383,23 @@ export function FaqPanel(): ReactNode {
         }}
         onCancel={() => setDeleting(null)}
       />
-      <ConfirmDialog
-        open={bulkAsked !== null}
-        title={t(`knowledge.bulk.${bulkAsked ?? 'delete'}.title`, {
-          count: chosen.length,
-        })}
-        body={t(`knowledge.bulk.${bulkAsked ?? 'delete'}.body`)}
-        confirmLabel={t('knowledge.bulk.confirm')}
-        cancelLabel={t('confirm.cancel')}
-        {...(bulkAsked === 'delete' ? { tone: 'danger' as const } : {})}
-        busy={bulk.isPending}
-        onConfirm={() => {
-          if (bulkAsked)
-            bulk.mutate({ ids: chosen.map((i) => i.id), action: bulkAsked });
-        }}
-        onCancel={() => setBulkAsked(null)}
-      />
+      {bulkAsked ? (
+        <ConfirmDialog
+          open
+          title={t(`knowledge.bulk.${bulkAsked}.title`, {
+            count: chosen.length,
+          })}
+          body={t(`knowledge.bulk.${bulkAsked}.body`)}
+          confirmLabel={t('knowledge.bulk.confirm')}
+          cancelLabel={t('confirm.cancel')}
+          {...(bulkAsked === 'delete' ? { tone: 'danger' as const } : {})}
+          busy={bulk.isPending}
+          onConfirm={() =>
+            bulk.mutate({ ids: chosen.map((i) => i.id), action: bulkAsked })
+          }
+          onCancel={() => setBulkAsked(null)}
+        />
+      ) : null}
     </>
   );
 }

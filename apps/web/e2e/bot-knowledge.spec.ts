@@ -194,11 +194,18 @@ test.describe('FAQ file import', () => {
       /Changed answer\.|Second, with a comma\./u,
     );
     // Clean up so the shared tenant keeps its size.
+    await admin.page.getByTestId('faq-select-all').check();
+    await expect(admin.page.getByTestId('faq-selected')).toBeVisible();
+    await admin.page.getByTestId('faq-select-all').uncheck();
+    await expect(admin.page.getByTestId('faq-selected')).toHaveCount(0);
     for (let i = 0; i < 2; i += 1) {
-      await items.first().getByTestId('faq-delete').click();
-      await admin.page.getByTestId('confirm-accept').click();
-      await expect(items).toHaveCount(1 - i);
+      await items.nth(i).getByTestId('faq-select').check();
     }
+    await expect(admin.page.getByTestId('faq-selected')).toContainText('2');
+    await admin.page.getByTestId('faq-bulk-delete').click();
+    // Only the open dialog: the single-delete one stays in the page, closed.
+    await admin.page.getByRole('dialog').getByTestId('confirm-accept').click();
+    await expect(items).toHaveCount(0);
     await admin.context.close();
   });
 
