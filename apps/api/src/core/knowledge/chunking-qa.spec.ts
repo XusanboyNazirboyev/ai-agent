@@ -33,4 +33,15 @@ describe('qaPairs', () => {
       qaPairs('Nega biz?\nTajribamiz katta.\n\nTo‘lov: naqd yoki karta.'),
     ).toBeUndefined();
   });
+
+  it('stays fast on hostile spacing and keeps a question short', () => {
+    const started = performance.now();
+    qaPairs(`q${' '.repeat(100_000)}x\na${' '.repeat(100_000)}x`);
+    expect(performance.now() - started).toBeLessThan(500);
+    const long = `Savol: ${'so‘z '.repeat(1000)}`;
+    const list = qaPairs(
+      `${long}\nJavob: ha\nViza?\nYo‘q.\nOfis?\nBor.\nBagaj?\n20 kg.`,
+    );
+    expect(list!.pairs.every((p) => p.question.length <= 300)).toBe(true);
+  });
 });

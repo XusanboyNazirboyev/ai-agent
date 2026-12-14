@@ -15,10 +15,12 @@ export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = {
 };
 
 const Q_PREFIX =
-  /^(?:\d{1,3}\s*[.)]\s*)?(?:savol|савол|вопрос|question|q)\s*\d*\s*[:.)]\s*/iu;
-const A_PREFIX = /^(?:javob|жавоб|ответ|answer|a)\s*\d*\s*[:.)]\s*/iu;
+  /^(?:\d{1,3}\s*[.)]\s*)?(?:savol|савол|вопрос|question|q)\s*(?:\d+\s*)?[:.)]\s*/iu;
+const A_PREFIX = /^(?:javob|жавоб|ответ|answer|a)\s*(?:\d+\s*)?[:.)]\s*/iu;
 const NUMBER_PREFIX = /^\d{1,3}\s*[.)]\s*/u;
 const MIN_PAIRS = 3;
+/** A question is repeated in front of every chunk of its answer: keep it short. */
+const MAX_QUESTION_CHARS = 300;
 
 /**
  * A question-and-answer list (three pairs or more), so each answer is stored
@@ -38,7 +40,9 @@ export function qaPairs(text: string):
     if (!line) continue;
     const current = pairs.at(-1);
     const isQuestion =
-      !A_PREFIX.test(line) && (Q_PREFIX.test(line) || /[?؟？]$/u.test(line));
+      line.length <= MAX_QUESTION_CHARS &&
+      !A_PREFIX.test(line) &&
+      (Q_PREFIX.test(line) || /[?؟？]$/u.test(line));
     // A question wrapped over two lines has no answer between them yet.
     const wrapped =
       current !== undefined &&
@@ -51,7 +55,10 @@ export function qaPairs(text: string):
     else preamble.push(line);
   }
   const answered = pairs
-    .map((p) => ({ question: p.question, answer: p.answer.join('\n').trim() }))
+    .map((p) => ({
+      question: p.question.slice(0, MAX_QUESTION_CHARS),
+      answer: p.answer.join('\n').trim(),
+    }))
     .filter((p) => p.answer.length > 0);
   return answered.length >= MIN_PAIRS
     ? { preamble: preamble.join('\n'), pairs: answered }
