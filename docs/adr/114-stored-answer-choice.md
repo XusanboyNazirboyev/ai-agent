@@ -31,3 +31,9 @@ language or script differs from the reply locale, the fast model translates it
 (one extra call); a translation that changes a number, fails or is cut off is
 dropped and the stored text is sent. Cost: facts in the translation are model
 wording, checked only by the numbers.
+
+## Amendment 2026-12-14: the question travels with the answer
+Choosing from answer texts alone sent a reply written for another question (a
+request for details got the "tell me on Instagram" reply). Each candidate now
+carries its stored question, parsed from the document's kept text at search
+time. No schema change; a document without kept text behaves as before.

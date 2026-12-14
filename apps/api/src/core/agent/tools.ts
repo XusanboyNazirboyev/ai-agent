@@ -136,6 +136,8 @@ export type ToolOutcome =
       readonly items: readonly CatalogItem[];
       /** Retrieved text for packs configured to answer from KB verbatim. */
       readonly knowledgePassages?: readonly string[];
+      /** Same order: the stored question each passage answers, if it has one. */
+      readonly knowledgeQuestions?: readonly (string | undefined)[];
     }
   | {
       readonly ok: false;
@@ -1207,6 +1209,7 @@ export class AgentTools {
       summary: promptSafeJson({ passages }),
       items: [],
       knowledgePassages: passages.map((passage) => passage.text),
+      knowledgeQuestions: relevant.map((passage) => passage.question),
     };
   }
 

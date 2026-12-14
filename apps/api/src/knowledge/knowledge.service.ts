@@ -224,11 +224,12 @@ export class KnowledgeService {
         updatedAt: Date;
         regulated: boolean;
         topic: string | null;
+        content: string | null;
         score: number;
       }>
     >(Prisma.sql`
       SELECT d.id AS "documentId", c.text AS text, d.title AS title, d.source AS source,
-             d.source_updated_at AS "updatedAt", d.regulated AS regulated, d.topic AS topic,
+             d.source_updated_at AS "updatedAt", d.regulated AS regulated, d.topic AS topic, d.content AS content,
              (1 - (c.embedding <=> ${literal}::vector))::float8 AS score
       FROM knowledge_chunks c
       JOIN knowledge_documents d ON d.tenant_id = c.tenant_id AND d.id = c.document_id
@@ -241,12 +242,22 @@ export class KnowledgeService {
       LIMIT ${limit}
     `);
     const min = options.minScore ?? -1;
+    // shortcut: questions are re-read from the kept text on each search; store
+    // them per chunk if documents grow large. Text kept nowhere has none.
+    const questionOf = (row: {
+      content: string | null;
+      text: string;
+    }): string | undefined =>
+      qaPairs(row.content ?? '')?.pairs.find((pair) =>
+        pair.answer.includes(row.text),
+      )?.question;
     return rows
       .filter((row) => row.score >= min)
       .map((row) => ({
         documentId: row.documentId,
         text: row.text,
         title: row.title,
+        question: questionOf(row),
         source: row.source,
         updatedAt: row.updatedAt.toISOString(),
         regulated: row.regulated,

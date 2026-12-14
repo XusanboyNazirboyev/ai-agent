@@ -1,3 +1,9 @@
+## 2026-12-14 (feat/travel-contact-kb-fixes): the choice sees each answer's question
+
+- **Owner screenshot.** "Can you give me detailed information?" got the stored reply for "tell me on Instagram".
+- **Change.** A Q&A answer is offered to the choice with the question it was written for (read from the document's kept text; no migration). Reproduced and re-run on the 63 entries: fixed; FAQ eval 42/42.
+- **Limit.** Text stored without kept content has no question. When the model's own wording is cut off, the canned "contact purpose" line is still sent.
+
 ## 2026-12-14 (feat/travel-contact-kb-fixes): findings from testing staging
 
 - **Owner.** Test the whole test account, the test chat above all, and fix what is found; show "typing" on Instagram.

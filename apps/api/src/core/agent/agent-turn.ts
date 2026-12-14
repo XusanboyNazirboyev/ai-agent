@@ -1156,7 +1156,9 @@ async function runAgentTurnLegacyAlphabet(
 
   // A stored answer that only speaks of another month is not this customer's
   // answer (owner screenshot 2026-12-14: "yanvar" got the December text).
-  const fittingAnswers = (found: ToolOutcome): readonly string[] => {
+  const fittingAnswers = (
+    found: ToolOutcome,
+  ): readonly { text: string; question?: string }[] => {
     if (!found.ok || found.outcome !== 'FOUND') return [];
     const said = namedMonths(input.customerText);
     const wanted = said.size
@@ -1166,8 +1168,9 @@ async function runAgentTurnLegacyAlphabet(
             .map((slot) => String(slot.value))
             .join(' '),
         );
-    return (found.knowledgePassages ?? []).flatMap((stored) => {
+    return (found.knowledgePassages ?? []).flatMap((stored, i) => {
       const passage = stored.trim();
+      const question = found.knowledgeQuestions?.[i];
       if (passage === '') return [];
       const months = [...namedMonths(passage)];
       if (
@@ -1175,7 +1178,7 @@ async function runAgentTurnLegacyAlphabet(
         months.length === 0 ||
         months.some((month) => wanted.has(month))
       )
-        return [passage];
+        return [{ text: passage, question }];
       // Owner 2026-12-14: an offer that ends in "leave your phone" holds for
       // any date, so it is said for the customer's month. A stored fact about
       // a month (no contact ask) is never moved to another one.
@@ -1186,7 +1189,7 @@ async function runAgentTurnLegacyAlphabet(
         replyAlreadyAsksForPhone(passage, locales.all())
       ) {
         const moved = withMonth(passage, month);
-        if (moved) return [moved];
+        if (moved) return [{ text: moved, question }];
       }
       return [];
     });
@@ -1205,14 +1208,14 @@ async function runAgentTurnLegacyAlphabet(
     alone = false,
   ): Promise<string | undefined> => {
     const candidates = fittingAnswers(found);
-    const first = candidates[0];
+    const first = candidates[0]?.text;
     if (first === undefined) return undefined;
     const top =
       alone && found.ok && found.knowledgePassages?.[0]?.trim() === first
         ? (tools?.lastKnowledge?.topScore ?? 0)
         : 0;
     if (top >= CERTAIN_SCORE) return first;
-    const key = candidates.join('\u0000');
+    const key = candidates.map((c) => c.text).join('\u0000');
     if (!chosen.has(key)) {
       const index = await stopwatch.time('extract', () =>
         selectStoredAnswer(llm, {
@@ -1222,7 +1225,10 @@ async function runAgentTurnLegacyAlphabet(
           maxOutputTokens: deps.maxOutputTokens.extract,
         }),
       );
-      chosen.set(key, index === undefined ? undefined : candidates[index]);
+      chosen.set(
+        key,
+        index === undefined ? undefined : candidates[index]?.text,
+      );
     }
     return chosen.get(key);
   };

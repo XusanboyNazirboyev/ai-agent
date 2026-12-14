@@ -107,3 +107,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** ADR 114 was measured with verbatim matching, so sending Uzbek text to Russian and English customers passed; hidden `sr-only` text and an unwrapped page stretched the document on staging.
 - **Rule.** A new reply path gets a non-Uzbek case. A new page or scroll list is checked for `scrollHeight <= innerHeight`.
+
+## 2026-12-14: a choice between stored answers needs their questions
+
+- **Mistake.** The model chose among answer texts alone, so a reply written for another question looked relevant.
+- **Rule.** Give a selecting model the context the text was written for; probe it with a multi-turn chat, not only single messages.

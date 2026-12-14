@@ -220,6 +220,37 @@ describe('knowledge store (PostgreSQL + pgvector)', () => {
     expect(visit[0].source).toBe('Opening hours');
   });
 
+  it('returns the stored question of a Q&A answer', async () => {
+    const tenantId = await tenant();
+    await service.ingest(
+      {
+        tenantId,
+        title: 'FAQ',
+        source: 'FAQ',
+        sourceUpdatedAt: UPDATED,
+        text: [
+          'Where is your office?',
+          'Our office is near the park.',
+          'Do you have refunds?',
+          'Refunds are possible within three days.',
+          'When are you open?',
+          'We are open on weekdays.',
+        ].join('\n'),
+        keepContent: true,
+      },
+      embed,
+    );
+    const hits = await service.search(
+      tenantId,
+      await query('Do you have refunds?'),
+      { model: embedder.model, limit: 1 },
+    );
+    expect(hits[0]).toMatchObject({
+      text: 'Refunds are possible within three days.',
+      question: 'Do you have refunds?',
+    });
+  });
+
   it('is idempotent, replaces a changed source, and does not keep stale passages', async () => {
     const tenantId = await tenant();
     const input = {

@@ -11,7 +11,7 @@ const choose = (model: MeteredLlm): Promise<number | undefined> =>
   selectStoredAnswer(model, {
     history: [],
     message: 'question',
-    candidates: ['first', 'second'],
+    candidates: [{ text: 'first' }, { text: 'second' }],
     maxOutputTokens: 50,
   });
 
@@ -26,6 +26,26 @@ describe('selectStoredAnswer', () => {
       expect(await choose(llm(value))).toBeUndefined();
     },
   );
+
+  it('shows the question each answer was written for', async () => {
+    let sent = '';
+    const model = {
+      structured: (request: { messages: { text: string }[] }) => {
+        sent = request.messages[0]?.text ?? '';
+        return Promise.resolve({ value: { answer: 0 } });
+      },
+    } as unknown as MeteredLlm;
+    await selectStoredAnswer(model, {
+      history: [],
+      message: 'question',
+      candidates: [
+        { text: 'first', question: 'Where are you?' },
+        { text: 'second' },
+      ],
+      maxOutputTokens: 50,
+    });
+    expect(sent).toContain('1. (written for: Where are you?) first\n2. second');
+  });
 
   it('sends nothing when the call fails', async () => {
     expect(await choose(llm(undefined, true))).toBeUndefined();

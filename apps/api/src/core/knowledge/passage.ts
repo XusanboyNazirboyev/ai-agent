@@ -9,6 +9,8 @@ export interface KnowledgePassage {
   readonly documentId: string;
   readonly text: string;
   readonly title: string;
+  /** The stored question this text answers (Q&A lists only). */
+  readonly question?: string;
   readonly source: string;
   readonly updatedAt: string;
   readonly regulated: boolean;
