@@ -114,6 +114,45 @@ export function namedMonths(text: string): ReadonlySet<number> {
   );
 }
 
+const UZ_MONTHS = [
+  'Yanvar',
+  'Fevral',
+  'Mart',
+  'Aprel',
+  'May',
+  'Iyun',
+  'Iyul',
+  'Avgust',
+  'Sentabr',
+  'Oktabr',
+  'Noyabr',
+  'Dekabr',
+];
+/** "dekabr", "dekabr oxiriga", "dekabr oyida": the month and its ending. */
+const UZ_MONTH_PHRASE =
+  /(?<![\p{L}\d])(yanvar|fevral|mart|aprel|may|iyun|iyul|avgust|sent[ay]br|okt[ay]br|noyabr|dekabr)(?:\s+(?:oxiri|boshi|o[‘’ʻ'`]rtasi)i?)?(\s+oyi)?(ga|da|gi|dagi|ning|gacha|dan)?(?![\p{L}])/giu;
+
+/**
+ * The text with its one month replaced (1-12), for an Uzbek (Latin) sentence.
+ * undefined when that cannot be done safely: another language, a day or any
+ * number, or two different months.
+ * shortcut: uz-Latn only, add ru/uz-Cyrl forms when a business writes them.
+ */
+export function withMonth(text: string, month: number): string | undefined {
+  if (/\d/u.test(text) || namedMonths(text).size !== 1) return undefined;
+  const moved = text.replace(
+    UZ_MONTH_PHRASE,
+    (match, _name: string, oyi?: string, ending?: string) => {
+      const name = UZ_MONTHS[month - 1] ?? '';
+      const cased =
+        match[0] === match[0]?.toLowerCase() ? name.toLowerCase() : name;
+      return `${cased}${oyi ?? ''}${ending ?? ''}`;
+    },
+  );
+  const after = [...namedMonths(moved)];
+  return after.length === 1 && after[0] === month ? moved : undefined;
+}
+
 // AUD-10: month names of the supported locales (uz-Latn, uz-Cyrl, ru, en),
 // matched only next to a day number so a word like "may" alone is not a date.
 // "mart"/"may" (and "март"/"май") also start ordinary words ("1 martalik",

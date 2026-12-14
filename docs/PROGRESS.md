@@ -2,6 +2,7 @@
 
 - **Cause (owner screenshot).** "yanvar" after "fukuokka 4 kishi" was searched with the earlier lines and got the stored December answer; that answer asked for the phone itself and the contact question was appended under it; "men senga yanvarda boraman dedim" was read as frustration and got a canned apology.
 - **Fix.** A VERBATIM pack skips a stored answer that names only other months than the customer's message (or, if it names none, the known details) and takes the next one; a frustrated message that names a month is handled as a details question; the contact question is not appended to an answer that already asks for the phone.
+- **Owner correction (same day).** A stored offer must be said for the customer's month, not dropped: when the passage asks for a phone, names one month, has no number and is Uzbek Latin, the month is rewritten ("Dekabr oxiriga" -> "Yanvarga"). A stored fact without a contact ask is never moved.
 - **Limit.** Only months are compared: a stored answer about another destination or party size is not filtered. January is answered only if the knowledge has a January or month-free text among the four nearest.
 
 ## 2026-12-14 (fix/travel-kb-answers): travel@2 reads the uploaded Q&A

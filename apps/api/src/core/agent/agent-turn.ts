@@ -49,6 +49,7 @@ import { FactStore, type BusinessProfile, type Fact } from './facts.js';
 import {
   checkDraft,
   namedMonths,
+  withMonth,
   titleCarriesHardFact,
   type GuardrailViolation,
 } from './guardrails.js';
@@ -1597,17 +1598,30 @@ async function runAgentTurnLegacyAlphabet(
             .map((slot) => String(slot.value))
             .join(' '),
         );
-    return found.knowledgePassages
-      ?.map((passage) => passage.trim())
-      .find((passage) => {
-        const months = [...namedMonths(passage)];
-        return (
-          passage !== '' &&
-          (wanted.size === 0 ||
-            months.length === 0 ||
-            months.some((month) => wanted.has(month)))
-        );
-      });
+    for (const stored of found.knowledgePassages ?? []) {
+      const passage = stored.trim();
+      if (passage === '') continue;
+      const months = [...namedMonths(passage)];
+      if (
+        wanted.size === 0 ||
+        months.length === 0 ||
+        months.some((month) => wanted.has(month))
+      )
+        return passage;
+      // Owner 2026-12-14: an offer that ends in "leave your phone" holds for
+      // any date, so it is said for the customer's month. A stored fact about
+      // a month (no contact ask) is never moved to another one.
+      const [month] = wanted;
+      if (
+        wanted.size === 1 &&
+        month !== undefined &&
+        replyAlreadyAsksForPhone(passage, locales.all())
+      ) {
+        const moved = withMonth(passage, month);
+        if (moved) return moved;
+      }
+    }
+    return undefined;
   };
   // Owner 2026-12-14: a VERBATIM pack answers from the business's own Q&A
   // first, whatever the intent label; only a relevant passage ends the turn.

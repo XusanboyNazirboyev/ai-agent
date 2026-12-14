@@ -510,9 +510,31 @@ describe('travel@2: a stored answer fits what the customer said', () => {
       },
     });
 
-  it('does not answer "yanvar" with the December text', async () => {
+  it('says the stored contact offer for the month the customer named', async () => {
     const { result } = await lastDetail('yanvar');
-    expect(result.reply).not.toContain('Dekabr');
+    expect(result.reply).toBe(DECEMBER.replace('Dekabr oxiriga', 'Yanvarga'));
+    expect(result.phoneRequested).toBe(true);
+  });
+
+  it('never moves a stored fact to another month', async () => {
+    const FACT = 'Dekabr oyida Fukuokada havo salqin bo‘ladi.';
+    const fact = port({
+      ok: true,
+      passages: [
+        {
+          documentId: 'doc-weather',
+          text: FACT,
+          title: 'Havo',
+          source: 'Havo',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9,
+        },
+      ],
+    });
+    const { result } = await lastDetail('yanvar', 'yanvar', 'other', fact);
+    expect(result.reply).not.toContain('havo');
     expect(result.reply).toContain(contact);
   });
 
@@ -526,16 +548,18 @@ describe('travel@2: a stored answer fits what the customer said', () => {
     const JANUARY = 'Yanvar oyida ham Fukuokaga variantlarimiz bor.';
     const both = port({
       ok: true,
-      passages: [DECEMBER, JANUARY].map((text, i) => ({
-        documentId: `doc-${i}`,
-        text,
-        title: text,
-        source: text,
-        updatedAt: '2026-12-01T00:00:00.000Z',
-        regulated: false,
-        topic: null,
-        score: 0.9 - i / 10,
-      })),
+      passages: ['Dekabr oyida Fukuokada havo salqin.', JANUARY].map(
+        (text, i) => ({
+          documentId: `doc-${i}`,
+          text,
+          title: text,
+          source: text,
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          regulated: false,
+          topic: null,
+          score: 0.9 - i / 10,
+        }),
+      ),
     });
     const { result } = await lastDetail(
       'yanvar',
