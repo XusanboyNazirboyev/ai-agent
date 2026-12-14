@@ -36,8 +36,15 @@ export function ErasePersonButton(props: {
       toast(t('toast.personErased', { contacts: result.contacts }));
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['people'] });
-      void queryClient.invalidateQueries({ queryKey: ['person'] });
-      void queryClient.invalidateQueries({ queryKey: ['person-duplicates'] });
+      // Stale, not refetched: this person is gone and the page is still open.
+      void queryClient.invalidateQueries({
+        queryKey: ['person'],
+        refetchType: 'none',
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['person-duplicates'],
+        refetchType: 'none',
+      });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       router.push('/contacts');
     },

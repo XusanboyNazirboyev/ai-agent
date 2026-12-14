@@ -135,6 +135,15 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Screen-reader text (sr-only) is absolutely positioned: unless the scrolling
+   box around it is positioned, it escapes and makes the whole page scroll. In
+   the base layer, so an `absolute` or `fixed` utility still wins. */
+@layer base {
+  :where([class*='overflow-y-auto'], [class*='overflow-x-auto']) {
+    position: relative;
+  }
+}
+
 /* Safari/Firefox draw their own arrows on a select unless told otherwise. */
 select {
   -webkit-appearance: none;

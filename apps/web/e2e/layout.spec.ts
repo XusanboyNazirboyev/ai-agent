@@ -33,6 +33,41 @@ test('the overflow check itself reports a real overflow (sensitivity check)', as
   expect((await findOverflow(page)).length).toBeGreaterThan(0);
 });
 
+test('hidden text far down a scrolling list never makes the page scroll', async ({
+  browser,
+}) => {
+  const f = fixtures();
+  newHandover(f.a.tenantId, `Scroll ${Date.now()}`);
+  const { page, context } = await newSession(browser, f.a.operators.op1.email, {
+    viewport: { width: 375, height: 640 },
+  });
+  try {
+    const row = page.getByTestId('conversation-item').first();
+    await expect(row).toBeVisible();
+    // Rows below the fold carry screen-reader text ("Assistant:", "Operator:").
+    await row.evaluate((element) => {
+      const tall = document.createElement('li');
+      // CSSOM, not an inline style attribute: the page's CSP refuses those.
+      tall.style.height = '3000px';
+      const hidden = document.createElement('span');
+      hidden.className = 'sr-only';
+      hidden.textContent = 'hidden';
+      const last = document.createElement('li');
+      // Indented like a real row: a box left of x=0 adds no scroll area.
+      last.style.paddingLeft = '60px';
+      last.append(hidden);
+      element.closest('ul')!.append(tall, last);
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight,
+      ),
+    ).toBeLessThanOrEqual(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test.describe('no overflow in the signed-in pages', () => {
   // One long unbroken customer name for the whole spec (few rows are added
   // to the shared tenant, so other specs' list assumptions stay valid).
@@ -150,6 +185,12 @@ test.describe('no overflow in the signed-in pages', () => {
       await page.getByTestId('lead-card-open').first().click();
       await expect(page.getByTestId('lead-page')).toBeVisible();
       expect(await findOverflow(page), 'lead panel').toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - window.innerHeight,
+        ),
+        'the lead page scrolls inside itself',
+      ).toBeLessThanOrEqual(0);
       await context.close();
     });
   }

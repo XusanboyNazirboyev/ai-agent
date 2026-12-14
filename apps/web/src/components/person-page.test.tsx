@@ -608,11 +608,15 @@ describe('PersonPage', () => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['people'] }),
     );
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['person'] }),
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ['person'],
+        refetchType: 'none',
+      }),
     );
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ['person-duplicates'],
+        refetchType: 'none',
       }),
     );
     await waitFor(() =>

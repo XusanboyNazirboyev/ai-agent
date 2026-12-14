@@ -151,7 +151,8 @@ function PersonDetailView(props: {
         className="flex min-w-0 flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card"
       >
         <Avatar name={person.displayName} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* basis: on a phone the counts wrap below instead of cutting the name. */}
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <h1 className="truncate text-lg font-semibold">
             {person.displayName ?? t('list.unnamed')}
           </h1>

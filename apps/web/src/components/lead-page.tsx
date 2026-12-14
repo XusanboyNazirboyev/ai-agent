@@ -86,166 +86,173 @@ function LeadPageBody(props: {
   const readOnly = !canEdit || archived;
 
   return (
-    <div
-      data-testid="lead-page"
-      className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-3 sm:p-6"
-    >
-      <header className="flex min-w-0 flex-wrap items-center gap-3">
-        <Link
-          href={`/leads?view=funnel&pipeline=${item.pipelineId}`}
-          data-testid="lead-page-back"
-          className="inline-flex min-h-9 items-center gap-1 rounded-lg text-sm font-medium text-primary-fg hover:underline"
-        >
-          <Icon name="chevronLeft" />
-          {t('leadPage.back')}
-        </Link>
-        <Avatar name={name} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="min-w-0 break-words text-xl font-semibold">{name}</h1>
-          <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted">
-            <span>{channelName(item.conversation.channelType)}</span>
-            {item.contact.phone ? (
-              <span className="break-all">{item.contact.phone}</span>
-            ) : null}
-          </p>
-        </div>
-        {!manual ? (
+    // The shell never scrolls: each page scrolls inside itself.
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        data-testid="lead-page"
+        className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-3 sm:p-6"
+      >
+        <header className="flex min-w-0 flex-wrap items-center gap-3">
           <Link
-            href={`/inbox?scope=all&c=${item.conversation.id}`}
-            data-testid="lead-panel-conversation"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium text-primary-fg hover:underline"
+            href={`/leads?view=funnel&pipeline=${item.pipelineId}`}
+            data-testid="lead-page-back"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg text-sm font-medium text-primary-fg hover:underline"
           >
-            <Icon name="message" />
-            {t('leads.openConversation')}
+            <Icon name="chevronLeft" />
+            {t('leadPage.back')}
           </Link>
-        ) : null}
-      </header>
-      {archived ? (
-        <p
-          role="status"
-          data-testid="lead-page-archived"
-          className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-fg"
-        >
-          {t('leadPage.archived')}
-        </p>
-      ) : null}
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4 lg:w-[26rem] lg:shrink-0">
-          <LeadStageStepper
-            item={item}
-            stages={stages}
-            canEdit={!readOnly}
-            onRequestMove={requestMove}
-          />
-          {item.lostReason ? (
-            <p
-              data-testid="lead-panel-lost-reason"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
-            >
-              {t('leads.lostBecause', { reason: item.lostReason })}
+          <Avatar name={name} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="min-w-0 break-words text-xl font-semibold">
+              {name}
+            </h1>
+            <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted">
+              <span>{channelName(item.conversation.channelType)}</span>
+              {item.contact.phone ? (
+                <span className="break-all">{item.contact.phone}</span>
+              ) : null}
             </p>
+          </div>
+          {!manual ? (
+            <Link
+              href={`/inbox?scope=all&c=${item.conversation.id}`}
+              data-testid="lead-panel-conversation"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium text-primary-fg hover:underline"
+            >
+              <Icon name="message" />
+              {t('leads.openConversation')}
+            </Link>
           ) : null}
-          <LeadResponsible item={item} />
-          <LeadMainInfo
-            leadId={item.id}
-            fields={item.customFields ?? []}
-            role={readOnly ? 'VIEWER' : operator.role}
-          />
-          <section
-            aria-label={t('opportunity.title')}
-            className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 shadow-card"
+        </header>
+        {archived ? (
+          <p
+            role="status"
+            data-testid="lead-page-archived"
+            className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-fg"
           >
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-              {t('opportunity.title')}
-            </h2>
-            <LeadOpportunity
-              leadId={item.id}
+            {t('leadPage.archived')}
+          </p>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="flex min-w-0 flex-col gap-4 lg:w-[26rem] lg:shrink-0">
+            <LeadStageStepper
               item={item}
-              hideSummary
-              hideOwner
+              stages={stages}
               canEdit={!readOnly}
+              onRequestMove={requestMove}
             />
-          </section>
-          <LeadTagsEditor
-            leadId={item.id}
-            tags={item.tags ?? []}
-            role={readOnly ? 'VIEWER' : operator.role}
-          />
-          {!readOnly ? <LeadAiBlock item={item} stages={stages} /> : null}
-          {!readOnly ? <MoveToPipeline leadId={item.id} /> : null}
-          {canArchive && !archived ? (
-            <LeadArchiveButton
-              leadId={item.id}
-              onArchived={() => {
-                window.location.assign(
-                  `/leads?view=funnel&pipeline=${item.pipelineId}`,
-                );
-              }}
-            />
-          ) : null}
-        </div>
-        <section
-          aria-label={t('leadPage.work')}
-          className="flex min-w-0 flex-1 flex-col gap-3"
-        >
-          <div
-            role="tablist"
-            aria-label={t('leadPage.work')}
-            className="flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1"
-          >
-            {TABS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`lead-tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls={`lead-tabpanel-${id}`}
-                data-testid={`lead-tab-${id}`}
-                onClick={() => setTab(id)}
-                className={`min-h-9 shrink-0 rounded-lg px-4 text-sm font-medium ${
-                  tab === id
-                    ? 'bg-surface text-fg shadow-card'
-                    : 'text-muted hover:text-fg'
-                }`}
+            {item.lostReason ? (
+              <p
+                data-testid="lead-panel-lost-reason"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
               >
-                {t(`leadPage.tab.${id}`)}
-              </button>
-            ))}
-          </div>
-          <div
-            role="tabpanel"
-            id={`lead-tabpanel-${tab}`}
-            aria-labelledby={`lead-tab-${tab}`}
-            className="min-w-0"
-          >
-            {tab === 'chat' ? (
-              manual ? (
-                <p
-                  data-testid="lead-chat-none"
-                  className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted"
-                >
-                  {t('leadPage.noChat')}
-                </p>
-              ) : (
-                <div className="flex h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-line">
-                  <ConversationViewPane
-                    id={item.conversation.id}
-                    me={{ id: operator.id, role: operator.role }}
-                    timeZone={timeZone}
-                    onBack={() => undefined}
-                    embedded
-                  />
-                </div>
-              )
+                {t('leads.lostBecause', { reason: item.lostReason })}
+              </p>
             ) : null}
-            {tab === 'notes' ? <LeadNotes leadId={item.id} /> : null}
-            {tab === 'tasks' ? <LeadTasks leadId={item.id} /> : null}
-            {tab === 'history' ? <LeadTimeline leadId={item.id} flat /> : null}
+            <LeadResponsible item={item} />
+            <LeadMainInfo
+              leadId={item.id}
+              fields={item.customFields ?? []}
+              role={readOnly ? 'VIEWER' : operator.role}
+            />
+            <section
+              aria-label={t('opportunity.title')}
+              className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 shadow-card"
+            >
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                {t('opportunity.title')}
+              </h2>
+              <LeadOpportunity
+                leadId={item.id}
+                item={item}
+                hideSummary
+                hideOwner
+                canEdit={!readOnly}
+              />
+            </section>
+            <LeadTagsEditor
+              leadId={item.id}
+              tags={item.tags ?? []}
+              role={readOnly ? 'VIEWER' : operator.role}
+            />
+            {!readOnly ? <LeadAiBlock item={item} stages={stages} /> : null}
+            {!readOnly ? <MoveToPipeline leadId={item.id} /> : null}
+            {canArchive && !archived ? (
+              <LeadArchiveButton
+                leadId={item.id}
+                onArchived={() => {
+                  window.location.assign(
+                    `/leads?view=funnel&pipeline=${item.pipelineId}`,
+                  );
+                }}
+              />
+            ) : null}
           </div>
-        </section>
+          <section
+            aria-label={t('leadPage.work')}
+            className="flex min-w-0 flex-1 flex-col gap-3"
+          >
+            <div
+              role="tablist"
+              aria-label={t('leadPage.work')}
+              className="flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1"
+            >
+              {TABS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`lead-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls={`lead-tabpanel-${id}`}
+                  data-testid={`lead-tab-${id}`}
+                  onClick={() => setTab(id)}
+                  className={`min-h-9 shrink-0 rounded-lg px-4 text-sm font-medium ${
+                    tab === id
+                      ? 'bg-surface text-fg shadow-card'
+                      : 'text-muted hover:text-fg'
+                  }`}
+                >
+                  {t(`leadPage.tab.${id}`)}
+                </button>
+              ))}
+            </div>
+            <div
+              role="tabpanel"
+              id={`lead-tabpanel-${tab}`}
+              aria-labelledby={`lead-tab-${tab}`}
+              className="min-w-0"
+            >
+              {tab === 'chat' ? (
+                manual ? (
+                  <p
+                    data-testid="lead-chat-none"
+                    className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted"
+                  >
+                    {t('leadPage.noChat')}
+                  </p>
+                ) : (
+                  <div className="flex h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-line">
+                    <ConversationViewPane
+                      id={item.conversation.id}
+                      me={{ id: operator.id, role: operator.role }}
+                      timeZone={timeZone}
+                      onBack={() => undefined}
+                      embedded
+                    />
+                  </div>
+                )
+              ) : null}
+              {tab === 'notes' ? <LeadNotes leadId={item.id} /> : null}
+              {tab === 'tasks' ? <LeadTasks leadId={item.id} /> : null}
+              {tab === 'history' ? (
+                <LeadTimeline leadId={item.id} flat />
+              ) : null}
+            </div>
+          </section>
+        </div>
+        {dialog}
       </div>
-      {dialog}
     </div>
   );
 }

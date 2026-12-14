@@ -102,3 +102,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** `npx prettier --write` from `apps/api` used default options and rewrote every quote in three files; CI `format:check` failed on PR #70.
 - **Rule.** Format with `pnpm format` and run `pnpm format:check` before each commit.
+
+## 2026-12-14: test a reply in the customer's language, and a page at a small height
+
+- **Mistake.** ADR 114 was measured with verbatim matching, so sending Uzbek text to Russian and English customers passed; hidden `sr-only` text and an unwrapped page stretched the document on staging.
+- **Rule.** A new reply path gets a non-Uzbek case. A new page or scroll list is checked for `scrollHeight <= innerHeight`.
