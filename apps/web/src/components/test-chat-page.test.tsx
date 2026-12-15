@@ -5,7 +5,10 @@ import { I18nProvider } from '@/i18n';
 import { api } from '@/lib/api';
 import { TestChatPage } from './test-chat-page';
 
-vi.mock('@/lib/api', () => ({ api: vi.fn() }));
+vi.mock('@/lib/api', () => ({
+  api: vi.fn(),
+  errorKey: () => 'errors.generic',
+}));
 vi.mock('./app-shell', () => ({
   useShell: () => ({
     operator: { id: 'owner-1', displayName: 'Owner', role: 'OWNER' },
@@ -52,5 +55,37 @@ describe('TestChatPage', () => {
       await screen.findByText('Xabaringiz jamoamiz uchun saqlandi.'),
     ).toBeTruthy();
     expect(screen.queryByText(/Bu suhbatni odamga uzatadi/u)).toBeNull();
+  });
+
+  it('empties the input on send and gives the text back when sending fails', async () => {
+    let fail: (reason: Error) => void = () => undefined;
+    vi.mocked(api).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { mutations: { retry: 0 } } })
+        }
+      >
+        <I18nProvider>
+          <TestChatPage />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    const input =
+      await screen.findByTestId<HTMLTextAreaElement>('test-chat-input');
+    fireEvent.change(input, { target: { value: 'i wanna go to usa' } });
+    fireEvent.click(screen.getByTestId('test-chat-send'));
+
+    expect(await screen.findByTestId('test-chat-thinking')).toBeTruthy();
+    expect(input.value).toBe('');
+
+    fail(new Error('offline'));
+    expect(await screen.findByTestId('test-chat-error')).toBeTruthy();
+    expect(input.value).toBe('i wanna go to usa');
   });
 });

@@ -64,7 +64,6 @@ export function TestChatPage(): ReactNode {
           ? withReply(current, input.text, reply)
           : current,
       );
-      setDraft('');
     },
     onSettled: () => setPending(null),
   });
@@ -72,7 +71,13 @@ export function TestChatPage(): ReactNode {
   function submit(text: string): void {
     const value = text.trim();
     if (!chat || !value || send.isPending) return;
-    send.mutate({ state: chat, text: value });
+    // The sent text shows in the chat at once, so it leaves the input at once.
+    setDraft((current) => (current.trim() === value ? '' : current));
+    send.mutate(
+      { state: chat, text: value },
+      // Not sent: give the text back, unless a new one is already typed.
+      { onError: () => setDraft((current) => current || value) },
+    );
   }
   function onSubmit(event: FormEvent): void {
     event.preventDefault();
