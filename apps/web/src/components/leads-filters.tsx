@@ -334,10 +334,27 @@ export function FiltersMenu(props: {
 }): ReactNode {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const count = activeFilterCount(props.filters);
+
+  // The button sits at the right of the toolbar: a panel anchored to its left
+  // edge ran off the screen and made the page scroll sideways. Anchor to the
+  // right edge when the panel (24rem, at most 92vw) would not fit.
+  const toggle = (): void => {
+    if (!open && buttonRef.current) {
+      const rem =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const width = Math.min(window.innerWidth * 0.92, rem * 24);
+      setAlignRight(
+        buttonRef.current.getBoundingClientRect().left + width >
+          window.innerWidth,
+      );
+    }
+    setOpen((v) => !v);
+  };
 
   useEffect(() => {
     if (!open || props.isMobile) return;
@@ -372,7 +389,7 @@ export function FiltersMenu(props: {
         data-testid="leads-filters-button"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
       >
         <Icon name="sliders" />
@@ -389,7 +406,7 @@ export function FiltersMenu(props: {
           id={panelId}
           role="group"
           aria-label={t('leads.filters')}
-          className="absolute left-0 top-full z-30 mt-1 flex max-h-[min(60dvh,40rem)] w-[min(92vw,24rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-pop"
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-30 mt-1 flex max-h-[min(60dvh,40rem)] w-[min(92vw,24rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-pop`}
         >
           <FilterFields filters={props.filters} onChange={props.onChange} />
           <div className="flex flex-wrap justify-end gap-2">

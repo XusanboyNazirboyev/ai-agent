@@ -1,3 +1,9 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): the Leads filter panel stays on screen
+
+- **Found (owner screenshots).** On a wide window the Filters panel on the CRM Leads page hung from the button's left edge and ran past the right edge of the screen; the page scrolled sideways and the panel was cut off.
+- **Changed.** `leads-filters.tsx`: when the panel (24rem, at most 92vw) would not fit to the right of the button, it opens right-aligned to the button. A unit test in `leads-board.test.tsx` pins both positions; it fails without the change. The only other `top-full` panels (header menus) were already right-aligned.
+- **Checked.** Web unit, typecheck, lint, format:check. **Not checked:** the look in a real browser before release (jsdom has no layout); checked on tezda.si after the release.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): quoted prices are labelled (DEF-005); old branches cleaned
 
 - **Changed.** One sentence in rule 2 of the agent prompt: every price must be labelled with the item or variant it belongs to, never a bare amount (taken from the old branch `fix/def-005-labelled-price-replies`). `docs/DEFECTS.md` DEF-005 is closed.

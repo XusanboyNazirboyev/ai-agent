@@ -318,6 +318,30 @@ describe('LeadsBoard filters and views', () => {
     expect(screen.queryByTestId('leads-filter-chips')).toBeNull();
   });
 
+  it('the filter panel stays on screen: right-aligned when the button is near the right edge', async () => {
+    mount();
+    await screen.findByTestId('lead-card');
+    const button = screen.getByTestId('leads-filters-button');
+    // A 1280px window with the button at x=1100: a 24rem panel would end at 1484.
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+      left: 1100,
+    } as DOMRect);
+    fireEvent.click(button);
+    expect(
+      screen.getByRole('group', { name: 'leads.filters' }).className,
+    ).toContain('right-0');
+    fireEvent.click(button);
+    // Near the left edge the panel keeps hanging from the button's left.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+      left: 40,
+    } as DOMRect);
+    fireEvent.click(button);
+    expect(
+      screen.getByRole('group', { name: 'leads.filters' }).className,
+    ).toContain('left-0');
+  });
+
   it('manager owner filter uses ownerOperatorId; Clear all resets every filter', async () => {
     state.role = 'OWNER';
     mount();
