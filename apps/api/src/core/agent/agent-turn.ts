@@ -1288,7 +1288,13 @@ async function runAgentTurnLegacyAlphabet(
   // The stored text is sent as it is only to a customer who writes its
   // language and script; anyone else gets it translated (D17).
   const inCustomerLanguage = async (stored: string): Promise<string> => {
-    const passage = withoutUnwantedAsk(stored);
+    // The stored text was written for a first message: once the agent has
+    // spoken, its opening "Salom!" would greet the customer a second time.
+    const agentSpoke = input.history.some((entry) => entry.role === 'agent');
+    const unasked = withoutUnwantedAsk(stored);
+    const passage = agentSpoke
+      ? withoutLeadingGreeting(unasked, locales.all())
+      : unasked;
     const written = detectLanguage(passage);
     const source =
       written.language === 'unknown' || written.script === 'unknown'
@@ -3129,6 +3135,27 @@ function customerDeclinedPhone(
     const key = normalizeForMatching(phrase);
     return texts.some((text) => text.includes(key));
   });
+}
+
+/**
+ * The text without a greeting it opens with ("Salom! Hozirgi mavsumda…" →
+ * "Hozirgi mavsumda…"). Only a greeting followed by ! . or , is cut (not "Hi
+ * there"); a text that is nothing but the greeting is kept.
+ */
+export function withoutLeadingGreeting(
+  text: string,
+  packs: readonly LocalePack[],
+): string {
+  const openers = packs
+    .flatMap((pack) => pack.greetingOpeners ?? [])
+    .sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
+  if (openers.length === 0) return text;
+  const opening = new RegExp(`^(?:${openers.join('|')})[!.,]+\\s*`, 'iu');
+  const rest = text.replace(opening, '');
+  if (rest === text || rest.trim() === '') return text;
+  const head = rest.charAt(0);
+  return head.toUpperCase() + rest.slice(1);
 }
 
 /** The text without its "leave your number" sentences. */

@@ -331,6 +331,11 @@ export interface LocalePack {
   /** A sentence with one of these and a phoneAskStem asks for the number. */
   readonly phoneLeaveStems?: readonly string[];
   /**
+   * Words a greeting starts with ("salom", "hello"). A stored answer that
+   * opens with one is sent without it once the agent has already spoken.
+   */
+  readonly greetingOpeners?: readonly string[];
+  /**
    * Other wordings of `phoneRequest`, each with a short reason; every one
    * contains a phoneAskStem so an earlier ask is always recognised.
    */

@@ -431,6 +431,14 @@ export const UZ_LATN: LocalePack = {
     'qo‘ng‘iroq qilmang',
   ],
   phoneLeaveStems: ['qoldir'],
+  greetingOpeners: [
+    'assalomu alaykum',
+    'assalom',
+    'salom',
+    'hayrli kun',
+    'hayrli tong',
+    'hayrli kech',
+  ],
   phoneAskStems: ['telefon raqam', 'raqamingizni', 'nomeringizni'],
   contactRetryVariants: [
     'Aniq variantlar va tafsilotlarni yuborishimiz uchun kontakt qoldirishingiz mumkin. Telefon qulay bo‘lmasa, Telegram @username ham bo‘ladi.',
@@ -778,6 +786,14 @@ export const UZ_CYRL: LocalePack = {
     'қўнғироқ қилманг',
   ],
   phoneLeaveStems: ['қолдир'],
+  greetingOpeners: [
+    'ассалому алайкум',
+    'ассалом',
+    'салом',
+    'хайрли кун',
+    'хайрли тонг',
+    'хайрли кеч',
+  ],
   phoneAskStems: ['телефон рақам', 'рақамингизни', 'номерингизни'],
   contactRetryVariants: [
     'Аниқ вариантлар ва тафсилотларни юборишимиз учун контакт қолдиришингиз мумкин. Телефон қулай бўлмаса, Telegram @username ҳам бўлади.',
@@ -1118,6 +1134,13 @@ export const RU: LocalePack = {
     'не звоните',
   ],
   phoneLeaveStems: ['оставь'],
+  greetingOpeners: [
+    'здравствуйте',
+    'добрый день',
+    'доброе утро',
+    'добрый вечер',
+    'привет',
+  ],
   phoneAskStems: ['номер телефона', 'оставьте номер', 'оставьте телефон'],
   contactRetryVariants: [
     'Оставьте контакт, чтобы мы отправили точные варианты с подробностями. Если телефон неудобен, подойдёт Telegram @username.',
@@ -1458,6 +1481,14 @@ export const EN: LocalePack = {
     "don't call",
   ],
   phoneLeaveStems: ['leave'],
+  greetingOpeners: [
+    'good morning',
+    'good afternoon',
+    'good evening',
+    'hello',
+    'hi',
+    'hey',
+  ],
   phoneAskStems: ['phone number', 'leave your number', 'leave a phone'],
   contactRetryVariants: [
     'Leave a contact so we can send the exact options with details. If a phone is not convenient, a Telegram @username works too.',

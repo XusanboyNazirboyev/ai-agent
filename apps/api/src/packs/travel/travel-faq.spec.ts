@@ -3,6 +3,8 @@ import type {
   KnowledgeSearch,
   KnowledgeSearchResult,
 } from '../../core/knowledge/passage.js';
+import { withoutLeadingGreeting } from '../../core/agent/agent-turn.js';
+import { INITIAL_LOCALE_PACKS } from '../../locales/locale-packs.js';
 import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
 import {
   extraction,
@@ -693,6 +695,76 @@ describe('travel@2: a stored answer never repeats the contact ask', () => {
     const known = { ...fresh, hasPhone: true };
     expect(await run(info, known)).toBe(info);
     expect(await run(only, known)).toBe(only);
+  });
+});
+
+describe('travel@2: a stored answer does not greet a second time (owner 2026-12-15)', () => {
+  const BODY = 'Hozirgi mavsumda Misr va BAA juda ommabop.';
+  const run = async (
+    answer: string,
+    history: { role: 'customer' | 'agent'; text: string }[],
+  ): Promise<string> => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details', 'uz', 'Latn', TRAVEL_PACK_V2),
+      ]),
+      text: 'Qayerga sayohat bor?',
+      pack: TRAVEL_PACK_V2,
+      connector: tourismConnector(),
+      knowledge: port({
+        ok: true,
+        passages: [
+          {
+            documentId: 'doc-where',
+            text: answer,
+            title: 'Yo‘nalishlar',
+            source: 'faq:where',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            regulated: false,
+            topic: null,
+            score: 0.95,
+          },
+        ],
+      }),
+      input: { conversationLocale: 'uz-Latn', history },
+    });
+    return result.reply;
+  };
+  const spoken = [
+    { role: 'customer' as const, text: 'salom' },
+    {
+      role: 'agent' as const,
+      text: 'Assalomu alaykum! Qanday yordam bera olaman?',
+    },
+  ];
+
+  it('drops the opening greeting once the agent has spoken', async () => {
+    expect(await run(`Salom! ${BODY}`, spoken)).toBe(BODY);
+    expect(await run(`Assalomu alaykum, h${BODY.slice(1)}`, spoken)).toBe(BODY);
+  });
+
+  it('knows the greetings of every language, and leaves other words alone', () => {
+    const cut = (text: string): string =>
+      withoutLeadingGreeting(text, INITIAL_LOCALE_PACKS);
+    expect(cut('Здравствуйте! Тур включает трансфер.')).toBe(
+      'Тур включает трансфер.',
+    );
+    expect(cut('Hello, the tour includes a transfer.')).toBe(
+      'The tour includes a transfer.',
+    );
+    expect(cut('Ассалому алайкум! Трансфер киради.')).toBe('Трансфер киради.');
+    // Not a greeting sentence: unchanged.
+    expect(cut('Hi there, the tour is booked.')).toBe(
+      'Hi there, the tour is booked.',
+    );
+    expect(cut('Salomatlik sug‘urtasi kiradi.')).toBe(
+      'Salomatlik sug‘urtasi kiradi.',
+    );
+  });
+
+  it('keeps it in the first reply, and an answer that is only a greeting', async () => {
+    expect(await run(`Salom! ${BODY}`, [])).toBe(`Salom! ${BODY}`);
+    expect(await run('Salom!', spoken)).toBe('Salom!');
   });
 });
 

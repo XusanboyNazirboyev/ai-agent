@@ -1,3 +1,10 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): a stored answer does not greet a second time
+
+- **Found (owner screenshots).** After the bot had already spoken, the knowledge-base answer to "where can I travel now?" was sent as stored and began with "Salom!": a second greeting in the same chat.
+- **Changed.** `withoutLeadingGreeting` (agent turn): once the agent has spoken in the conversation, a stored answer's opening greeting ("Salom!", "Assalomu alaykum,", "Здравствуйте!", "Hello,") is cut; the first reply keeps it. The greeting words live in each locale pack (`greetingOpeners`, uz-Latn, uz-Cyrl, ru, en). A "Hi there," or "Salomatlik…" is not cut, and an answer that is only a greeting stays. No stored text is changed, so it covers every tenant and pack.
+- **Data.** In the staging travel tenant only 5 of 522 knowledge chunks hold a greeting word near the start, so the stored FAQ itself is mostly clean.
+- **Checked.** Four new specs in `travel-faq.spec.ts` (the first fails without the change), API unit, typecheck, lint, format. **Not checked:** other greeting forms ("Salom, hurmatli mijoz!" becomes "Hurmatli mijoz!"); an answer that greets in the middle of the text.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): the Leads filter panel stays on screen
 
 - **Found (owner screenshots).** On a wide window the Filters panel on the CRM Leads page hung from the button's left edge and ran past the right edge of the screen; the page scrolled sideways and the panel was cut off.
