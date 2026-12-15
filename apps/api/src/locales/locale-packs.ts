@@ -15,6 +15,21 @@ import type { LocalePack } from '../core/locales/locale-pack.js';
  * reply time or claim that a person has taken the case.
  */
 
+const claimSynonyms = [
+  ['chegirma', 'skidka', 'скидк', 'чегирма', 'discount'],
+  ['kafolat', 'кафолат', 'гарант', 'guarantee', 'warranty'],
+  [
+    'bepul',
+    'tekin',
+    'бепул',
+    'текин',
+    'бесплатн',
+    'free of charge',
+    'for free',
+  ],
+  ['aksiya', 'акция', 'акци', 'promo'],
+];
+
 const forbiddenUz = [
   'chegirma',
   'skidka',
@@ -33,6 +48,16 @@ const forbiddenUzCyrl = [
 ];
 
 export const UZ_LATN: LocalePack = {
+  crisis: {
+    phrases: ['o‘zimni o‘ldir', 'jonimga qasd', 'o‘z jonimga'],
+    clauses: [
+      'yashagim kelmayapti',
+      'yashagim yo‘q',
+      'yashashni xohlamayman',
+      'o‘lgim kelyapti',
+    ],
+    fillers: ['men', 'endi', 'umuman', 'hech', 'juda'],
+  },
   id: 'uz-Latn',
   deferPersons: [
     'operator',
@@ -135,6 +160,9 @@ export const UZ_LATN: LocalePack = {
       'Kechirasiz, hozir so‘rovingizga javob bera olmadim. Iltimos, birozdan so‘ng qayta yozing yoki operator bilan bog‘lanishni xohlasangiz, ayting.',
     noResults: 'Kechirasiz, so‘rovingiz bo‘yicha mos variant topilmadi.',
     offerOperator: 'Xohlasangiz, savolingizni operatorga yetkazaman.',
+    // Ambulance 103: gov.uz/en/advice/63/document/1090 (2026-12-14).
+    crisis:
+      'Buni eshitib xavotirlandim. Siz yolg‘iz emassiz. Hozir xavf ostida bo‘lsangiz, iltimos, darhol 103 (tez yordam) ga qo‘ng‘iroq qiling va yaqin odamingizga ayting. Xabaringiz operator uchun qayd etildi.',
     offerDeclined: 'Mayli. Yana savolingiz bo‘lsa, shu yerga yozing.',
     optionsIntro: 'Sizga mos variantlar:',
     notUnderstood: 'Kechirasiz, javobingizni to‘liq tushunmadim.',
@@ -366,6 +394,7 @@ export const UZ_LATN: LocalePack = {
     'buyurtmangiz qabul qilindi',
     'buyurtma rasmiylashtirildi',
   ],
+  claimSynonyms,
   forbiddenClaimStems: forbiddenUz,
   phoneDeclinePhrases: [
     'telefon bermayman',
@@ -416,6 +445,16 @@ export const UZ_LATN: LocalePack = {
 };
 
 export const UZ_CYRL: LocalePack = {
+  crisis: {
+    phrases: ['ўзимни ўлдир', 'жонимга қасд', 'ўз жонимга'],
+    clauses: [
+      'яшагим келмаяпти',
+      'яшагим йўқ',
+      'яшашни хоҳламайман',
+      'ўлгим келяпти',
+    ],
+    fillers: ['мен', 'энди', 'умуман', 'ҳеч', 'жуда'],
+  },
   id: 'uz-Cyrl',
   deferPersons: [
     'оператор',
@@ -508,6 +547,8 @@ export const UZ_CYRL: LocalePack = {
       'Кечирасиз, ҳозир сўровингизга жавоб бера олмадим. Илтимос, бироздан сўнг қайта ёзинг ёки оператор билан боғланишни хоҳласангиз, айтинг.',
     noResults: 'Кечирасиз, сўровингиз бўйича мос вариант топилмади.',
     offerOperator: 'Хоҳласангиз, саволингизни операторга етказаман.',
+    crisis:
+      'Буни эшитиб хавотирландим. Сиз ёлғиз эмассиз. Ҳозир хавф остида бўлсангиз, илтимос, дарҳол 103 (тез ёрдам) га қўнғироқ қилинг ва яқин одамингизга айтинг. Хабарингиз оператор учун қайд этилди.',
     offerDeclined: 'Майли. Яна саволингиз бўлса, шу ерга ёзинг.',
     optionsIntro: 'Сизга мос вариантлар:',
     notUnderstood: 'Кечирасиз, жавобингизни тўлиқ тушунмадим.',
@@ -715,6 +756,7 @@ export const UZ_CYRL: LocalePack = {
     'буюртмангиз қабул қилинди',
     'буюртма расмийлаштирилди',
   ],
+  claimSynonyms,
   forbiddenClaimStems: forbiddenUzCyrl,
   phoneDeclinePhrases: [
     'телефон бермайман',
@@ -750,6 +792,17 @@ export const UZ_CYRL: LocalePack = {
 };
 
 export const RU: LocalePack = {
+  crisis: {
+    phrases: [
+      'покончить с собой',
+      'покончу с собой',
+      'наложить на себя руки',
+      'жить больше не хочу',
+      'больше не хочу жить',
+    ],
+    clauses: ['не хочу жить', 'жить не хочу', 'хочу умереть'],
+    fillers: ['я', 'мне', 'вообще', 'уже', 'просто', 'очень'],
+  },
   id: 'ru',
   deferPersons: [
     'оператор',
@@ -835,6 +888,8 @@ export const RU: LocalePack = {
     noResults:
       'К сожалению, по вашему запросу подходящих вариантов не найдено.',
     offerOperator: 'Если хотите, я передам ваш вопрос оператору.',
+    crisis:
+      'Мне очень жаль, что вам так тяжело. Вы не одни. Если вам сейчас угрожает опасность, позвоните 103 (скорая помощь) и расскажите близкому человеку. Ваше сообщение сохранено для оператора.',
     offerDeclined: 'Хорошо. Если появятся вопросы, пишите сюда.',
     optionsIntro: 'Подходящие варианты:',
     notUnderstood: 'Извините, я не совсем понял ваш ответ.',
@@ -1045,6 +1100,7 @@ export const RU: LocalePack = {
     'заказ оформлен',
     'заказ принят',
   ],
+  claimSynonyms,
   forbiddenClaimStems: ['скидк', 'гарант', 'бесплатн', 'акци', 'подар'],
   phoneDeclinePhrases: [
     'без телефона',
@@ -1076,6 +1132,11 @@ export const RU: LocalePack = {
 };
 
 export const EN: LocalePack = {
+  crisis: {
+    phrases: ['kill myself', 'commit suicide', 'end my life'],
+    clauses: ["i don't want to live", 'i want to die'],
+    fillers: ['really', 'just', 'anymore'],
+  },
   id: 'en',
   deferPersons: [
     'operator',
@@ -1155,6 +1216,8 @@ export const EN: LocalePack = {
       "Sorry, I couldn't answer your request just now. Please write again shortly, or tell me if you'd like to talk to an operator.",
     noResults: 'Sorry, I could not find a matching option for your request.',
     offerOperator: 'If you like, I can pass your question to an operator.',
+    crisis:
+      'I’m so sorry you are feeling this way. You are not alone. If you are in danger right now, please call 103 (ambulance in Uzbekistan) and tell someone close to you. Your message has been saved for an operator.',
     offerDeclined: 'All right. If you have another question, just write here.',
     optionsIntro: 'Here are matching options:',
     notUnderstood: "Sorry, I didn't quite understand your answer.",
@@ -1374,6 +1437,7 @@ export const EN: LocalePack = {
     'order has been confirmed',
     'order has been placed',
   ],
+  claimSynonyms,
   forbiddenClaimStems: [
     'discount',
     'guarantee',

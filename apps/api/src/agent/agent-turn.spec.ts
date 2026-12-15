@@ -369,6 +369,27 @@ describe('agent turn: tool control', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('lets the model answer with what it has once the tool budget is used', async () => {
+    const provider = new ScriptedLlmProvider((call) =>
+      call.type === 'structured'
+        ? extraction({ subject: 'IELTS' }, 'price')
+        : call.type === 'tools' && call.request.tools.length === 0
+          ? { kind: 'tools', text: 'Mana topilgan kurs: {{F1}}.' }
+          : {
+              kind: 'tools',
+              // More calls than one turn allows: the extra ones are not run.
+              toolCalls: Array.from({ length: 7 }, () => ({
+                name: 'list_offers',
+                input: { itemId: IELTS },
+              })),
+            },
+    );
+    const { result } = await runTurn({ provider, text: 'IELTS narxi qancha?' });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.budgetStop).toBeUndefined();
+    expect(result.reply).toContain('IELTS');
+  });
+
   it('answers a tool loop on another question with the found options', async () => {
     const provider = new ScriptedLlmProvider((call) =>
       call.type === 'structured'

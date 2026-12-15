@@ -77,9 +77,18 @@ export interface SheetCatalogInput {
   readonly mappedHeaders?: Readonly<Record<string, string>>;
 }
 
+/** Uzbek phone keyboards type the apostrophe many ways; all match `'`. */
+const APOSTROPHES = '’‘ʻʼ＇`´′ʹˈ';
+const APOSTROPHE = new RegExp(`[${APOSTROPHES}]`, 'gu');
+
 /** Lower case, single spaces: the form used to match a title query. */
 export function normalizeTitle(text: string): string {
-  return text.toLowerCase().replace(/\s+/gu, ' ').trim().slice(0, 600);
+  return text
+    .toLowerCase()
+    .replace(APOSTROPHE, "'")
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 600);
 }
 
 const MAX_SEARCH_WORDS = 8;
@@ -176,8 +185,10 @@ export class PrismaSheetCatalogStore implements SheetCatalogReader {
     };
     const where = Prisma.join(conditions, ' AND ');
     const skuMatch = Prisma.sql`lower(attributes ->> 'sku') = ${normalizeTitle(query.title ?? '')}`;
+    // Rows stored before apostrophes were unified are unified while matching.
+    const stored = Prisma.sql`translate(normalized_title, ${APOSTROPHES}, ${"'".repeat(APOSTROPHES.length)})`;
     const titleMatches = words.map(
-      (word) => Prisma.sql`normalized_title LIKE ${`%${word}%`}`,
+      (word) => Prisma.sql`${stored} LIKE ${`%${word}%`}`,
     );
     const rows =
       words.length === 0

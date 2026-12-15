@@ -7,6 +7,7 @@ import type { LocaleId } from '../../core/locales/locale-pack.js';
 import { ScriptedLlmProvider } from '../../core/llm/scripted-llm-provider.js';
 import { extraction, runTurn } from '../../agent/testing/agent-harness.js';
 import { UZ_LATN } from '../../locales/locale-packs.js';
+import { MockConnector } from '../../connectors/mock/mock-connector.js';
 import { EDUCATION_PACK as pack } from './education.pack.js';
 
 // Owner task 2026-12-07, screenshot: "kurs kerak" -> "ona tili" ->
@@ -500,5 +501,54 @@ describe('education@1: the business phone (owner screenshot 2026-12-08)', () => 
     const turn = await ask('details', PHONE);
     expect(turn.outcome).not.toBe('HANDOVER');
     expect(turn.reply).toContain(PHONE);
+  });
+});
+
+describe('education: a catalog titled in another language than the subject slot', () => {
+  const connector = new MockConnector(
+    { tenantId: 'tenant-eval', connectorKey: 'mock' },
+    {
+      sourceSystem: 'mock-education-uz',
+      items: ['Ingliz tili (boshlang‘ich)', 'Matematika'].map((title, i) => ({
+        sourceEntityId: `uz-${i}`,
+        itemType: 'course',
+        title,
+        attributes: {},
+        offers: [],
+      })),
+    },
+  );
+  const ask = async (names?: string[]): Promise<Turn> => {
+    const scripted = extraction(
+      { subject: 'English' },
+      'search',
+      'uz',
+      'Latn',
+      pack,
+    );
+    return (
+      await runTurn({
+        provider: new ScriptedLlmProvider([
+          {
+            ...scripted,
+            value: { ...(scripted.value as object), ...(names && { names }) },
+          },
+          { kind: 'tools', text: 'Ha, bunday kurs bor.' },
+        ]),
+        text: 'ingliz tili kursi bormi?',
+        pack,
+        connector,
+      })
+    ).result;
+  };
+
+  it('searches again by the name the model gives in other languages', async () => {
+    const result = await ask(['ingliz tili', 'английский язык', 'English']);
+    expect(result.outcome).not.toBe('NO_RESULTS');
+    expect(result.slots.subject?.value).toBe('English');
+  });
+
+  it('still reports nothing found when no name matches', async () => {
+    expect((await ask(['koreys tili'])).outcome).toBe('NO_RESULTS');
   });
 });

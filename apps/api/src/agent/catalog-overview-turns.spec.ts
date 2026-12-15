@@ -210,6 +210,39 @@ describe('nothing found (ADR 073)', () => {
     expect(result.reply).toContain(uz.templates.noResults);
   });
 
+  it('a question about the business after an empty search is answered, not "not found"', async () => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([
+        extraction({}, 'details'),
+        { kind: 'tools', text: 'Aniqlab, shu yerda yozaman.' },
+      ]),
+      knowledge: {
+        search: () => Promise.resolve({ ok: true, passages: [] }),
+      },
+      text: 'manzil qayerda',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+      },
+    });
+    expect(result.outcome).toBe('ANSWERED');
+    expect(result.reply).not.toContain(uz.templates.noResults);
+  });
+
+  it('a price question after "not found" offers a person, not "what else?"', async () => {
+    const { result } = await runTurn({
+      pack: PLAIN_EDUCATION_PACK,
+      provider: new ScriptedLlmProvider([extraction({}, 'price')]),
+      text: 'narxi qancha',
+      input: {
+        conversationLocale: 'uz-Latn',
+        slots: { subject: { value: 'astronomiya', source: 'customer' } },
+        progress: { priorTurns: [noResults] },
+      },
+    });
+    expect(result.reply).toBe(uz.templates.offerOperator);
+  });
+
   it('a second empty search in a row goes to a person', async () => {
     const { result } = await runTurn({
       pack: PLAIN_EDUCATION_PACK,

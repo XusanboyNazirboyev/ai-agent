@@ -12,6 +12,7 @@ import {
   updatedLatnToLegacy,
   usesUpdatedAlphabet,
   type DomainPack,
+  unifyApostrophes,
 } from '@agentcore/shared';
 import type { CatalogItem } from '../../connectors/contracts/canonical.js';
 import type { CrmConnector } from '../../connectors/interfaces/crm-connector.js';
@@ -95,6 +96,7 @@ import {
   extractionSchema,
   firstMissing,
   mergeSlots,
+  namedSlot,
   type Intent,
   type SlotState,
 } from './slots.js';
@@ -113,6 +115,7 @@ import {
   schedulingPayload,
 } from '../scheduling/scheduling-render.js';
 import { verifiedQuoteDraft } from './verified-answer.js';
+import { mentionsSelfHarm } from './crisis.js';
 
 /**
  * One customer turn (AGENTS.md §7). Code makes every decision:
@@ -804,6 +807,9 @@ async function runAgentTurnLegacyAlphabet(
           ...extra,
         });
 
+  if (!fromComment && mentionsSelfHarm(input.customerText, locales.all()))
+    return handover('CUSTOMER_REQUEST', {}, locale().templates.crisis);
+
   // Video contents do not create a customer request when no text was sent.
   if (!fromComment && input.attachment && input.customerText.trim() === '') {
     const templates = locale().templates;
@@ -1026,6 +1032,7 @@ async function runAgentTurnLegacyAlphabet(
   // 1-2. Candidate slots: deterministic enum matches plus model extraction.
   const deterministic = detectEnumSlots(pack, input.customerText);
   let proposed: Record<string, string | null> = { ...deterministic };
+  let otherNames: readonly string[] = [];
   stopwatch.gatesDone();
   try {
     const attachmentAvailable = Boolean(input.attachment?.observation?.trim());
@@ -1059,6 +1066,10 @@ async function runAgentTurnLegacyAlphabet(
     );
     if (result.value) {
       intent = result.value.intent;
+      otherNames = (result.value.names ?? [])
+        .map((name) => unifyApostrophes(name).trim())
+        .filter((name) => name.length > 1 && name.length <= 80)
+        .slice(0, 3);
       const fromModel = Object.fromEntries(
         Object.entries(result.value.slots).filter(
           ([, value]) => value !== null,
@@ -2526,6 +2537,14 @@ async function runAgentTurnLegacyAlphabet(
         const relaxed = await tools!.searchBySlots(slots, true);
         if (relaxed.ok) search = relaxed;
       }
+      // "ingliz tili" read as "English": the catalog may use either name.
+      const named = namedSlot(pack);
+      for (const name of otherNames) {
+        if (knowledgeOutcome || !search.ok || search.items.length > 0) break;
+        if (!named || slots[named.key] === undefined) break;
+        const other = await tools!.searchByName(slots, name);
+        if (other.ok && other.items.length > 0) search = other;
+      }
     }
   } catch (error: unknown) {
     if (error instanceof BudgetExhaustedError) {
@@ -2543,7 +2562,19 @@ async function runAgentTurnLegacyAlphabet(
       CONNECTOR_FAILURES.has(search.code) ? 'CONNECTOR_UNAVAILABLE' : 'NO_DATA',
     );
   }
-  if (!schedulingTurn && !knowledgeOutcome && search.items.length === 0) {
+  // "manzil qayerda", "dostavka bormi" while an earlier choice matched
+  // nothing: a question about the business, answered from the knowledge.
+  const businessQuestion =
+    intent === 'details' &&
+    !gaveSlot &&
+    input.contact?.givenNow !== true &&
+    tools?.available().includes('knowledge_search') === true;
+  if (
+    !schedulingTurn &&
+    !knowledgeOutcome &&
+    search.items.length === 0 &&
+    !businessQuestion
+  ) {
     // ADR 073: the first time, nothing found is said together with what the
     // catalog does have and the question again, so the customer can choose;
     // the second empty search in a row (or nothing to list) goes to a person.
@@ -2580,11 +2611,19 @@ async function runAgentTurnLegacyAlphabet(
         convey: '',
         ask: '',
       });
-      return finish(
-        worded ?? unrepeated(locale().templates.anythingElse),
-        'ANSWERED',
-      );
+      const unanswered =
+        intent === 'price' ||
+        intent === 'availability' ||
+        intent === 'booking_interest'
+          ? locale().templates.offerOperator
+          : locale().templates.anythingElse;
+      return finish(worded ?? unrepeated(unanswered), 'ANSWERED');
     }
+    // A phone given after "not found" is not a reason to list the catalog again.
+    if (input.contact?.givenNow === true && !gaveSlot)
+      return (
+        (await collectDetailsThenHandover(true, true)) ?? handover('NO_DATA')
+      );
     const titleSlot = pack.slots.find(
       (slot) =>
         slot.requiredFor.includes('search') &&
@@ -3147,7 +3186,9 @@ async function respondLoop(
         purpose: 'respond',
         system: prompt.system,
         messages,
-        tools: tools.definitions(),
+        // Out of tool budget: ask for the answer instead of another round,
+        // which would end the turn in a handover ("narxi qancha?").
+        tools: deps.llm.budget.toolsSpent ? [] : tools.definitions(),
         maxOutputTokens: deps.maxOutputTokens.respond,
       });
       if (result.stopReason === 'refusal') return { kind: 'refusal' };
@@ -3170,6 +3211,14 @@ async function respondLoop(
       const results = [];
       let onlyDuplicates = true;
       for (const call of result.toolCalls) {
+        if (deps.llm.budget.toolCallsSpent) {
+          results.push({
+            toolCallId: call.id,
+            content: 'Not run: no tool calls left. Answer with what you have.',
+            isError: true,
+          });
+          continue;
+        }
         stopwatch.countToolExecution();
         const outcome = await stopwatch.time('respondTool', () =>
           tools.run(call.name, call.input),

@@ -258,6 +258,18 @@ export class TurnBudget {
     this.toolCalls += 1;
   }
 
+  /** No tool call is left this turn. */
+  get toolCallsSpent(): boolean {
+    return this.toolCalls >= this.limits.maxToolCallsPerTurn;
+  }
+
+  /** No tool round or call is left: the model must answer with what it has. */
+  get toolsSpent(): boolean {
+    return (
+      this.toolCallsSpent || this.toolRounds >= this.limits.maxToolRoundsPerTurn
+    );
+  }
+
   get snapshot(): BudgetSnapshot {
     return {
       spentNano: this.spent,

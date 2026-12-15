@@ -2603,6 +2603,7 @@
   "knowledge.bulk.unverify.title": "Remove the mark from {count} answers?",
   "knowledge.bulk.unverify.body": "For legal, medical and financial questions the assistant stops using them and passes the question to a person.",
   "toast.faqBulkDone": "{count} entries updated",
+  "whatsNew.botAnswers": "The bot no longer goes silent on price and opening-hours questions, and finds names typed in another language or with a different apostrophe. A customer in crisis gets the number 103 and an operator. In the test chat the sent text leaves the input at once.",
   "whatsNew.faqBulk": "Select questions with checkboxes and delete or verify several at once.",
   "whatsNew.requestFollowUp": "After a request is accepted the assistant answers further questions and does not ask for the number again."
 }

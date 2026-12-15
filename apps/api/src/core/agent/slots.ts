@@ -62,6 +62,13 @@ export interface Extraction {
    * Optional so that recorded extractions from before it stay valid.
    */
   readonly reply_language?: 'uz' | 'ru' | 'en' | 'none';
+  /** The name the catalog search uses, as other languages would title it. */
+  readonly names?: readonly string[];
+}
+
+/** The slot whose value is searched in catalog titles, if the pack has one. */
+export function namedSlot(pack: DomainPack): SlotDefinition | undefined {
+  return pack.slots.find((slot) => slot.searchFilter?.kind === 'title');
 }
 
 /** Zod validator plus the matching JSON Schema for constrained decoding. */
@@ -89,12 +96,21 @@ export function extractionSchema(
       intent: z.enum(intents),
       slots: z.object(slotShape).strict(),
       reply_language: z.enum(['uz', 'ru', 'en', 'none']).optional(),
+      // Lenient on purpose: code caps them, a long list never fails the turn.
+      ...(namedSlot(pack) ? { names: z.array(z.string()).optional() } : {}),
     })
     .strict() as unknown as z.ZodType<Extraction>;
   const jsonSchema = {
     type: 'object',
     additionalProperties: false,
-    required: ['language', 'script', 'intent', 'slots', 'reply_language'],
+    required: [
+      'language',
+      'script',
+      'intent',
+      'slots',
+      'reply_language',
+      ...(namedSlot(pack) ? ['names'] : []),
+    ],
     properties: {
       language: { type: 'string', enum: ['uz', 'ru', 'en', 'other'] },
       script: { type: 'string', enum: ['Latn', 'Cyrl', 'other'] },
@@ -106,6 +122,9 @@ export function extractionSchema(
         properties: slotProps,
       },
       reply_language: { type: 'string', enum: ['uz', 'ru', 'en', 'none'] },
+      ...(namedSlot(pack)
+        ? { names: { type: 'array', items: { type: 'string' } } }
+        : {}),
     },
   };
   return { schema, jsonSchema };

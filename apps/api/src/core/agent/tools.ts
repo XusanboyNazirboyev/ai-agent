@@ -715,6 +715,16 @@ export class AgentTools {
   }
 
   /**
+   * The same search under another name of the same thing (the catalog may be
+   * titled in another language than the customer's words). Code bounds these
+   * retries, so they do not use up the turn's tool calls.
+   */
+  searchByName(state: SlotState, name: string): Promise<ToolOutcome> {
+    const query = searchQuery(this.context.pack, state, { requiredOnly: true });
+    return this.runSearch({ ...query, title: name }, false);
+  }
+
+  /**
    * Code-initiated listing of the catalog without any filter: "what do you
    * have?", or alternatives after a search found nothing.
    */
@@ -725,7 +735,10 @@ export class AgentTools {
     });
   }
 
-  private runSearch(query: CanonicalQuery): Promise<ToolOutcome> {
+  private runSearch(
+    query: CanonicalQuery,
+    counted = true,
+  ): Promise<ToolOutcome> {
     return this.execute(
       'search_catalog',
       'code',
@@ -734,6 +747,9 @@ export class AgentTools {
         attributes: Object.keys(query.attributes ?? {}).join(','),
       },
       (signal) => this.catalogConnector().searchItems!(query, { signal }),
+      'items',
+      undefined,
+      counted,
     );
   }
 
@@ -1236,9 +1252,10 @@ export class AgentTools {
     work: (signal: AbortSignal) => Promise<unknown>,
     shape: 'items' | 'offers' | 'availability' | 'quote' = 'items',
     expectedOfferId?: string,
+    counted = true,
   ): Promise<ToolOutcome> {
     const started = Date.now();
-    this.context.budget.countToolCall();
+    if (counted) this.context.budget.countToolCall();
     let result: unknown;
     try {
       result = await this.withTimeout(work);

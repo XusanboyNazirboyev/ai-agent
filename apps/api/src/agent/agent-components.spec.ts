@@ -14,7 +14,11 @@ import {
   UZ_CYRL,
   UZ_LATN,
 } from '../locales/locale-packs.js';
-import { formatMoney, LocaleRegistry } from '../core/locales/locale-pack.js';
+import {
+  formatMoney,
+  LocaleRegistry,
+  type LocalePack,
+} from '../core/locales/locale-pack.js';
 import { FactStore } from '../core/agent/facts.js';
 import { displayPolicyFor } from '../core/agent/display-gate.js';
 import { checkDraft, titleHardFact } from '../core/agent/guardrails.js';
@@ -394,7 +398,12 @@ describe('facts and guardrail', () => {
     const passageCheck = (
       draft: string,
       passageText: string,
-      opts: { regulated?: boolean; tool?: string; customer?: string } = {},
+      opts: {
+        regulated?: boolean;
+        tool?: string;
+        customer?: string;
+        locale?: LocalePack;
+      } = {},
     ): readonly string[] => {
       const facts = new FactStore();
       facts.add(
@@ -409,7 +418,7 @@ describe('facts and guardrail', () => {
       );
       return checkDraft(draft, {
         facts,
-        locale: UZ_LATN,
+        locale: opts.locale ?? UZ_LATN,
         customerTexts: opts.customer ? [opts.customer] : [],
         timeZone: 'Asia/Tashkent',
         now,
@@ -515,6 +524,27 @@ describe('facts and guardrail', () => {
       ).toContain('FORBIDDEN_CLAIM');
       expect(
         passageCheck('Bepul sinov bor.', 'Bepul sinov, keyin 30 000 so`m.'),
+      ).toContain('FORBIDDEN_CLAIM');
+    });
+
+    it('accepts opening hours from a passage, not a single time or a date', () => {
+      const hours = 'Dushanbadan shanbagacha 09:00 dan 21:00 gacha ishlaymiz.';
+      expect(passageCheck('09:00 dan 21:00 gacha ochiqmiz.', hours)).toEqual(
+        [],
+      );
+      expect(
+        passageCheck('Dars 18:00 da.', 'Yangi guruh 18:00 da boshlanadi.'),
+      ).toContain('UNSOURCED_NUMBER');
+    });
+
+    it('accepts a claim a passage states in another language', () => {
+      const passage = 'Barcha mahsulotlarga 1 yil kafolat beriladi.';
+      const violations = passageCheck('Да, гарантия есть.', passage, {
+        locale: RU,
+      });
+      expect(violations).not.toContain('FORBIDDEN_CLAIM');
+      expect(
+        passageCheck('Да, есть скидки.', passage, { locale: RU }),
       ).toContain('FORBIDDEN_CLAIM');
     });
   });

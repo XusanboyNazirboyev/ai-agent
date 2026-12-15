@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { unifyApostrophes } from '@agentcore/shared';
 import type { z } from 'zod';
 import {
   BookingInputSchema,
@@ -243,11 +244,12 @@ export class MockConnector implements CrmConnector {
       return [];
     }
 
-    const title = parsed.title?.toLowerCase();
+    const fold = (text: string): string => unifyApostrophes(text).toLowerCase();
+    const title = parsed.title && fold(parsed.title);
     const attributes = Object.entries(parsed.attributes ?? {});
     const matches = this.items.filter((item) => {
       if (parsed.itemType && item.itemType !== parsed.itemType) return false;
-      if (title && !item.title.toLowerCase().includes(title)) return false;
+      if (title && !fold(item.title).includes(title)) return false;
       // Every attribute filter must match exactly (case-insensitive text).
       return attributes.every(
         ([name, value]) =>

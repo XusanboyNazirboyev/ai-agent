@@ -169,6 +169,10 @@ const DATE_OR_TIME = new RegExp(
   ].join('|'),
   'u',
 );
+// "09:00 dan 21:00 gacha", "с 9:00 до 18:00": opening hours, which a passage may
+// state. A single time or a date stays a hard fact (a schedule).
+const HOURS_RANGE =
+  /\b\d{1,2}:\d{2}\s*(?:dan|дан|до|to|until|[-–—])\s*\d{1,2}:\d{2}\b/giu;
 // A price written without a currency: digit groups of thousands, a number of
 // five or more digits, or an amount with a magnitude word ("150 ming").
 const PRICE_LIKE =
@@ -289,7 +293,7 @@ export function checkDraft(
       fact.value.kind === 'knowledge' &&
       fact.provenance.tool === 'knowledge_search' &&
       !fact.value.regulated &&
-      !statesPriceOrDate(fact.value.text)
+      !statesPriceOrDate(fact.value.text.replace(HOURS_RANGE, ' '))
         ? [unifyApostrophes(fact.value.text)]
         : [],
     );
@@ -349,10 +353,15 @@ export function checkDraft(
   // A stem the tenant's own plain passage states ("7 kun bepul sinov") was
   // shown verbatim before the ADR 019 amendment; wording it adds no claim.
   const passageText = passages.join('\n').toLowerCase();
+  const statedByPassage = (stem: string): boolean =>
+    [
+      [stem],
+      ...context.locale.claimSynonyms.filter((group) => group.includes(stem)),
+    ].some((group) => group.some((word) => passageText.includes(word)));
   if (
     context.locale.forbiddenClaimStems.some((stem) => {
       const lowerStem = stem.toLowerCase();
-      return lower.includes(lowerStem) && !passageText.includes(lowerStem);
+      return lower.includes(lowerStem) && !statedByPassage(lowerStem);
     })
   ) {
     violations.add('FORBIDDEN_CLAIM');

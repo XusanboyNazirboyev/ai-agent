@@ -226,6 +226,24 @@ describe('spreadsheet catalog (ADR 064)', () => {
     expect(await titles('missing')).toEqual([]);
   });
 
+  it('matches a title however the apostrophe is typed', async () => {
+    const tenantId = await tenant();
+    const csv = ['SKU,Product,Price,Currency', 'K-1,Qoʻl soati,10,USD'].join(
+      '\n',
+    );
+    await store.replace(
+      tenantId,
+      input(csv, NOW, 3, { pricingBasis: 'PER_UNIT' }),
+    );
+    // A row stored before apostrophes were unified keeps its own character.
+    await db.$executeRaw`UPDATE sheet_catalog_items SET normalized_title = 'qo‘l soati' WHERE tenant_id = ${tenantId}::uuid`;
+
+    for (const title of ["qo'l soati", 'qo’l', 'QOʻL'])
+      expect(
+        await store.searchItems(tenantId, { title, limit: 5, offset: 0 }),
+      ).toHaveLength(1);
+  });
+
   it('does not quote a stale price list and reports availability unknown', async () => {
     const tenantId = await tenant();
     await store.replace(tenantId, input(SAMPLE, NOW, 3));

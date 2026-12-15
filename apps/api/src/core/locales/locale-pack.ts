@@ -53,6 +53,8 @@ export interface LocaleTemplates {
   readonly error: string;
   readonly noResults: string;
   readonly offerOperator: string;
+  /** Reply to self-harm wording: care, the ambulance number, a person. */
+  readonly crisis: string;
   /** Answer to a plain "no" to offerOperator or to an open question: no handover, no promise. */
   readonly offerDeclined: string;
   readonly optionsIntro: string;
@@ -259,6 +261,20 @@ export interface LocalePack {
    * extras, guarantees); matched case-insensitively in model-written text.
    */
   readonly forbiddenClaimStems: readonly string[];
+  /**
+   * The same claim across languages: a tenant's "kafolat" passage also covers
+   * a reply that says "гарантия".
+   */
+  readonly claimSynonyms: readonly (readonly string[])[];
+  /**
+   * Self-harm wording: `phrases` match anywhere, `clauses` only as a whole
+   * clause (ignoring `fillers`), because they also describe a place.
+   */
+  readonly crisis: {
+    readonly phrases: readonly string[];
+    readonly clauses: readonly string[];
+    readonly fillers: readonly string[];
+  };
   /**
    * Imperative phrases, in any supported language, with which a customer asks
    * to be answered in THIS locale ("write in Russian"). Deliberately not bare

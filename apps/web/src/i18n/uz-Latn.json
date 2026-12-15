@@ -2603,6 +2603,7 @@
   "knowledge.bulk.unverify.title": "{count} ta javobdan belgini olib tashlaysizmi?",
   "knowledge.bulk.unverify.body": "Huquqiy, tibbiy va moliyaviy savollarda yordamchi ularni endi ishlatmaydi va odamga topshiradi.",
   "toast.faqBulkDone": "{count} ta yozuv yangilandi",
+  "whatsNew.botAnswers": "Bot endi narx va ish vaqti savollarida jim qolmaydi, boshqa tilda yoki apostrof bilan yozilgan nomni ham topadi. Og‘ir ahvol haqida yozgan mijozga 103 raqamini berib, operatorga o‘tkazadi. Test chatda yuborilgan matn maydondan darhol o‘chadi.",
   "whatsNew.faqBulk": "Savol-javoblarni belgilab, bir nechtasini birdan o‘chirish yoki tekshirilgan deb belgilash mumkin.",
   "whatsNew.requestFollowUp": "Yordamchi qabul qilingan so‘rovdan keyin savollarga javob beradi va berilgan raqamni qayta so‘ramaydi."
 }
