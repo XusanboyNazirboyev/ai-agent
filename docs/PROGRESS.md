@@ -1,3 +1,10 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): quoted prices are labelled (DEF-005); old branches cleaned
+
+- **Changed.** One sentence in rule 2 of the agent prompt: every price must be labelled with the item or variant it belongs to, never a bare amount (taken from the old branch `fix/def-005-labelled-price-replies`). `docs/DEFECTS.md` DEF-005 is closed.
+- **Checked live.** Simulation on a temporary database `agentcore_sim` (dropped afterwards), education pack, uz-Latn, `gemini-free` (3.5 flash-lite), synthetic data, 12 conversations per side over three price scenarios. "How much is the IELTS course?": before 4/4 replies were a bare range without saying which group each amount is for, after 0/3. The two other scenarios were labelled before and after. A small sample on one model.
+- **Branches.** 112 fully merged remote branches deleted (record in `docs/evidence/deleted-branches-2026-12-15.md`, with what the 29 kept branches hold). The default branch is `feat/production-pilot`; the `protect-main` ruleset targets `refs/heads/main` only.
+- **Not checked.** A paid model; other languages; Russian and Cyrillic wording of labelled prices.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): every missed question is a gap (ADR 117)
 
 - **Cause.** The Knowledge "Unanswered" list and the morning-digest count read only NO_DATA hand-overs. When the knowledge search found nothing and the bot went on asking a request detail ("I will check; where do you want to go?"), the question was never recorded.
