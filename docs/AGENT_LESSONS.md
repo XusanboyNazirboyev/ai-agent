@@ -143,3 +143,12 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 - **Mistake.** An always-mounted second `ConfirmDialog` duplicated `confirm-accept`; e2e runs only after the push to pilot, and it was not run locally before release.
 - **Rule.** A panel UI change runs its Playwright spec locally before the PR.
 
+## 2026-12-15: a live eval emptied the key the staging bot runs on
+
+- **Mistake.** Thousands of live model turns ran on the repo `.env` Gemini key without checking that it shares the staging prepay balance; the spend was estimated from a stale figure. Staging stopped answering.
+- **Rule.** Before a live run, state the estimate from the measured cost per turn and ask whether the key is the live one; stop at an agreed amount.
+
+## 2026-12-15: opening hours were treated as a schedule
+
+- **Mistake.** Any passage with `HH:MM` was excluded from sourcing numbers, so "when are you open?" handed over; no test asked it against a passage with hours.
+- **Rule.** A guardrail exclusion is tested with the ordinary business answer it might catch.
