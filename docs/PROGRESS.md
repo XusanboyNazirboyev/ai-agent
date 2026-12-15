@@ -3,7 +3,7 @@
 - **Test.** 13 packs, 1,243 scripted messages (weird ones included) through the real webhook, model and embeddings on fictional data.
 - **Fixed (ADR 116).** Catalog names in another language or apostrophe form; a price question ending in a silent handover (tool budget); opening hours rejected as unsourced; a claim the knowledge states in another language; "not found" swallowing later questions; "cheaper?" read as a discount request; self-harm wording answered with products; test chat input keeping the sent text.
 - **Checked.** API unit 5,689 and integration (one known local failure: demo-data idempotency). Education re-run live after most fixes; the other 12 packs were not re-run.
-- **Not done.** The 500-questions-per-pack run: Gemini prepay credits ran out (the test runs spent them; the staging bot answers "technical problem" until topped up). Not released.
+- **Not done.** The 500-questions-per-pack run: Gemini prepay credits ran out (the test runs spent them; the staging bot answers "technical problem" until topped up). Released to staging on 2026-12-15 at the owner's request, before that run.
 
 ## 2026-12-14 (feat/travel-contact-kb-fixes): after a request; FAQ bulk actions
 
