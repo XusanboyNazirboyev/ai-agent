@@ -309,3 +309,13 @@ See [ADR 010](adr/010-openai-compatible-provider-and-data-protection.md) and the
 **Not verified.**
 - No live call to Gemini or Ollama: no key or local server was available.
 - Gemini support for `response_format: json_schema` and `max_tokens` is undocumented; both are configurable.
+
+## 2026-12-03: free LLM providers checked for Uzbek (from the closed PR #38)
+
+Moved here when PR #38 (`feat/sim-customer-model`) was closed as superseded; the simulated customer now runs on DeepSeek (commit 62fbf647). Findings as of 2026-12-03, from live calls:
+
+- **LLM7:** `/v1/models` listed 91 models; 84 are `tier: pro`, usage based (paid) and answer `402 insufficient_balance`. Of the other 6, gpt-oss:120b, minimax-m3 and kimi-k2.7-code also gave 402, gpt-oss:20b returned an empty reply and mistral-Nemo wrote broken Uzbek. Not usable for Uzbek without a top-up.
+- **Mistral:** `mistral-large-4` 403 `tier_not_allowed`; `mistral-small-latest` 429.
+- **Groq:** `openai/gpt-oss-120b` as the agent with a Gemini 3.8 customer, soft-06/07 in uz-Latn: 0/2 (soft-06 first reply "ishonchli javob bera olmayman" and a hand-over, cause not investigated; soft-07 a provider failure). Paid gemini-3.8-flash answered the same opening fully. A sample of 2, not a measurement.
+- **OpenRouter:** the key is `is_free_tier: true` with 50 free-model requests a day (`GET /api/v1/key`), about 2-3 conversations; `nemotron-3-ultra:free` wrote good Uzbek, `gemma-4-31b-it:free` returned 429.
+- **Decision then:** staging replies moved to paid `gemini-3.8-flash` (`gemini-primary`, owner 2026-12-03). The `gemini` preset is marked `free: true` although it uses the paid `GEMINI_API_KEY`; a flag that meant "not metered" would let a paid key run unmetered.
