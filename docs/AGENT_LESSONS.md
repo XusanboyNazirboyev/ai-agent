@@ -162,3 +162,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** Weekly learning had its consent only on Meta account cards; Telegram-only tenants saw it on and got nothing.
 - **Rule.** A feature that needs consent is reachable from where it is switched on, and is tried with a tenant that has only Telegram.
+
+## 2026-12-15: an integration test pushed without running it
+
+- **Mistake.** The new case assumed a tenant without consent, but the fixture grants it; PR checks do not run integration tests, so it failed only on the push run.
+- **Rule.** Read the fixture before asserting an initial state; say when an integration test was not run, and watch the push run for it.

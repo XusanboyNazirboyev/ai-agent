@@ -1,3 +1,8 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): landing page is for any business
+
+- **Owner.** The platform is not only for travel agencies; the page headline, meta text, demo chat and pilot heading said it was (since the 2026-11-30 site).
+- **Change.** Those texts are universal in uz/ru/en; the workflow example is labelled as a travel agency one (its screenshot shows a tour chat); the CRM template intro no longer says "travel agency" to every pack.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): weekly learning for Telegram-only tenants; site FAQ
 
 - **Found.** Consent for learning from chats could only be given on an Instagram/Messenger card, so the weekly job never ran for a Telegram-only tenant while its switch looked on (seen on the staging test tenant). The extractor also sent numbers like `(93) 111-22-33` to the model.
