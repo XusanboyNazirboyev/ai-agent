@@ -650,6 +650,22 @@ describe('OpenAI-compatible adapter: errors and retries', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('reads an empty prepaid balance (402) as quota, so the router fails over', () => {
+    const body = [
+      {
+        error: {
+          code: 402,
+          status: 'RESOURCE_EXHAUSTED',
+          message: 'Your prepayment credits are depleted.',
+        },
+      },
+    ];
+    expect(errorFromResponse(402, body, null)).toMatchObject({
+      code: 'LLM_QUOTA_EXHAUSTED',
+      retryable: false,
+    });
+  });
+
   it("treats Gemini's invalid-key 400 as an authentication failure, other 400s as invalid requests", () => {
     // Observed live 2026-11-09 on the Gemini OpenAI-compatible endpoint: an
     // invalid key answers HTTP 400, status INVALID_ARGUMENT, no details.

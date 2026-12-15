@@ -1,3 +1,9 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): no failover on an empty balance
+
+- **Found.** Gemini answers 402 when prepaid credit runs out; it was read as an invalid request, so the free fallbacks configured on staging were never tried and every turn failed.
+- **Change.** 402 is quota exhaustion: the router fails over and skips the provider for 15 minutes.
+- **Limit.** Knowledge search uses Gemini embeddings only, so stored answers still fail without credit.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): live test of the other packs
 
 - **Test.** 13 packs, 1,243 scripted messages (weird ones included) through the real webhook, model and embeddings on fictional data.

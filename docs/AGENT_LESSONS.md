@@ -152,3 +152,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** Any passage with `HH:MM` was excluded from sourcing numbers, so "when are you open?" handed over; no test asked it against a passage with hours.
 - **Rule.** A guardrail exclusion is tested with the ordinary business answer it might catch.
+
+## 2026-12-15: failover did not cover an empty balance
+
+- **Mistake.** Failover was tested with 401/429/5xx only; 402 fell into "invalid request", which never fails over.
+- **Rule.** A new provider status seen in the wild gets a mapping test before the failover is trusted.

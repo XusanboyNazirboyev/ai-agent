@@ -297,6 +297,15 @@ export function errorFromResponse(
       false,
     );
   }
+  // Gemini with no prepaid credit left (observed 2026-12-15) and OpenRouter
+  // answer 402: the router must fail over, not treat it as a bad request.
+  if (status === 402) {
+    return new LlmError(
+      'LLM_QUOTA_EXHAUSTED',
+      `Provider balance exhausted (${label})`,
+      false,
+    );
+  }
   if (status === 429) {
     const code =
       error?.code !== undefined && error?.code !== null
