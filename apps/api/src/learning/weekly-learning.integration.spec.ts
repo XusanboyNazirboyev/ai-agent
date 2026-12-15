@@ -257,7 +257,7 @@ describe('weekly learning from conversations (ADR 104 step 4)', () => {
   });
 
   it('consent can be given from the weekly switch, without a Meta account', async () => {
-    const w = await world();
+    const w = await world({ consentAt: undefined });
     const b = build();
     await b.controller.setWeekly(as(w), { weekly: true });
     expect((await b.controller.scanStatus(as(w))).consentAt).toBeNull();
