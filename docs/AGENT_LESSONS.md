@@ -167,3 +167,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** The new case assumed a tenant without consent, but the fixture grants it; PR checks do not run integration tests, so it failed only on the push run.
 - **Rule.** Read the fixture before asserting an initial state; say when an integration test was not run, and watch the push run for it.
+
+## 2026-12-15: a boot-time query without a tenant
+
+- **Mistake.** The new start-up role check ran a plain `$queryRaw`; under `RLS_CONTEXT_MODE` warn/strict that is a tenant-less statement, so the background RLS integration test failed on the push run (strict mode would have refused it).
+- **Rule.** A statement that reads no tenant data runs under `runAsProbe`. For a change that touches boot, the database or RLS, run the full CI by hand on the work branch (`gh workflow run CI --ref <branch>`; it cannot deploy) before the PR is merged.

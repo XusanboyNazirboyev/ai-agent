@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppEnvironment } from '../config/environment.js';
 import { PrismaService } from './prisma.service.js';
+import { runAsProbe } from './tenant-context.js';
 
 export type DatabaseRole = { superuser: boolean; bypassRls: boolean };
 
@@ -29,9 +30,14 @@ export class DatabaseRoleStartupCheck implements OnApplicationBootstrap {
     const required = this.config.get('REQUIRE_RLS_APP_ROLE', { infer: true });
     let role: DatabaseRole | undefined;
     try {
-      const rows = await this.prisma.$queryRaw<
-        { superuser: boolean; bypass: boolean }[]
-      >`SELECT rolsuper AS superuser, rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user`;
+      // Reads no tenant data: runs under the probe tenant, so RLS_CONTEXT_MODE
+      // warn/strict neither reports nor refuses it.
+      const rows = await runAsProbe(
+        () =>
+          this.prisma.$queryRaw<
+            { superuser: boolean; bypass: boolean }[]
+          >`SELECT rolsuper AS superuser, rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user`,
+      );
       if (rows[0])
         role = { superuser: rows[0].superuser, bypassRls: rows[0].bypass };
     } catch (error: unknown) {
