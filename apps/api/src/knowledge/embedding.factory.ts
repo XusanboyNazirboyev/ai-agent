@@ -12,6 +12,8 @@ export interface EmbeddingEnvironment {
   readonly KNOWLEDGE_EMBEDDING_MODEL?: string;
   readonly KNOWLEDGE_EMBEDDING_BASE_URL?: string;
   readonly NODE_ENV: string;
+  /** The free-tier backup key is used only if this names `gemini-free`. */
+  readonly LLM_TRUSTED_PROVIDERS?: readonly string[];
 }
 
 /**
@@ -46,7 +48,8 @@ export function createEmbeddingProvider(
         baseUrl: preset.baseUrl,
         model: env.KNOWLEDGE_EMBEDDING_MODEL,
         apiKey: key,
-        ...(secrets.FREE_GEMINI_API_KEY
+        ...(secrets.FREE_GEMINI_API_KEY &&
+        env.LLM_TRUSTED_PROVIDERS?.includes('gemini-free')
           ? { fetch: backupKeyFetch(secrets.FREE_GEMINI_API_KEY) }
           : {}),
       });

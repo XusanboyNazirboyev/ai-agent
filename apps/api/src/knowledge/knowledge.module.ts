@@ -50,6 +50,9 @@ export function unpricedEmbeddingModel(
             { infer: true },
           ),
           NODE_ENV: config.get('NODE_ENV', { infer: true }),
+          LLM_TRUSTED_PROVIDERS: config.get('LLM_TRUSTED_PROVIDERS', {
+            infer: true,
+          }),
         });
         const pricingVersion = config.get('LLM_PRICING_VERSION', {
           infer: true,

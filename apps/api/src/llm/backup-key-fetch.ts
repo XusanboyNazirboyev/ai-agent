@@ -5,9 +5,10 @@
  */
 export function backupKeyFetch(
   backupKey: string,
-  request: typeof fetch = fetch,
+  transport?: typeof fetch,
 ): typeof fetch {
   return async (input, init) => {
+    const request = transport ?? fetch;
     const response = await request(input, init);
     if (response.status !== 402) return response;
     const headers = new Headers(init?.headers);

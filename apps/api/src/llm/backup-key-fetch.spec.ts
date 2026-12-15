@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { backupKeyFetch } from './backup-key-fetch.js';
 import { createEmbeddingProvider } from '../knowledge/embedding.factory.js';
 
@@ -33,18 +33,29 @@ describe('backup key', () => {
     }
   });
 
-  it('is optional for the Gemini embedder', () => {
+  it('gives the Gemini embedder the backup only when gemini-free is trusted', async () => {
     const env = {
       KNOWLEDGE_EMBEDDINGS: 'gemini' as const,
       KNOWLEDGE_EMBEDDING_MODEL: 'gemini-embedding-2',
       NODE_ENV: 'test',
     };
-    for (const secrets of [
-      { GEMINI_API_KEY: 'a' },
-      { GEMINI_API_KEY: 'a', FREE_GEMINI_API_KEY: 'b' },
-    ])
-      expect(createEmbeddingProvider(env, secrets)?.model).toBe(
-        'gemini-embedding-2',
-      );
+    const secrets = { GEMINI_API_KEY: 'paid', FREE_GEMINI_API_KEY: 'free' };
+    for (const [trusted, keys] of [
+      [['gemini'], ['Bearer paid']],
+      [
+        ['gemini', 'gemini-free'],
+        ['Bearer paid', 'Bearer free'],
+      ],
+    ]) {
+      const empty = fake({ 'Bearer paid': 402, 'Bearer free': 402 });
+      vi.stubGlobal('fetch', empty.request);
+      const embedder = createEmbeddingProvider(
+        { ...env, LLM_TRUSTED_PROVIDERS: trusted },
+        secrets,
+      )!;
+      await expect(embedder.embed(['salom'])).rejects.toThrow();
+      expect(empty.seen).toEqual(keys);
+      vi.unstubAllGlobals();
+    }
   });
 });
