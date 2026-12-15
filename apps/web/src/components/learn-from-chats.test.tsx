@@ -179,6 +179,25 @@ describe('suggestions panel (ADR 104)', () => {
     );
   });
 
+  it('asks for consent before weekly learning is switched on', async () => {
+    const calls: [string, unknown][] = [];
+    serve({ consentAt: null, weekly: true, scans: {} }, [], calls);
+    view(<SuggestionsPanel />);
+    await waitFor(() =>
+      expect(screen.getByTestId('sugg-weekly')).not.toBeDisabled(),
+    );
+    expect(screen.getByTestId('sugg-weekly')).not.toBeChecked();
+    fireEvent.click(screen.getByTestId('sugg-weekly'));
+    expect(calls.some(([path]) => path.endsWith('/weekly'))).toBe(false);
+    fireEvent.click(await screen.findByText('suggest.consentConfirm'));
+    await waitFor(() =>
+      expect(calls.find(([path]) => path.endsWith('/weekly'))?.[1]).toEqual({
+        method: 'PATCH',
+        body: { weekly: true, confirmProviderMayReadText: true },
+      }),
+    );
+  });
+
   it('shows the admin delivery switch to the owner only', async () => {
     const calls: [string, unknown][] = [];
     serve({ consentAt: 'x', weekly: true, scans: {} }, [], calls);

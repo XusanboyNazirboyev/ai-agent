@@ -96,6 +96,8 @@
   "site.faq7.a": "tezda narx va mavjudlikni siz kiritgan katalogdan tekshiradi. Javobni tasdiqlay olmasa, suhbatni jamoangizga uzatishi mumkin. Yordamchini yoqishdan oldin alohida test chatida sinab ko‘rasiz.",
   "site.faq8.q": "Qancha vaqtda ishga tushadi?",
   "site.faq8.a": "Telegram bot yoki Instagram akkauntingiz va narx jadvalingiz tayyor bo‘lsa, dastlabki sozlash uchun taxminan 10 daqiqa ajrating. Kanalni ulang, narxlarni kiriting va javobni sinang. Meta tasdig‘i yoki katalog tayyorlash ko‘proq vaqt olishi mumkin.",
+  "site.faq9.a": "Yordamchi odamdek, sodda gaplashadi. Ruxsat bersangiz, xodimlaringiz javob bergan suhbatlardan haftada bir marta yangi savol-javoblar taklif qiladi. Siz tasdiqlamaguningizcha u ularni ishlatmaydi. Narx, sana va chegirmalarni o‘zingiz yozasiz. O‘rganish uchun matn AI xizmatiga yuborilishidan oldin telefon va e-mail yashiriladi. O‘rganishni istalgan vaqtda o‘chirishingiz mumkin.",
+  "site.faq9.q": "Yordamchi mijozlar bilan qanday gaplashadi va o‘rganadimi?",
   "site.footer.signIn": "Kirish",
   "banner.leadLimit.near": "Shu oyda {limit, number} tadan {count, number} ta yangi lid ishlatildi.",
   "banner.leadLimit.reached": "Yangi lidlarning oylik limiti tugadi ({count, number}/{limit, number}). Hech narsa bloklanmaydi.",
@@ -2376,7 +2378,9 @@
   "suggest.approveAll": "Hammasini tasdiqlash",
   "suggest.approveAllHint": "Faqat javobi bor takliflar.",
   "suggest.approveAllResult": "Tasdiqlandi: {approved}, javobsiz: {skipped}, xato: {failed}.",
-  "suggest.empty": "Ko‘rib chiqiladigan taklif yo‘q. Instagram yoki Messenger’ni ulab, «Chatlardan o‘rganish»ni bosing.",
+  "suggest.empty": "Ko‘rib chiqiladigan taklif yo‘q. Haftalik o‘rganishni yoqing: takliflar xodimlaringiz javob bergan chatlardan qo‘shiladi.",
+  "suggest.consentBody": "Xodimlaringiz javob bergan suhbatlar matni tez-tez so‘raladigan savollarni topish uchun AI provayderga yuboriladi. Telefon raqami va e-mail avval yashiriladi. Siz tasdiqlamaguningizcha yordamchi hech narsani ishlatmaydi.",
+  "suggest.consentConfirm": "Ruxsat beraman",
   "errors.NOT_PENDING": "Bu taklif allaqachon ko‘rib chiqilgan. Ro‘yxatni yangilang.",
   "errors.DUPLICATE": "Bunday savol ro‘yxatda allaqachon bor.",
   "errors.ANSWER_REQUIRED": "Avval javobni yozing.",
@@ -2605,5 +2609,6 @@
   "toast.faqBulkDone": "{count} ta yozuv yangilandi",
   "whatsNew.botAnswers": "Bot endi narx va ish vaqti savollarida jim qolmaydi, boshqa tilda yoki apostrof bilan yozilgan nomni ham topadi. Og‘ir ahvol haqida yozgan mijozga 103 raqamini berib, operatorga o‘tkazadi. Test chatda yuborilgan matn maydondan darhol o‘chadi.",
   "whatsNew.faqBulk": "Savol-javoblarni belgilab, bir nechtasini birdan o‘chirish yoki tekshirilgan deb belgilash mumkin.",
-  "whatsNew.requestFollowUp": "Yordamchi qabul qilingan so‘rovdan keyin savollarga javob beradi va berilgan raqamni qayta so‘ramaydi."
+  "whatsNew.requestFollowUp": "Yordamchi qabul qilingan so‘rovdan keyin savollarga javob beradi va berilgan raqamni qayta so‘ramaydi.",
+  "whatsNew.weeklyConsent": "«Har hafta o‘rganish» endi Instagram ulanmagan bo‘lsa ham ishlaydi: Bilimlar bazasi → O‘rganilganlar bo‘limida yoqing."
 }

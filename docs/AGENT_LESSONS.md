@@ -157,3 +157,8 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** Failover was tested with 401/429/5xx only; 402 fell into "invalid request", which never fails over.
 - **Rule.** A new provider status seen in the wild gets a mapping test before the failover is trusted.
+
+## 2026-12-15: a switch that could never work
+
+- **Mistake.** Weekly learning had its consent only on Meta account cards; Telegram-only tenants saw it on and got nothing.
+- **Rule.** A feature that needs consent is reachable from where it is switched on, and is tried with a tenant that has only Telegram.

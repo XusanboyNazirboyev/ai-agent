@@ -57,13 +57,20 @@ describe('extractFaqSuggestions', () => {
       [out()],
       [
         chat(
-          'Call me +998 90 123 45 67 or a.b@example.com, card 4111 1111 1111 1111, 901234567 <b>',
+          'Call me +998 90 123 45 67 or a.b@example.com, card 4111 1111 1111 1111, 901234567 <b>, (93) 111-22-33',
           'ok',
         ),
       ],
     );
     const sent = JSON.stringify(provider.calls[0]);
-    for (const leak of ['123 45 67', 'example.com', '4111', '901234567', '<b>'])
+    for (const leak of [
+      '123 45 67',
+      'example.com',
+      '4111',
+      '901234567',
+      '<b>',
+      '111-22-33',
+    ])
       expect(sent).not.toContain(leak);
   });
 

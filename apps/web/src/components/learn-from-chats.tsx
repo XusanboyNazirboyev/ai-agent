@@ -295,14 +295,21 @@ export function SuggestionsPanel({
     void queryClient.invalidateQueries({ queryKey: LIST_KEY });
     void queryClient.invalidateQueries({ queryKey: ['faq'] });
   };
+  const [asking, setAsking] = useState(false);
+  const consented = Boolean(status.data?.consentAt);
   const weekly = useMutation({
-    mutationFn: (value: boolean) =>
+    mutationFn: (value: { weekly: boolean; consent?: boolean }) =>
       api<{ weekly: boolean }>(`${BASE}/weekly`, {
         method: 'PATCH',
-        body: { weekly: value },
+        body: {
+          weekly: value.weekly,
+          ...(value.consent ? { confirmProviderMayReadText: true } : {}),
+        },
       }),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
+    onSuccess: () => {
+      setAsking(false);
+      void queryClient.invalidateQueries({ queryKey: STATUS_KEY });
+    },
   });
   const notifyAdmins = useMutation({
     mutationFn: (value: boolean) =>
@@ -332,15 +339,33 @@ export function SuggestionsPanel({
           role="switch"
           data-testid="sugg-weekly"
           className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-          checked={status.data?.weekly ?? true}
+          checked={consented && (status.data?.weekly ?? true)}
           disabled={!status.isSuccess || weekly.isPending}
-          onChange={(event) => weekly.mutate(event.target.checked)}
+          onChange={(event) => {
+            if (event.target.checked && !consented) setAsking(true);
+            else weekly.mutate({ weekly: event.target.checked });
+          }}
         />
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">{t('suggest.weekly')}</span>
           <span className="text-muted">{t('suggest.weeklyHint')}</span>
         </span>
       </label>
+      <ConfirmDialog
+        open={asking}
+        title={t('learn.consentTitle')}
+        body={t('suggest.consentBody')}
+        confirmLabel={t('suggest.consentConfirm')}
+        cancelLabel={t('confirm.cancel')}
+        busy={weekly.isPending}
+        onConfirm={() => weekly.mutate({ weekly: true, consent: true })}
+        onCancel={() => setAsking(false)}
+      />
+      {weekly.isError ? (
+        <p role="alert" className="text-sm text-danger-fg">
+          {t(errorKey(weekly.error))}
+        </p>
+      ) : null}
       {isOwner ? (
         <label className="flex items-start gap-2 text-sm">
           <input

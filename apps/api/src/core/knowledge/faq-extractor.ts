@@ -87,7 +87,7 @@ export function answerHasHardFact(answer: string): boolean {
 // suggestion is shown to many people, so phones and e-mails go too.
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu;
 const PHONE =
-  /\+\d[\d ()-]{7,}\d|(?<![\d-])998\d{9}(?!\d)|(?<![\d-])\d{2}[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?![\d-])/gu;
+  /\+\d[\d ()-]{7,}\d|(?<![\d-])998\d{9}(?!\d)|(?<![\d-])\(?\d{2}\)?[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?![\d-])/gu;
 
 function clean(text: string): string {
   return sanitize(text.replace(EMAIL, '[email]').replace(PHONE, '[phone]'))

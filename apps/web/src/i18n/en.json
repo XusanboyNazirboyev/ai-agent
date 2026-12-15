@@ -96,6 +96,8 @@
   "site.faq7.a": "tezda checks prices and availability against the catalogue you provide. When it cannot verify an answer, it can hand the chat to your team. You can test replies in a separate chat before turning them on.",
   "site.faq8.q": "How long does setup take?",
   "site.faq8.a": "Allow about 10 minutes for initial setup if your Telegram bot or Instagram account and price list are ready. Connect the account, add your prices and try a reply. Meta approvals or preparing a catalogue can take longer.",
+  "site.faq9.a": "The assistant talks in a simple, human way. With your permission it proposes new questions and answers once a week from chats your staff answered. It does not use them until you approve them. You write prices, dates and discounts yourself. Phone numbers and e-mails are hidden before the text goes to the AI service for learning. You can switch learning off at any time.",
+  "site.faq9.q": "How does the assistant talk to customers, and does it learn?",
   "site.footer.signIn": "Sign in",
   "banner.leadLimit.near": "{count, number} of {limit, number} new leads this month are used.",
   "banner.leadLimit.reached": "The monthly limit of new leads is reached ({count, number} of {limit, number}). Nothing is blocked.",
@@ -2376,7 +2378,9 @@
   "suggest.approveAll": "Approve all",
   "suggest.approveAllHint": "Only suggestions that have an answer.",
   "suggest.approveAllResult": "Approved {approved}, without answer {skipped}, failed {failed}.",
-  "suggest.empty": "No suggestions to review. Connect Instagram or Messenger and press Learn from chats.",
+  "suggest.empty": "No suggestions to review. Switch on weekly learning: suggestions come from chats where your staff answered.",
+  "suggest.consentBody": "The text of chats where your staff answered is sent to the AI provider to find frequent questions. Phone numbers and e-mails are hidden first. Nothing is used by the assistant until you approve it.",
+  "suggest.consentConfirm": "I allow this",
   "errors.NOT_PENDING": "This suggestion was already handled. Reload the list.",
   "errors.DUPLICATE": "The same question is already in the list.",
   "errors.ANSWER_REQUIRED": "Write the answer first.",
@@ -2605,5 +2609,6 @@
   "toast.faqBulkDone": "{count} entries updated",
   "whatsNew.botAnswers": "The bot no longer goes silent on price and opening-hours questions, and finds names typed in another language or with a different apostrophe. A customer in crisis gets the number 103 and an operator. In the test chat the sent text leaves the input at once.",
   "whatsNew.faqBulk": "Select questions with checkboxes and delete or verify several at once.",
-  "whatsNew.requestFollowUp": "After a request is accepted the assistant answers further questions and does not ask for the number again."
+  "whatsNew.requestFollowUp": "After a request is accepted the assistant answers further questions and does not ask for the number again.",
+  "whatsNew.weeklyConsent": "Weekly learning now works without Instagram too: switch it on in Knowledge base → Learned."
 }

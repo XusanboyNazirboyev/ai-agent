@@ -487,7 +487,7 @@ export function SalesSite(): ReactNode {
                   </p>
                 </div>
               ))}
-              {[1, 2, 3, 5].map((n) => (
+              {[9, 1, 2, 3, 5].map((n) => (
                 <details key={n} className="group">
                   <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 font-semibold [&::-webkit-details-marker]:hidden">
                     {t(`site.faq${n}.q`)}

@@ -1,3 +1,10 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): weekly learning for Telegram-only tenants; site FAQ
+
+- **Found.** Consent for learning from chats could only be given on an Instagram/Messenger card, so the weekly job never ran for a Telegram-only tenant while its switch looked on (seen on the staging test tenant). The extractor also sent numbers like `(93) 111-22-33` to the model.
+- **Change.** The weekly switch is off until consent and asks for it; the phone pattern covers a bracketed operator code; landing FAQ 9 says how the assistant talks and learns; What's new entry.
+- **Checked.** API unit 5,694, web unit 635, typecheck, lint, format. Extractor run with `gemini-3.5-flash-lite` on made-up chats: 2 clean suggestions, injected instruction ignored, no phone sent. Names are sent to the provider (not promised otherwise).
+- **Not checked.** The full weekly job on staging (no conversations there; it ticks 6 hours after a restart); the Instagram import.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): no failover on an empty balance
 
 - **Found.** Gemini answers 402 when prepaid credit runs out; it was read as an invalid request, so the free fallbacks configured on staging were never tried and every turn failed.

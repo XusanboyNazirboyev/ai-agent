@@ -180,9 +180,20 @@ export class KnowledgeSuggestionsController {
     @Body() body: unknown,
   ): Promise<{ weekly: boolean }> {
     const principal = this.principal(request);
-    const parsed = z.object({ weekly: z.boolean() }).safeParse(body);
+    // Telegram-only tenants have no Meta card to consent on (ADR 104).
+    const parsed = z
+      .object({
+        weekly: z.boolean(),
+        confirmProviderMayReadText: z.boolean().optional(),
+      })
+      .safeParse(body);
     if (!parsed.success)
       throw err(BadRequestException, 'INVALID_BODY', 'errors.invalidBody');
+    if (parsed.data.weekly && parsed.data.confirmProviderMayReadText === true)
+      await this.learning.grantConsent(
+        principal.tenantId,
+        principal.operatorId,
+      );
     await this.learning.setWeekly(
       principal.tenantId,
       parsed.data.weekly,

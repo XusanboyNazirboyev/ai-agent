@@ -13,6 +13,9 @@ The agent must adapt to what customers really ask and what staff really answer, 
 - A weekly job learns from local conversations of all channels where an operator answered after a handover. On by default, switchable off per tenant (`tenant.config.learning.weekly`, default true; JSON, no migration).
 - Dismissed suggestions are kept 90 days (so they are not suggested again), then deleted.
 
+## Amendment 2026-12-15: consent from the weekly switch
+Consent could only be given on an Instagram/Facebook account card, so the weekly job never ran for Telegram-only tenants while the switch looked on. The switch now shows off until consent exists; switching it on asks for consent (`PATCH .../weekly {weekly: true, confirmProviderMayReadText: true}`, audited as `knowledge.learning_consent_granted`).
+
 ## Verified provider facts (read 2026-12-02)
 - Instagram Conversations API lists conversations and their messages; a conversation returns the 20 most recent messages. https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/conversations-api
 - Messenger Conversations API, same limit. https://developers.facebook.com/docs/messenger-platform/conversations

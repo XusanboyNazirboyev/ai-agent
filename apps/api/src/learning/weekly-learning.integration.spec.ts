@@ -256,6 +256,18 @@ describe('weekly learning from conversations (ADR 104 step 4)', () => {
     expect(await rows(a)).toHaveLength(0);
   });
 
+  it('consent can be given from the weekly switch, without a Meta account', async () => {
+    const w = await world();
+    const b = build();
+    await b.controller.setWeekly(as(w), { weekly: true });
+    expect((await b.controller.scanStatus(as(w))).consentAt).toBeNull();
+    await b.controller.setWeekly(as(w), {
+      weekly: true,
+      confirmProviderMayReadText: true,
+    });
+    expect((await b.controller.scanStatus(as(w))).consentAt).not.toBeNull();
+  });
+
   it('the setting endpoint: OWNER/ADMIN only, audited, shown in scan-status', async () => {
     const w = await world();
     const b = build();
