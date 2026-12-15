@@ -1,8 +1,15 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): every missed question is a gap (ADR 117)
+
+- **Cause.** The Knowledge "Unanswered" list and the morning-digest count read only NO_DATA hand-overs. When the knowledge search found nothing and the bot went on asking a request detail ("I will check; where do you want to go?"), the question was never recorded.
+- **Changed.** `agent_turns.knowledge_missed` (additive migration `20261215090000`); the agent turn sets it when the knowledge search of a question found nothing (not for greetings, small talk, frustration; not when retrieval failed); the list and the digest count `NO_DATA hand-over OR knowledge_missed`.
+- **Checked.** Scripted turns (found / not found / small talk), API unit 5703, typecheck, lint, format:check. Not run locally: the gaps integration test (needs the test database); it runs on the push to the pilot.
+- **Not done.** Old turns are not back-filled (false). A model answer from the history, given after a miss, is still listed; the owner dismisses it.
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): the API checks its database role (ADR 050)
 
 - **Cause.** The app-role switch lives in an optional host file (`deploy/.env.api`); without it the API connected as the table owner and RLS was bypassed silently.
 - **Changed.** Start-up check `DatabaseRoleStartupCheck`; `REQUIRE_RLS_APP_ROLE` (default false = warning); the deploy compose sets it to true.
-- **Checked.** New unit spec (5); staging role read on the host: `agentcore_app` is NOSUPERUSER NOBYPASSRLS, `.env.api` present. Not checked: a real boot as the owner role; behaviour with `RLS_CONTEXT_MODE=strict` (the lookup runs outside a tenant context and may only log `db.role_check_failed` there).
+- **Checked.** New unit spec (5); staging role read on the host: `agentcore_app` is NOSUPERUSER NOBYPASSRLS, `.env.api` present. The first push run failed `rls-background.integration.spec.ts`: the role lookup was a tenant-less statement; it now runs under the probe tenant (`runAsProbe`). Not checked: a real boot as the owner role.
 
 ## 2026-12-15 (feat/travel-contact-kb-fixes): dependency advisories
 

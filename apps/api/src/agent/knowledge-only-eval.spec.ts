@@ -182,3 +182,33 @@ describe('knowledge-only pack, scripted evaluation (ADR 060)', () => {
     },
   );
 });
+
+describe('a question the knowledge cannot answer is a gap (ADR 117)', () => {
+  const ask = async (
+    text: string,
+    intent: string,
+    knowledge: KnowledgeSearch,
+  ): Promise<boolean> => {
+    const { result } = await runTurn({
+      provider: new ScriptedLlmProvider([extraction({}, intent), answer]),
+      text,
+      pack: KNOWLEDGE_ONLY_PACK,
+      connector: null,
+      knowledge,
+      now: new Date('2026-10-24T10:00:00Z'),
+    });
+    return result.knowledgeMissed === true;
+  };
+
+  it('is recorded when the search finds nothing', async () => {
+    expect(await ask('Do you have parking?', 'other', library([]))).toBe(true);
+  });
+
+  it('is not recorded when the search answers', async () => {
+    expect(await ask('Opening hours?', 'other', library([HOURS]))).toBe(false);
+  });
+
+  it('is not recorded for small talk', async () => {
+    expect(await ask('thanks', 'small_talk', library([]))).toBe(false);
+  });
+});

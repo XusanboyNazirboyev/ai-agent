@@ -86,8 +86,10 @@ export class KnowledgeGapsController {
       where: {
         tenantId,
         status: 'COMMITTED',
-        outcome: 'HANDOVER',
-        handoverReason: 'NO_DATA',
+        OR: [
+          { outcome: 'HANDOVER', handoverReason: 'NO_DATA' },
+          { knowledgeMissed: true },
+        ],
         gapResolution: null,
         createdAt: { gte: since },
       },

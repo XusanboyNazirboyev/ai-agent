@@ -2316,7 +2316,7 @@
   "agent.schedule.day.7": "Sun",
   "story.replyLabel": "Replied to your Instagram story",
   "knowledgeTab.gaps": "Unanswered",
-  "knowledge.gaps.intro": "Questions customers asked in the last 14 days that the AI agent could not answer and passed to your team. Add the answer once and the AI agent will use it next time.",
+  "knowledge.gaps.intro": "Questions customers asked in the last 14 days that the AI agent found no answer to in the knowledge base (handed to your team or not). Add the answer once and the AI agent will use it next time.",
   "knowledge.gaps.empty": "No unanswered questions.",
   "knowledge.gaps.asked": "Asked {count, plural, one {# time} other {# times}}",
   "knowledge.gaps.last": "Last asked {date}",
@@ -2610,5 +2610,6 @@
   "whatsNew.botAnswers": "The bot no longer goes silent on price and opening-hours questions, and finds names typed in another language or with a different apostrophe. A customer in crisis gets the number 103 and an operator. In the test chat the sent text leaves the input at once.",
   "whatsNew.faqBulk": "Select questions with checkboxes and delete or verify several at once.",
   "whatsNew.requestFollowUp": "After a request is accepted the assistant answers further questions and does not ask for the number again.",
-  "whatsNew.weeklyConsent": "Weekly learning now works without Instagram too: switch it on in Knowledge base → Learned."
+  "whatsNew.weeklyConsent": "Weekly learning now works without Instagram too: switch it on in Knowledge base → Learned.",
+  "whatsNew.missedQuestions": "Every question the AI agent found no answer to now appears in Knowledge base → Unanswered, even when the agent kept the conversation going."
 }

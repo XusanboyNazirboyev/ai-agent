@@ -242,6 +242,8 @@ export interface AgentTurnResult {
   readonly intent: Intent | undefined;
   readonly handover?: HandoverReason;
   readonly askedSlot?: string;
+  /** ADR 117: the knowledge search ran for a question and had no answer. */
+  readonly knowledgeMissed?: boolean;
   readonly facts: readonly Fact[];
   readonly violations: readonly GuardrailViolation[];
   readonly regenerated: boolean;
@@ -636,12 +638,17 @@ async function runAgentTurnLegacyAlphabet(
   // ADR 108: set after the third unanswered contact ask: the reply to the
   // customer's message is sent, then this line, and the chat goes to a person.
   let contactClosing: string | undefined;
+  // ADR 117: set once the knowledge search of this turn found nothing.
+  let knowledgeMissed = false;
   const finish = (
     reply: string,
     outcome: TurnOutcome,
     extra: Partial<AgentTurnResult> = {},
   ): AgentTurnResult => {
-    const result = finishStep(reply, outcome, extra);
+    const result: AgentTurnResult = {
+      ...finishStep(reply, outcome, extra),
+      ...(knowledgeMissed ? { knowledgeMissed: true } : {}),
+    };
     if (
       contactClosing === undefined ||
       result.outcome === 'HANDOVER' ||
@@ -2387,6 +2394,12 @@ async function runAgentTurnLegacyAlphabet(
       (pack.knowledge.answerMode === 'VERBATIM'
         ? (await storedAnswer(knowledgeOutcome, searchedAlone)) !== undefined
         : facts.list().some((fact) => fact.value.kind === 'knowledge'));
+    // ADR 117: a question the search could not answer is a gap even when the
+    // reply goes on to ask a detail instead of handing over.
+    knowledgeMissed =
+      knowledgeOutcome?.ok === true &&
+      !knowledgeFound &&
+      !(intent !== undefined && NO_QUESTION_INTENTS.has(intent));
     if (knowledgeFound && pack.knowledge.answerMode === 'VERBATIM') {
       const passage =
         knowledgeOutcome &&

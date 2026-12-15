@@ -2316,7 +2316,7 @@
   "agent.schedule.day.7": "Ya",
   "story.replyLabel": "Instagram story’ingizga javob",
   "knowledgeTab.gaps": "Javobsiz",
-  "knowledge.gaps.intro": "Oxirgi 14 kunda mijozlar so‘ragan, AI agent javob topa olmay jamoangizga topshirgan savollar. Javobni bir marta qo‘shing, AI agent keyingi safar undan foydalanadi.",
+  "knowledge.gaps.intro": "Oxirgi 14 kunda mijozlar so‘ragan, AI agent bilimlar bazasidan javob topa olmagan savollar (jamoaga topshirilganlari ham, topshirilmaganlari ham). Javobni bir marta qo‘shing, AI agent keyingi safar undan foydalanadi.",
   "knowledge.gaps.empty": "Javobsiz savollar yo‘q.",
   "knowledge.gaps.asked": "{count, plural, one {# marta so‘raldi} other {# marta so‘raldi}}",
   "knowledge.gaps.last": "Oxirgi marta {date}",
@@ -2610,5 +2610,6 @@
   "whatsNew.botAnswers": "Bot endi narx va ish vaqti savollarida jim qolmaydi, boshqa tilda yoki apostrof bilan yozilgan nomni ham topadi. Og‘ir ahvol haqida yozgan mijozga 103 raqamini berib, operatorga o‘tkazadi. Test chatda yuborilgan matn maydondan darhol o‘chadi.",
   "whatsNew.faqBulk": "Savol-javoblarni belgilab, bir nechtasini birdan o‘chirish yoki tekshirilgan deb belgilash mumkin.",
   "whatsNew.requestFollowUp": "Yordamchi qabul qilingan so‘rovdan keyin savollarga javob beradi va berilgan raqamni qayta so‘ramaydi.",
-  "whatsNew.weeklyConsent": "«Har hafta o‘rganish» endi Instagram ulanmagan bo‘lsa ham ishlaydi: Bilimlar bazasi → O‘rganilganlar bo‘limida yoqing."
+  "whatsNew.weeklyConsent": "«Har hafta o‘rganish» endi Instagram ulanmagan bo‘lsa ham ishlaydi: Bilimlar bazasi → O‘rganilganlar bo‘limida yoqing.",
+  "whatsNew.missedQuestions": "Endi AI agent javob topa olmagan har bir savol Bilimlar bazasi → Javobsiz bo‘limida ko‘rinadi, hatto agent suhbatni davom ettirgan bo‘lsa ham."
 }

@@ -66,7 +66,12 @@ async function world() {
   /** One customer message and the turn that answered it. */
   async function asked(
     text: string,
-    turn: { outcome: string; handoverReason?: string; daysAgo?: number },
+    turn: {
+      outcome: string;
+      handoverReason?: string;
+      knowledgeMissed?: boolean;
+      daysAgo?: number;
+    },
   ) {
     const chat = randomUUID();
     const contact = await db.contact.create({
@@ -115,6 +120,7 @@ async function world() {
           correlationId: randomUUID(),
           outcome: turn.outcome,
           handoverReason: turn.handoverReason ?? null,
+          knowledgeMissed: turn.knowledgeMissed ?? false,
           createdAt: at,
         },
       })
@@ -153,6 +159,20 @@ describe('unanswered questions (ADR 091)', () => {
       ['Parkovka bormi?', 1],
     ]);
     expect([...items[0]!.ids].sort()).toEqual([a1, a2].sort());
+  });
+
+  it('also lists a question the knowledge missed although the bot kept asking (ADR 117)', async () => {
+    const w = await world();
+    const missed = await w.asked('Aviabilet kiradimi?', {
+      outcome: 'ASKED_SLOT',
+      knowledgeMissed: true,
+    });
+    await w.asked('Soat nechada ochiladi?', { outcome: 'ANSWERED' });
+
+    const { items } = await controller.list(w.as('OPERATOR'));
+    expect(items.map((i) => [i.question, i.ids])).toEqual([
+      ['Aviabilet kiradimi?', [missed]],
+    ]);
   });
 
   it('only managers resolve; a resolved question leaves the list', async () => {
