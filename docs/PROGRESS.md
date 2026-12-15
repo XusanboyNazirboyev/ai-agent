@@ -1,3 +1,10 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): dependency advisories
+
+- **Cause.** GitHub lists 17 Dependabot alerts against `main`, which is far behind the released branch; the released lockfile had already fixed 14 of them.
+- **Changed.** Prisma 7.10.1 (brings `deepmerge-ts` 8.0.2, so the accepted exception `GHSA-ggr8-5vv4-36mx` is removed), ESLint 10.17.0, typescript-eslint 8.76.0, @nestjs/cli 12.0.15, one `minimatch@11.0.9` override.
+- **Checked.** `pnpm audit`: no known vulnerabilities; typecheck, lint, format:check, API unit (5694), web unit (635), build. Integration tests run on the push to the pilot.
+- **Open.** The GitHub alert count drops only when `main` receives the released lockfile (owner/merger decision).
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): landing page is for any business
 
 - **Owner.** The platform is not only for travel agencies; the page headline, meta text, demo chat and pilot heading said it was (since the 2026-11-30 site).
