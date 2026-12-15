@@ -32,3 +32,6 @@ The four tenant-isolation policies now cover every table with a `tenant_id` (61)
 
 ## Amendment 2026-11-20: staging runs as the app role (RLS plan S10)
 The API's main pool now connects as `agentcore_app` (NOSUPERUSER, NOBYPASSRLS), so the tenant policies bind every tenant query on staging; the privileged client, migrations, the postgres container and backups keep the owner role. The switch is a host-only `deploy/.env.api` read by the api container alone; deleting it and recreating the api container is the rollback. Context mode stays `warn` until the logs are quiet; `strict` is the next step. Details and evidence: `docs/design/rls-enforcement-plan-2026-11-16.md` (S10).
+
+## Amendment 2026-12-15: the API checks its own database role
+`DatabaseRoleStartupCheck` reads `rolsuper` and `rolbypassrls` for `current_user` when the API starts. A role that bypasses RLS logs `db.role_bypasses_rls`; with `REQUIRE_RLS_APP_ROLE=true` the API refuses to start. `deploy/docker-compose.prod.yml` sets it, so a host without `deploy/.env.api` fails loudly instead of running as the table owner. Rollback of the app-role switch now also needs `REQUIRE_RLS_APP_ROLE: 'false'` for the api service. A failed lookup only logs `db.role_check_failed` (it does not block). Found by an outside review on the same day; staging was confirmed to run as `agentcore_app` (NOSUPERUSER, NOBYPASSRLS).

@@ -1,3 +1,9 @@
+## 2026-12-15 (feat/travel-contact-kb-fixes): the API checks its database role (ADR 050)
+
+- **Cause.** The app-role switch lives in an optional host file (`deploy/.env.api`); without it the API connected as the table owner and RLS was bypassed silently.
+- **Changed.** Start-up check `DatabaseRoleStartupCheck`; `REQUIRE_RLS_APP_ROLE` (default false = warning); the deploy compose sets it to true.
+- **Checked.** New unit spec (5); staging role read on the host: `agentcore_app` is NOSUPERUSER NOBYPASSRLS, `.env.api` present. Not checked: a real boot as the owner role; behaviour with `RLS_CONTEXT_MODE=strict` (the lookup runs outside a tenant context and may only log `db.role_check_failed` there).
+
 ## 2026-12-15 (feat/travel-contact-kb-fixes): dependency advisories
 
 - **Cause.** GitHub lists 17 Dependabot alerts against `main`, which is far behind the released branch; the released lockfile had already fixed 14 of them.
