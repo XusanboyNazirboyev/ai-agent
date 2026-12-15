@@ -111,8 +111,8 @@ export function routedEffortByProvider(
   effort: 'minimal' | 'low' | 'medium' | 'high',
 ): Record<string, 'minimal' | 'low' | 'medium' | 'high'> {
   return effort === 'minimal'
-    ? { gemini: effort }
-    : { gemini: effort, groq: effort };
+    ? { gemini: effort, 'gemini-free': effort }
+    : { gemini: effort, 'gemini-free': effort, groq: effort };
 }
 
 /**

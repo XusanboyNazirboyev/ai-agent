@@ -50,6 +50,7 @@ export type CandidateRef = z.infer<typeof CandidateRefSchema>;
  * every provider here is untrusted by default.
  */
 /**
+ * Owner decision 2026-12-15: the free-tier Gemini key is the first fallback.
  * Owner decision 2026-11-09: the paid Gemini answers first; when it fails
  * (outage, rate limit, quota, timeout) the free Groq, then Mistral, then
  * OpenRouter answer instead. Price it with `routing-gemini-paid-2026-11-09`.
@@ -61,6 +62,8 @@ export const GEMINI_PRIMARY_ROUTING_POLICY: RoutingPolicy =
     tiers: {
       FAST: [
         { provider: 'gemini', model: 'gemini-3.8-flash' },
+        // The owner's free-tier key, if set (owner 2026-12-15).
+        { provider: 'gemini-free', model: 'gemini-3.5-flash-lite' },
         { provider: 'groq', model: 'openai/gpt-oss-20b' },
         { provider: 'mistral', model: 'mistral-large-4' },
         {
@@ -71,6 +74,8 @@ export const GEMINI_PRIMARY_ROUTING_POLICY: RoutingPolicy =
       ],
       STRONG: [
         { provider: 'gemini', model: 'gemini-3.8-flash' },
+        // The owner's free-tier key, if set (owner 2026-12-15).
+        { provider: 'gemini-free', model: 'gemini-3.5-flash-lite' },
         { provider: 'groq', model: 'openai/gpt-oss-120b' },
         { provider: 'mistral', model: 'mistral-large-4' },
         {
@@ -103,6 +108,7 @@ export const GEMINI_PRIMARY_FAST_GROQ_ROUTING_POLICY: RoutingPolicy =
       FAST: [
         { provider: 'groq', model: 'openai/gpt-oss-20b' },
         { provider: 'gemini', model: 'gemini-3.8-flash' },
+        { provider: 'gemini-free', model: 'gemini-3.5-flash-lite' },
         { provider: 'mistral', model: 'mistral-large-4' },
         {
           provider: 'openrouter',

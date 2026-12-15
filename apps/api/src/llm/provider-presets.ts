@@ -173,6 +173,42 @@ const RAW_PRESETS: unknown[] = [
     ],
   },
   {
+    id: 'gemini-free',
+    label: 'Google Gemini API, free-tier key (backup)',
+    protocol: 'openai-chat',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    apiKeyEnvVar: 'FREE_GEMINI_API_KEY',
+    apiKeyRequired: true,
+    maxTokensParam: 'max_tokens',
+    defaultModels: {
+      FAST: 'gemini-3.5-flash-lite',
+      STRONG: 'gemini-3.5-flash-lite',
+    },
+    capabilities: {
+      // Tools documented (function calling, tool_choice auto). json_schema is
+      // only shown via a Pydantic parse() example; max_tokens is not
+      // mentioned. Until the smoke test measures them: unverified.
+      '*': { tools: 'yes', structured: 'unknown', status: 'unverified' },
+    },
+    limits: {
+      status: 'unverified',
+      note: 'RPM/TPM/RPD are shown per account in AI Studio, not in the docs. Fill LLM_RATE_LIMIT_* yourself.',
+    },
+    free: true,
+    dataUse: {
+      status: 'documented',
+      note: 'Free Tier: "Used to improve our products: Yes"; Paid Tier: No.',
+    },
+    trusted: false,
+    integrationTarget: 'agentcore-llm-provider',
+    asOf: '2026-10-23',
+    sourceUrls: [
+      'https://ai.google.dev/gemini-api/docs/openai',
+      'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://ai.google.dev/gemini-api/docs/rate-limits',
+    ],
+  },
+  {
     id: 'openrouter',
     label: 'OpenRouter',
     protocol: 'openai-chat',

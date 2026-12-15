@@ -21,11 +21,19 @@ import {
 const snapshot = PRICING_CATALOG.snapshot('routing-gemini-paid-2026-11-09');
 const ALL_KEYS = {
   GEMINI_API_KEY: 'k-gemini',
+  FREE_GEMINI_API_KEY: 'k-gemini-free',
   GROQ_API_KEY: 'k-groq',
   MISTRAL_API_KEY: 'k-mistral',
   OPEN_ROUTER_API_KEY: 'k-openrouter',
 };
-const TRUSTED = ['routed', 'gemini', 'groq', 'mistral', 'openrouter'];
+const TRUSTED = [
+  'routed',
+  'gemini',
+  'gemini-free',
+  'groq',
+  'mistral',
+  'openrouter',
+];
 
 describe('gemini-primary routing policy', () => {
   it('is loadable by name, so no policy file has to be deployed', () => {
@@ -42,6 +50,7 @@ describe('gemini-primary routing policy', () => {
       );
       expect(order).toEqual([
         'gemini',
+        'gemini-free',
         'groq',
         'mistral',
         'openrouter',
@@ -118,7 +127,11 @@ describe('reasoning effort in routed mode (staging runs Gemini with LLM_REASONIN
       trustedProviders: TRUSTED,
       requestTimeoutMs: 500,
       maxRetries: 0,
-      reasoningEffortByProvider: { gemini: 'low', groq: 'low' },
+      reasoningEffortByProvider: {
+        gemini: 'low',
+        'gemini-free': 'low',
+        groq: 'low',
+      },
       fetch: fetchFake,
     });
     await built.provider.generateWithTools({
@@ -140,11 +153,13 @@ describe('reasoning effort in routed mode (staging runs Gemini with LLM_REASONIN
     ]);
     expect(seen.map((s) => s.host)).toEqual([
       'generativelanguage.googleapis.com',
+      'generativelanguage.googleapis.com',
       'api.groq.com',
       'api.mistral.ai',
       'openrouter.ai',
     ]);
     expect(seen.map((s) => s.effort)).toEqual([
+      'low',
       'low',
       'low',
       undefined,

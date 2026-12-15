@@ -161,9 +161,13 @@ describe('llmEnvironment reads the reasoning settings', () => {
   });
 
   it('never sends minimal to Groq, which rejects it', () => {
-    expect(routedEffortByProvider('minimal')).toEqual({ gemini: 'minimal' });
+    expect(routedEffortByProvider('minimal')).toEqual({
+      gemini: 'minimal',
+      'gemini-free': 'minimal',
+    });
     expect(routedEffortByProvider('low')).toEqual({
       gemini: 'low',
+      'gemini-free': 'low',
       groq: 'low',
     });
   });

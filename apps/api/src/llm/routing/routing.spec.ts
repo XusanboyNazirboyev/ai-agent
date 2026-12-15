@@ -98,6 +98,7 @@ describe('provider presets', () => {
   it('are explicit, untrusted, AgentCore-only and secret-free', () => {
     expect([...PROVIDER_PRESETS.keys()].sort()).toEqual([
       'gemini',
+      'gemini-free',
       'groq',
       'llm7',
       'mistral',

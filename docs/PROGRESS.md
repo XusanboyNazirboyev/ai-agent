@@ -2,7 +2,7 @@
 
 - **Found.** Gemini answers 402 when prepaid credit runs out; it was read as an invalid request, so the free fallbacks configured on staging were never tried and every turn failed.
 - **Change.** 402 is quota exhaustion: the router fails over and skips the provider for 15 minutes.
-- **Limit.** Knowledge search uses Gemini embeddings only, so stored answers still fail without credit.
+- **Backup key (owner 2026-12-15).** `FREE_GEMINI_API_KEY` beside the paid one: replies fail over to `gemini-3.5-flash-lite` on it (3.8 did not answer on the free tier), and embeddings repeat a 402 request with it. Free-tier terms let Google use the data.
 
 ## 2026-12-15 (feat/travel-contact-kb-fixes): live test of the other packs
 

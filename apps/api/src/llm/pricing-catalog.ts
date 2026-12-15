@@ -229,6 +229,8 @@ const ROUTING_GEMINI_PAID_2026_11_09: PricingConfig = {
   models: {
     'gemini-3.8-flash': GEMINI_PAID_2026_10_29.models['gemini-3.8-flash']!,
     'gemini-embedding-2': GEMINI_EMBEDDING_2_PAID,
+    // Only the free-tier backup key uses it (provider gemini-free).
+    'gemini-3.5-flash-lite': { free: true },
     'openai/gpt-oss-20b': { free: true },
     'openai/gpt-oss-120b': { free: true },
     'mistral-large-4': {

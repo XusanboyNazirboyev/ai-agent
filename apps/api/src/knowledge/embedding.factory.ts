@@ -2,6 +2,7 @@ import type { EmbeddingProvider } from '../core/knowledge/embedding.js';
 import { HashingEmbeddingProvider } from '../llm/embeddings/hashing-embedding-provider.js';
 import { OpenAiCompatibleEmbeddingProvider } from '../llm/embeddings/openai-compatible-embedding-provider.js';
 import { presetFor } from '../llm/provider-presets.js';
+import { backupKeyFetch } from '../llm/backup-key-fetch.js';
 
 export const EMBEDDING_PROVIDER = Symbol('EMBEDDING_PROVIDER');
 
@@ -45,6 +46,9 @@ export function createEmbeddingProvider(
         baseUrl: preset.baseUrl,
         model: env.KNOWLEDGE_EMBEDDING_MODEL,
         apiKey: key,
+        ...(secrets.FREE_GEMINI_API_KEY
+          ? { fetch: backupKeyFetch(secrets.FREE_GEMINI_API_KEY) }
+          : {}),
       });
     }
     case 'openai-compatible': {
