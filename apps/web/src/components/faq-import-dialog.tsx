@@ -48,15 +48,23 @@ export function FaqImportDialog(props: {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (props.open && !dialog.open) {
+    const reset = (): void => {
       setParsed(null);
       setConsent(false);
       setProgress(null);
       setTotals(null);
       setFailure(null);
+    };
+    if (props.open && !dialog.open) {
+      reset();
       dialog.showModal();
     }
-    if (!props.open && dialog.open) dialog.close();
+    if (!props.open && dialog.open) {
+      dialog.close();
+      // Forget the draft now, not on the next open (DEF-019): otherwise a
+      // reopened dialog briefly shows the old values.
+      reset();
+    }
   }, [props.open]);
 
   async function choose(file: File | undefined): Promise<void> {

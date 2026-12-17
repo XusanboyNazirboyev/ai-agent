@@ -40,12 +40,20 @@ export function OperatorGroupDialog(props: {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) {
+    const reset = (): void => {
       setChatId('');
       setLink(null);
+    };
+    if (open && !dialog.open) {
+      reset();
       dialog.showModal();
     }
-    if (!open && dialog.open) dialog.close();
+    if (!open && dialog.open) {
+      dialog.close();
+      // Forget the draft now, not on the next open (DEF-019): otherwise a
+      // reopened dialog briefly shows the old values.
+      reset();
+    }
   }, [open]);
 
   const save = useMutation({

@@ -54,7 +54,7 @@ export function FaqDialog(props: {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (props.open && !dialog.open) {
+    const reset = (): void => {
       setDraft({
         question: props.item?.question ?? '',
         answer: props.item?.answer ?? '',
@@ -62,9 +62,17 @@ export function FaqDialog(props: {
         regulated: props.item?.regulated ?? false,
       });
       setConsent(false);
+    };
+    if (props.open && !dialog.open) {
+      reset();
       dialog.showModal();
     }
-    if (!props.open && dialog.open) dialog.close();
+    if (!props.open && dialog.open) {
+      dialog.close();
+      // Forget the draft now, not on the next open (DEF-019): otherwise a
+      // reopened dialog briefly shows the old values.
+      reset();
+    }
   }, [props.open, props.item]);
 
   function submit(event: FormEvent): void {

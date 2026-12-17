@@ -166,6 +166,14 @@ export function LeadsBoard(): ReactNode {
     setCollapsedMap(next);
     writeCollapsed(operator.id, next);
   }
+  /** A moved-to column is opened, so the card lands somewhere visible
+   * instead of seeming to vanish into a closed WON/LOST column. */
+  function ensureExpanded(stageId: string): void {
+    if (!collapsedMap[stageId]) return;
+    const next = { ...collapsedMap, [stageId]: false };
+    setCollapsedMap(next);
+    writeCollapsed(operator.id, next);
+  }
 
   // Drag-and-drop state. `draggedId` is the lead being moved;
   // `draggedToStageId` is the column the drop would target.
@@ -207,6 +215,9 @@ export function LeadsBoard(): ReactNode {
     const from = currentStageId(item, columns);
     if (from === toStageId) return;
     const target = columns.find((s) => s.id === toStageId);
+    // The card is about to land in this column: make sure it is open so the
+    // move is visible, not just a count going up in a closed column.
+    ensureExpanded(toStageId);
     if (target?.kind === 'LOST') {
       setLostReasonDraft('');
       setLost({ leadId: item.id, fromStageId: from, toStageId });
@@ -238,11 +249,17 @@ export function LeadsBoard(): ReactNode {
     const target = columns.find((s) => s.id === targetStageId);
     if (currentStageId(item, columns) === targetStageId) return;
     requestMove(item, targetStageId);
-    setDragStatus(
-      t(
-        target?.kind === 'LOST' ? 'leads.dragDroppedLost' : 'leads.dragDropped',
-      ),
-    );
+    if (target?.kind === 'LOST') {
+      setDragStatus(t('leads.dragDroppedLost'));
+    } else {
+      // A drag has no success state of its own (unlike a click action), so
+      // say out loud, visibly, where the card went.
+      const message = t('leads.movedTo', {
+        stage: target ? stageLabel(target, t) : '',
+      });
+      setDragStatus(message);
+      toast(message);
+    }
   }
 
   /** Mobile swipe: the next stage to the right, the previous to the left. */
@@ -256,11 +273,13 @@ export function LeadsBoard(): ReactNode {
     const target = columns[index + (direction === 'next' ? 1 : -1)];
     if (!target) return;
     requestMove(item, target.id);
-    setDragStatus(
-      target.kind === 'LOST'
-        ? t('leads.dragDroppedLost')
-        : t('leads.movedTo', { stage: stageLabel(target, t) }),
-    );
+    if (target.kind === 'LOST') {
+      setDragStatus(t('leads.dragDroppedLost'));
+    } else {
+      const message = t('leads.movedTo', { stage: stageLabel(target, t) });
+      setDragStatus(message);
+      toast(message);
+    }
   }
 
   const switcher =
@@ -737,6 +756,9 @@ export function LeadsBoard(): ReactNode {
           if (!reason || !lost) return;
           move.mutate({ ...lost, lostReason: reason });
           setLost(null);
+          const message = t('leads.dragDroppedLost');
+          setDragStatus(message);
+          toast(message);
         }}
         footer={
           <>

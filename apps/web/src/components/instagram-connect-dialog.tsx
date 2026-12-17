@@ -49,13 +49,21 @@ export function InstagramConnectDialog(props: {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (props.open && !dialog.open) {
+    const reset = (): void => {
       setToken('');
       setConnected(null);
       setTokenOpen(false);
+    };
+    if (props.open && !dialog.open) {
+      reset();
       dialog.showModal();
     }
-    if (!props.open && dialog.open) dialog.close();
+    if (!props.open && dialog.open) {
+      dialog.close();
+      // Forget the draft now, not on the next open (DEF-019): otherwise a
+      // reopened dialog briefly shows the old values.
+      reset();
+    }
   }, [props.open]);
 
   const connect = useMutation({
