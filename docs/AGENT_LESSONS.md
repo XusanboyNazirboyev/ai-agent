@@ -172,3 +172,13 @@ Read this before changing code. Each entry: what went wrong, how it was caught, 
 
 - **Mistake.** The new start-up role check ran a plain `$queryRaw`; under `RLS_CONTEXT_MODE` warn/strict that is a tenant-less statement, so the background RLS integration test failed on the push run (strict mode would have refused it).
 - **Rule.** A statement that reads no tenant data runs under `runAsProbe`. For a change that touches boot, the database or RLS, run the full CI by hand on the work branch (`gh workflow run CI --ref <branch>`; it cannot deploy) before the PR is merged.
+
+## 2026-12-17: `pnpm format` run from the repo root reformatted the whole monorepo
+
+- **Mistake.** `cd` to the repo root, then `pnpm format` (the project's own script, correctly named) rewrote the line endings of roughly 1,300 files across `apps/api`, `apps/web` and `packages/shared` that this session never touched — on this Windows checkout (`core.autocrlf=true`), Prettier's LF output differed from every file's checked-out CRLF, so the formatter "fixed" files far outside the change set. Caught by `git status` before committing; the untouched files were restored with `git checkout --` and only the intended files kept.
+- **Rule.** Run a formatter from inside the package being changed, or pass it the exact changed files (`git diff --name-only -- '*.ts' '*.tsx' '*.css' '*.json' | xargs pnpm exec prettier --config <path> --write`), never the bare repo-root script. After formatting, `git status` must show only the files meant to change; anything else is reverted before committing.
+
+## 2026-12-17: the dev server never bound where the browser could reach it, on Windows
+
+- **Mistake.** `server.mjs` reads `process.env.HOSTNAME ?? '127.0.0.1'` as an override, but Windows always sets `HOSTNAME` to the computer name; Node resolved that name to the machine's LAN IP, so the server listened on `192.168.0.100:3000`, not `127.0.0.1`/`localhost`, and `http://localhost:3000` refused to connect. Separately, this environment's Turbopack crashed processing `globals.css` (`node process exited... 0xc0000142`) on every attempt, confirmed unrelated to any code change (the same crash reproduced with `git stash` on an untouched `globals.css`) — `TURBOPACK=0` (classic webpack) avoided it.
+- **Rule.** On Windows, start the dev server with `HOSTNAME=127.0.0.1` explicitly if `localhost` must reach it (an env var happens to be set by the OS, not the deploy config, this code was meant to read). If Turbopack fails to spawn a worker on `next dev`, try `TURBOPACK=0` before assuming the code is at fault, and confirm with an unmodified file before blaming the change in front of you.
