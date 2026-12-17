@@ -23,11 +23,11 @@ import { Button } from './ui/button';
 import { Icon } from './ui/icons';
 
 const CTA =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-center font-semibold text-white transition-colors hover:bg-primary-hover';
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-center font-semibold text-white shadow-card transition-all hover:bg-primary-hover hover:shadow-pop';
 const CTA_SECONDARY =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-center font-semibold text-fg transition-colors hover:bg-surface-2';
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-center font-semibold text-fg transition-colors hover:border-primary/50 hover:bg-surface-2';
 const CARD =
-  'flex min-w-0 flex-col gap-3 rounded-2xl border border-line p-6 sm:p-7';
+  'flex min-w-0 flex-col gap-3 rounded-2xl border border-line p-6 shadow-card transition-shadow hover:shadow-pop sm:p-7';
 const CONTAINER = 'mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-12';
 const HEADING = 'text-3xl font-semibold tracking-tight sm:text-5xl';
 const SECTORS = [
@@ -189,18 +189,22 @@ export function SalesSite(): ReactNode {
         </div>
       </header>
       <main>
-        <section className="border-b border-line bg-canvas">
+        <section className="relative overflow-hidden border-b border-line bg-canvas">
           <div
-            className={`${CONTAINER} grid items-center gap-9 py-12 sm:gap-12 sm:py-20 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)] lg:py-20`}
+            aria-hidden="true"
+            className="site-hero-glow pointer-events-none"
+          />
+          <div
+            className={`${CONTAINER} relative grid items-center gap-9 py-12 sm:gap-12 sm:py-20 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)] lg:py-20`}
           >
-            <div className="flex flex-col items-start gap-5 sm:gap-7">
-              <p className="flex items-center gap-2 text-sm font-semibold text-brand">
+            <div className="site-hero-in flex flex-col items-start gap-5 sm:gap-7">
+              <p className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary-fg">
                 <Icon name="bolt" className="h-4 w-4" />
                 {t('site.hero.eyebrow')}
               </p>
               <h1 className="text-[clamp(2.25rem,4vw,4rem)] leading-[1.08] font-semibold tracking-[-0.045em] text-balance">
                 {t('site.hero.title')}{' '}
-                <span className="block text-brand">
+                <span className="block bg-gradient-to-r from-brand to-primary bg-clip-text text-transparent">
                   {t('site.hero.accent')}
                 </span>
               </h1>
@@ -226,7 +230,7 @@ export function SalesSite(): ReactNode {
               </div>
               <p className="text-sm text-muted">{t('site.hero.note')}</p>
             </div>
-            <figure className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
+            <figure className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop transition-transform duration-300 hover:-translate-y-1">
               <div className="border-b border-line px-4 py-3 text-sm font-semibold">
                 {t('site.preview.leadsTitle')}
               </div>
@@ -257,7 +261,7 @@ export function SalesSite(): ReactNode {
           <section
             id="workflow"
             aria-labelledby="site-workflow"
-            className="grid scroll-mt-6 gap-6 rounded-2xl border border-line bg-canvas p-5 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center"
+            className="grid scroll-mt-6 gap-6 rounded-2xl border border-line bg-canvas p-5 shadow-card sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center"
           >
             <div className="flex flex-col gap-4">
               <h2 id="site-workflow" className={HEADING}>
@@ -302,7 +306,7 @@ export function SalesSite(): ReactNode {
           <section
             id="product"
             aria-labelledby="site-audience"
-            className="flex scroll-mt-6 flex-col gap-7 rounded-2xl border border-line bg-canvas p-5 sm:p-9"
+            className="flex scroll-mt-6 flex-col gap-7 rounded-2xl border border-line bg-canvas p-5 shadow-card sm:p-9"
           >
             <h2 id="site-audience" className={HEADING}>
               {t('site.audience.title')}
@@ -344,7 +348,7 @@ export function SalesSite(): ReactNode {
                 >
                   <span
                     aria-hidden="true"
-                    className="font-mono text-sm font-semibold text-brand"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft font-mono text-sm font-semibold text-primary-fg"
                   >
                     {String(n).padStart(2, '0')}
                   </span>
@@ -362,7 +366,7 @@ export function SalesSite(): ReactNode {
           <section
             id="pricing"
             aria-labelledby="site-plans"
-            className="flex scroll-mt-6 flex-col gap-6 rounded-[2rem] bg-canvas p-4 sm:p-8 lg:p-10"
+            className="flex scroll-mt-6 flex-col gap-6 rounded-[2rem] bg-canvas p-4 shadow-card sm:p-8 lg:p-10"
           >
             <div className="flex flex-col gap-3">
               <h2 id="site-plans" className={HEADING}>
@@ -489,7 +493,7 @@ export function SalesSite(): ReactNode {
               ))}
               {[9, 1, 2, 3, 5].map((n) => (
                 <details key={n} className="group">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  <summary className="-mx-2 flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-2 py-4 font-semibold transition-colors hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
                     {t(`site.faq${n}.q`)}
                     <Icon
                       name="plus"
@@ -507,7 +511,7 @@ export function SalesSite(): ReactNode {
           <section
             id="contact"
             aria-labelledby="site-contact-title"
-            className="grid scroll-mt-6 items-center gap-7 rounded-[2rem] border border-line bg-primary-soft px-5 py-8 sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-14"
+            className="grid scroll-mt-6 items-center gap-7 rounded-[2rem] border border-line bg-primary-soft px-5 py-8 shadow-card sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-14"
           >
             <div className="flex flex-col gap-4">
               <h2 id="site-contact-title" className={`${HEADING} text-balance`}>

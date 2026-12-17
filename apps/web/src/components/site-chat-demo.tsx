@@ -49,7 +49,7 @@ export function SiteChatDemo(): ReactNode {
       </figcaption>
       <ol
         aria-label={t('site.demo.label')}
-        className="flex min-h-80 flex-col justify-end gap-2 p-4 text-sm sm:min-h-96"
+        className="flex min-h-64 flex-col justify-end gap-2 p-4 text-sm sm:min-h-72"
       >
         {SCRIPT.slice(0, shown).map((who, i) => (
           <li

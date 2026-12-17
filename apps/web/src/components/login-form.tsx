@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { api, errorKey, platformApi } from '@/lib/api';
+import { AuthSalesPanel } from './auth-sales-panel';
 import { LegalLinks } from './legal-page';
 import { LocaleSwitcher } from './locale-switcher';
 import { BrandLogo } from './ui/brand';
@@ -153,38 +154,17 @@ export function LoginForm(): ReactNode {
 
   return (
     <main className="flex min-h-dvh flex-col bg-canvas lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <aside
-        aria-hidden="true"
-        className="hidden flex-col justify-between bg-linear-to-br from-[#0b2f8f] via-primary to-[#2d68f2] p-12 text-white lg:flex"
-      >
-        <BrandLogo name={t('app.brand')} inverse className="text-3xl" />
-        <div className="flex max-w-md flex-col gap-8">
-          <p className="text-4xl leading-tight font-semibold">
-            {t('login.tagline')}
-          </p>
-          <ul className="flex flex-col gap-4">
-            {['login.point1', 'login.point2', 'login.point3'].map((key) => (
-              <li key={key} className="flex items-start gap-3">
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/20">
-                  <Icon name="check" className="h-4 w-4" />
-                </span>
-                <span className="text-base text-on-primary-muted">
-                  {t(key)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-sm text-on-primary-muted">
-          {t('login.taglineHint')}
-        </p>
-      </aside>
+      <AuthSalesPanel />
 
-      <div className="flex flex-1 flex-col px-4 py-6 sm:px-8">
-        <div className="flex justify-end">
+      <div className="relative flex flex-1 flex-col overflow-hidden px-4 py-6 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="site-hero-glow pointer-events-none opacity-40"
+        />
+        <div className="relative flex justify-end">
           <LocaleSwitcher />
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6">
+        <div className="site-hero-in relative mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6">
           <div className="flex flex-col gap-2">
             <BrandLogo name={t('app.brand')} className="lg:hidden" />
             <h1 className="text-2xl font-semibold tracking-tight">

@@ -134,7 +134,7 @@ export function SignupPage(): ReactNode {
     );
 
   return (
-    <AuthCard title={t('signup.title')} subtitle={t('signup.subtitle')}>
+    <AuthCard sales title={t('signup.title')} subtitle={t('signup.subtitle')}>
       <form
         onSubmit={submit}
         noValidate
@@ -301,7 +301,7 @@ export function ConfirmStep(props: {
   }, [state, created, onSignedIn]);
 
   return (
-    <AuthCard title={t('signup.confirm.title')}>
+    <AuthCard sales title={t('signup.confirm.title')}>
       <div
         data-testid="signup-confirm"
         className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card"
