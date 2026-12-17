@@ -1,3 +1,11 @@
+## 2026-12-17 (fix/login-page): 320px overflow from the visual pass
+
+- **Found (CI push run on feat/production-pilot, c5d1e4c1).** e2e full 1/4, 2/4, 4/4 and images failed.
+- **Changed.** `.site-hero-glow` no longer extends past the sides; the sales FAQ summary lost its `-mx-2`.
+- **Cause.** 6f920ca1 (the visual pass), not older. Without the fix `/login` and `/signup` at 320px report the glow and `sales-site.spec.ts` fails 3 of 5 (glow and FAQ rows).
+- **Checked.** Web-only production build with the API mocked. With the fix: `sales-site.spec.ts` 5/5; axe and overflow on the public screens (login, both invite pages, signup, home) in the a11y test's 6 variants, 6/6. Web unit 634/636 under load, the 2 timed-out files pass alone (26/26). ESLint and Prettier on the changed files.
+- **Not checked.** Full e2e (no Redis, pgvector or `.env` locally), signed-in console and team steps of the a11y test, `layout.spec.ts` itself (shard 2; it opens `/login` at 320px, so likely the same cause), the Trivy finding in `images`.
+
 ## 2026-12-17 (feat/production-pilot): web dialogs, funnel feedback, and a premium sales/sign-in pass
 
 - **Fixed.** Six dialogs (`faq`, `faq-import`, `telegram-connect`, `instagram-connect`, `operator-group`, `telegram-business`) forget their draft fields when closed, not only on the next open — the DEF-019 pattern, found present (unconfirmed risk) in these six by review. A lead moved on the CRM funnel now shows a visible toast and opens a collapsed destination column; before, a successful move was only announced to screen readers, so a move into a closed WON/LOST column (or on the single-column mobile view) looked like the lead had vanished (owner report).

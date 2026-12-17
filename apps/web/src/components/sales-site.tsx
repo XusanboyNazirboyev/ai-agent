@@ -493,7 +493,7 @@ export function SalesSite(): ReactNode {
               ))}
               {[9, 1, 2, 3, 5].map((n) => (
                 <details key={n} className="group">
-                  <summary className="-mx-2 flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-2 py-4 font-semibold transition-colors hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-2 py-4 font-semibold transition-colors hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
                     {t(`site.faq${n}.q`)}
                     <Icon
                       name="plus"
