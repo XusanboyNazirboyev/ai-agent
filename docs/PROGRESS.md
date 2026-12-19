@@ -1,3 +1,12 @@
+## 2026-12-19 (fix/login-page): why the new sign-in page was not live; CI blocker and page polish
+
+- **Cause.** The visual pass (6f920ca1) is in feat/production-pilot, but that push's CI failed (e2e full 1, 2, 4 and images), so publish and deploy-staging were skipped. The overflow fix (PR #94) is not merged.
+- **Images.** vite 8.3.5 has a critical advisory (GHSA-p4f5-76q4-ffq7, 2026-12-16) and the migrate image carries dev dependencies. Likely the Trivy finding (the CI log was not readable). vite is now ^8.4.4.
+- **Changed.** Sign-in and signup panel stays one screen high; reset and invite pages get the glow and a card, and a dead link offers "Go to sign in"; legal pages are set in a card; en/ru wording of one sign-in point.
+- **Checked.** Web typecheck, lint, build; web unit 636 (two 5s timeouts under load passed alone); sales-site and legal-pages e2e 9/9 against a mocked API; axe and overflow on 7 public pages, 28/28; audit has no critical; frozen lockfile installs. API unit on Windows: the failures left after a rerun are platform ones (CRLF, file modes, signals).
+- **Not checked.** Full e2e and the Docker images (no Postgres, Redis or Docker here): run the CI workflow by hand on this branch before merging.
+- **Open (owner).** The legal pages still show "[to be provided]": company name, address, e-mail, retention, law.
+
 ## 2026-12-17 (fix/login-page): 320px overflow from the visual pass
 
 - **Found (CI push run on feat/production-pilot, c5d1e4c1).** e2e full 1/4, 2/4, 4/4 and images failed.

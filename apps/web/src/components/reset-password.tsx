@@ -88,14 +88,19 @@ export function ResetPassword(): ReactNode {
           </Link>
         </div>
       ) : invalid ? (
-        <p
-          role="alert"
-          data-testid="reset-invalid"
-          className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
-        >
-          <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
-          {t('team.errors.RESET_INVALID')}
-        </p>
+        <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <p
+            role="alert"
+            data-testid="reset-invalid"
+            className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
+          >
+            <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+            {t('team.errors.RESET_INVALID')}
+          </p>
+          <Link href="/login" className={buttonClass('secondary')}>
+            {t('reset.toLogin')}
+          </Link>
+        </div>
       ) : (
         <form
           onSubmit={submit}

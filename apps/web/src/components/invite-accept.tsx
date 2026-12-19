@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
@@ -9,7 +10,7 @@ import { api, ApiError, errorKey, platformApi } from '@/lib/api';
 import type { InvitePreview } from '@/lib/types';
 import { AuthCard } from './auth-card';
 import { Badge } from './ui/badge';
-import { Button } from './ui/button';
+import { Button, buttonClass } from './ui/button';
 import { fieldClass } from './ui/fields';
 import { Icon } from './ui/icons';
 import { PasswordInput } from './ui/password-input';
@@ -99,14 +100,19 @@ export function InviteAccept(props: { kind: Kind }): ReactNode {
       }
     >
       {invalid ? (
-        <p
-          role="alert"
-          data-testid="invite-invalid"
-          className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
-        >
-          <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
-          {t('team.errors.INVITE_INVALID')}
-        </p>
+        <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <p
+            role="alert"
+            data-testid="invite-invalid"
+            className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
+          >
+            <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+            {t('team.errors.INVITE_INVALID')}
+          </p>
+          <Link href="/login" className={buttonClass('secondary')}>
+            {t('reset.toLogin')}
+          </Link>
+        </div>
       ) : (
         <form
           onSubmit={submit}
