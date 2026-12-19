@@ -1,3 +1,20 @@
+## 2026-12-19 (fix/login-page): why the new sign-in page was not live; CI blocker and page polish
+
+- **Cause.** The visual pass (6f920ca1) is in feat/production-pilot, but that push's CI failed (e2e full 1, 2, 4 and images), so publish and deploy-staging were skipped. The overflow fix (PR #94) is not merged.
+- **Images.** vite 8.3.5 has a critical advisory (GHSA-p4f5-76q4-ffq7, 2026-12-16) and the migrate image carries dev dependencies. Likely the Trivy finding (the CI log was not readable). vite is now ^8.4.4.
+- **Changed.** Sign-in and signup panel stays one screen high; reset and invite pages get the glow and a card, and a dead link offers "Go to sign in"; legal pages are set in a card; en/ru wording of one sign-in point.
+- **Checked.** Web typecheck, lint, build; web unit 636 (two 5s timeouts under load passed alone); sales-site and legal-pages e2e 9/9 against a mocked API; axe and overflow on 7 public pages, 28/28; audit has no critical; frozen lockfile installs. API unit on Windows: the failures left after a rerun are platform ones (CRLF, file modes, signals).
+- **Not checked.** Full e2e and the Docker images (no Postgres, Redis or Docker here): run the CI workflow by hand on this branch before merging.
+- **Open (owner).** The legal pages still show "[to be provided]": company name, address, e-mail, retention, law.
+
+## 2026-12-17 (fix/login-page): 320px overflow from the visual pass
+
+- **Found (CI push run on feat/production-pilot, c5d1e4c1).** e2e full 1/4, 2/4, 4/4 and images failed.
+- **Changed.** `.site-hero-glow` no longer extends past the sides; the sales FAQ summary lost its `-mx-2`.
+- **Cause.** 6f920ca1 (the visual pass), not older. Without the fix `/login` and `/signup` at 320px report the glow and `sales-site.spec.ts` fails 3 of 5 (glow and FAQ rows).
+- **Checked.** Web-only production build with the API mocked. With the fix: `sales-site.spec.ts` 5/5; axe and overflow on the public screens (login, both invite pages, signup, home) in the a11y test's 6 variants, 6/6. Web unit 634/636 under load, the 2 timed-out files pass alone (26/26). ESLint and Prettier on the changed files.
+- **Not checked.** Full e2e (no Redis, pgvector or `.env` locally), signed-in console and team steps of the a11y test, `layout.spec.ts` itself (shard 2; it opens `/login` at 320px, so likely the same cause), the Trivy finding in `images`.
+
 ## 2026-12-17 (feat/production-pilot): web dialogs, funnel feedback, and a premium sales/sign-in pass
 
 - **Fixed.** Six dialogs (`faq`, `faq-import`, `telegram-connect`, `instagram-connect`, `operator-group`, `telegram-business`) forget their draft fields when closed, not only on the next open — the DEF-019 pattern, found present (unconfirmed risk) in these six by review. A lead moved on the CRM funnel now shows a visible toast and opens a collapsed destination column; before, a successful move was only announced to screen readers, so a move into a closed WON/LOST column (or on the single-column mobile view) looked like the lead had vanished (owner report).

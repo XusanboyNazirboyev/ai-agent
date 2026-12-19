@@ -387,7 +387,7 @@ dialog::backdrop {
    `overflow-hidden`, so it never widens the page. */
 .site-hero-glow {
   position: absolute;
-  inset: -15% -10% auto -10%;
+  inset: -15% 0 auto 0;
   block-size: 34rem;
   background:
     radial-gradient(

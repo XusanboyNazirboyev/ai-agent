@@ -63,8 +63,10 @@ export function LegalPage(props: {
       >
         {t('legal.draft')}
       </p>
-      <article className="flex flex-col gap-5">
-        <h1 className="text-3xl font-semibold">{doc.title}</h1>
+      <article className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-10">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
+          {doc.title}
+        </h1>
         {doc.intro.map((text, index) => (
           <p key={index} className="leading-relaxed">
             <Filled text={text} placeholder={placeholder} />
@@ -72,7 +74,9 @@ export function LegalPage(props: {
         ))}
         {doc.sections.map((section) => (
           <section key={section.heading} className="flex flex-col gap-2">
-            <h2 className="text-xl font-semibold">{section.heading}</h2>
+            <h2 className="mt-2 border-t border-line pt-5 text-xl font-semibold tracking-tight">
+              {section.heading}
+            </h2>
             {section.body.map((part, index) => (
               <Fragment key={index}>
                 {typeof part === 'string' ? (

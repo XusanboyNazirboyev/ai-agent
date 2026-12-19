@@ -10,7 +10,7 @@ import { BrandLogo } from './ui/brand';
  * Centered sign-in style card (console sign-in, invite acceptance). `sales`
  * adds the same gradient pitch panel as the sign-in page (desktop only, for
  * an entry point meant to convert a visitor, e.g. signup) — off by default,
- * so an operational flow (reset, invite) stays a plain, fast card.
+ * so an operational flow (reset, invite) stays a single fast card.
  */
 export function AuthCard(props: {
   title: string;
@@ -25,15 +25,11 @@ export function AuthCard(props: {
       className={`flex min-h-dvh flex-col bg-canvas ${props.sales ? 'lg:grid lg:grid-cols-[1.05fr_1fr]' : ''}`}
     >
       {props.sales ? <AuthSalesPanel /> : null}
-      <div
-        className={`flex flex-1 flex-col px-4 py-6 sm:px-8 ${props.sales ? 'relative overflow-hidden' : ''}`}
-      >
-        {props.sales ? (
-          <div
-            aria-hidden="true"
-            className="site-hero-glow pointer-events-none opacity-40"
-          />
-        ) : null}
+      <div className="relative flex flex-1 flex-col overflow-hidden px-4 py-6 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="site-hero-glow pointer-events-none opacity-40"
+        />
         <div className="relative flex justify-end">
           <LocaleSwitcher />
         </div>

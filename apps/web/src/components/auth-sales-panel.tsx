@@ -17,7 +17,7 @@ export function AuthSalesPanel(): ReactNode {
   return (
     <aside
       aria-hidden="true"
-      className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-linear-to-br from-[#0b2f8f] via-primary to-[#2d68f2] p-12 text-white lg:flex"
+      className="sticky top-0 hidden h-dvh flex-col justify-between gap-6 self-start overflow-hidden bg-linear-to-br from-[#0b2f8f] via-primary to-[#2d68f2] p-8 text-white lg:flex xl:px-12"
     >
       <div className="site-hero-glow pointer-events-none opacity-70" />
       <BrandLogo name={t('app.brand')} inverse className="relative text-3xl" />
@@ -28,7 +28,7 @@ export function AuthSalesPanel(): ReactNode {
         <div className="rounded-[1.75rem] bg-white/10 p-3 shadow-pop ring-1 ring-white/15 backdrop-blur-sm">
           <SiteChatDemo />
         </div>
-        <ul className="flex flex-wrap gap-x-5 gap-y-2">
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 [@media(max-height:900px)]:hidden">
           {['login.point1', 'login.point2', 'login.point3'].map((key) => (
             <li
               key={key}
@@ -40,7 +40,7 @@ export function AuthSalesPanel(): ReactNode {
           ))}
         </ul>
       </div>
-      <p className="relative text-sm text-on-primary-muted">
+      <p className="relative text-sm text-on-primary-muted [@media(max-height:900px)]:hidden">
         {t('login.taglineHint')}
       </p>
     </aside>
